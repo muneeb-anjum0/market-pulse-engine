@@ -1,7 +1,1062 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Market Pulse</title><script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script><body class="bg-slate-950 text-slate-200 p-8"><h1 class="text-3xl font-bold">Market Pulse <span class="text-emerald-400">●</span></h1><p id="status" class="my-5">Connecting…</p><progress id="vram" max="6144" class="w-full"></progress><form id="search" class="my-8 flex gap-4"><input id="q" required placeholder="Semantic search across market intelligence" class="bg-slate-800 p-4 rounded w-full"><select id="filter" class="bg-slate-800 rounded p-2"><option value="">All sentiment</option><option>positive</option><option>neutral</option><option>negative</option></select><button class="bg-indigo-600 p-4 rounded">Search</button></form><div id="results" class="grid gap-3"></div><div class="grid md:grid-cols-2 gap-8 my-8"><div><canvas id="sources"></canvas></div><div><canvas id="hourly"></canvas></div></div><h2 class="text-xl">Trending Entities</h2><table class="w-full text-left"><thead><tr><th>Entity</th><th>Mentions</th><th>Sentiment</th><th>Latest headline</th></tr></thead><tbody id="entities"></tbody></table><script>
-const $=id=>document.getElementById(id);let charts=[];async function get(url){let r=await fetch(url);if(!r.ok)throw Error(`${r.status} ${url}`);return r.json()}
-function cell(parent,text,tag='td'){let el=document.createElement(tag);el.textContent=text;el.className='p-3';parent.append(el);return el}
-async function health(){try{let h=await get('/health'),g=h.gpu_worker;$('status').textContent=`GTX 1060 • GPU ${g.gpu_util_pct||0}% • VRAM ${Math.round(g.vram_used_mb||0)} / ${g.vram_total_mb||6144} MB • ${g.temp_c||0}°C • ${Number(g.docs_per_sec||0).toFixed(1)} docs/s • Pending ${h.queue.pending} / Enriched ${h.queue.done}`;$('vram').value=g.vram_used_mb||0}catch(e){$('status').textContent=e.message}}
-async function refresh(){try{let [t,es]=await Promise.all([get('/trends'),get('/entities')]);charts.forEach(c=>c.destroy());let labels=[...new Set(t.sources.map(x=>x.source))];charts=[new Chart($('sources'),{type:'bar',data:{labels,datasets:['positive','neutral','negative'].map((s,i)=>({label:s,backgroundColor:['#34d399','#64748b','#fb7185'][i],data:labels.map(l=>t.sources.find(x=>x.source===l&&x.sentiment_label===s)?.count||0)}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}}),new Chart($('hourly'),{type:'line',data:{labels:t.hourly.map(x=>x.hour),datasets:[{label:'Ingested',data:t.hourly.map(x=>x.count),borderColor:'#818cf8'},{label:'Sentiment',data:t.hourly.map(x=>x.sentiment),borderColor:'#34d399',yAxisID:'sentiment'}]},options:{scales:{sentiment:{position:'right',min:-1,max:1}}}})];$('entities').replaceChildren();es.forEach(e=>{let tr=document.createElement('tr');[e.entity,e.mentions,Number(e.sentiment_score).toFixed(2),e.latest_headline].forEach(v=>cell(tr,v));$('entities').append(tr)})}catch(e){console.error(e)}}
-$('search').onsubmit=async e=>{e.preventDefault();$('results').textContent='Searching…';try{let rows=await get('/search?q='+encodeURIComponent($('q').value)+($('filter').value?'&sentiment='+$('filter').value:''));$('results').replaceChildren();rows.forEach(r=>{let div=document.createElement('article');div.className='bg-slate-900 p-4 rounded';let a=cell(div,r.title,'a');if(/^https?:\/\//.test(r.url))a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';cell(div,`${(r.similarity*100).toFixed(1)}% match · ${r.source}`,'p');let badge=cell(div,r.sentiment_label,'span');badge.className='inline-block rounded-full px-3 py-1 m-1 '+({positive:'bg-emerald-950 text-emerald-300',negative:'bg-rose-950 text-rose-300',neutral:'bg-slate-700 text-slate-200'}[r.sentiment_label]||'');r.entities.forEach(e=>{let chip=cell(div,e.text,'span');chip.className='inline-block bg-slate-800 text-xs rounded px-2 py-1 m-1'});$('results').append(div)})}catch(e){$('results').textContent=e.message}};let debounce;$('q').addEventListener('input',()=>{clearTimeout(debounce);if($('q').value.trim().length>=3)debounce=setTimeout(()=>$('search').requestSubmit(),700)});health();refresh();setInterval(health,5000);setInterval(refresh,60000);
-</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Market Pulse — Ask us anything.</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        color: #202123;
+        background: #fff;
+        font-synthesis: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+      }
+      button,
+      textarea,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #b5d8cf;
+        outline-offset: 4px;
+      }
+      header {
+        height: 80px;
+        padding: 0 36px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: fixed;
+        inset: 0 0 auto;
+        background: #fffffff2;
+        backdrop-filter: blur(16px);
+        z-index: 3;
+        border-bottom: 1px solid transparent;
+      }
+      .brand {
+        font-weight: 650;
+        letter-spacing: -0.5px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mark {
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        background: #202123;
+        color: white;
+        border-radius: 9px;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .quiet {
+        border: 1px solid #e9e9e9;
+        border-radius: 24px;
+        background: #fff;
+        padding: 10px 15px;
+        font-size: 12px;
+        color: #666;
+        transition: background 0.2s;
+      }
+      .quiet:hover {
+        background: #f5f5f5;
+      }
+      .dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        background: #29a780;
+        border-radius: 50%;
+        margin-right: 7px;
+        box-shadow: 0 0 0 4px #29a7800d;
+        animation: breathe 3s infinite;
+      }
+      .landing {
+        position: fixed;
+        top: 37%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(900px, 90vw);
+        text-align: center;
+        transition:
+          opacity 0.3s,
+          transform 0.5s;
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 2.6px;
+        color: #969696;
+        text-transform: uppercase;
+        margin-bottom: 20px;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 52px);
+        letter-spacing: -2.2px;
+        line-height: 1.15;
+        margin: 0;
+        font-weight: 620;
+      }
+      .intro {
+        color: #999;
+        font-size: 14px;
+        margin-top: 18px;
+      }
+      .composer-wrap {
+        position: fixed;
+        left: 50%;
+        top: 49%;
+        transform: translateX(-50%);
+        width: min(760px, calc(100vw - 40px));
+        z-index: 2;
+        transition:
+          top 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+          bottom 0.6s,
+          transform 0.6s;
+      }
+      .composer {
+        background: #fff;
+        border: 1px solid #e7e7e7;
+        border-radius: 26px;
+        padding: 20px 21px 14px;
+        box-shadow:
+          0 4px 25px #00000006,
+          0 16px 60px #00000005;
+        transition:
+          box-shadow 0.3s,
+          border-color 0.3s;
+      }
+      .composer:focus-within {
+        border-color: #c1d9d1;
+        box-shadow:
+          0 0 0 4px #eaf5f080,
+          0 12px 45px #00000008;
+      }
+      textarea {
+        border: 0;
+        outline: 0;
+        resize: none;
+        width: 100%;
+        padding: 2px 0;
+        background: transparent;
+        color: #292929;
+        line-height: 1.6;
+        max-height: 160px;
+        min-height: 48px;
+        font-size: 15px;
+      }
+      textarea::placeholder {
+        color: #a2a2a2;
+      }
+      .composer-bottom {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 7px;
+      }
+      .filter {
+        border: 1px solid #ececec;
+        background: #fafafa;
+        border-radius: 24px;
+        color: #777;
+        padding: 7px 12px;
+        font-size: 12px;
+        max-width: 180px;
+      }
+      .send {
+        width: 37px;
+        height: 37px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        background: #202123;
+        border-radius: 50%;
+        color: #fff;
+        font-size: 23px;
+        transition:
+          transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+          background 0.2s;
+      }
+      .send:hover {
+        transform: translateY(-3px) scale(1.07);
+        background: #353638;
+      }
+      .send:active {
+        transform: scale(0.9);
+      }
+      .send:disabled {
+        opacity: 0.4;
+        cursor: wait;
+      }
+      .suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 9px;
+        margin: 25px -30px 0;
+      }
+      .suggestion {
+        font-size: 12px;
+        color: #7b7b7b;
+        background: white;
+        border: 1px solid #ededed;
+        border-radius: 24px;
+        padding: 11px 15px;
+        animation: rise 0.6s both;
+        transition:
+          transform 0.25s,
+          box-shadow 0.25s;
+      }
+      .suggestion:nth-child(2) {
+        animation-delay: 0.08s;
+      }
+      .suggestion:nth-child(3) {
+        animation-delay: 0.16s;
+      }
+      .suggestion:nth-child(4) {
+        animation-delay: 0.24s;
+      }
+      .suggestion:hover {
+        color: #333;
+        transform: translateY(-3px);
+        box-shadow: 0 6px 18px #00000007;
+        border-color: #d7d7d7;
+      }
+      .footnote {
+        text-align: center;
+        font-size: 10px;
+        color: #aaa;
+        margin: 15px 0;
+      }
+      .thread {
+        max-width: 800px;
+        margin: 110px auto 230px;
+        padding: 0 20px;
+        display: none;
+      }
+      .chat .landing {
+        opacity: 0;
+        transform: translate(-50%, -65%);
+        pointer-events: none;
+      }
+      .chat .composer-wrap {
+        top: calc(100% - 180px);
+        transform: translateX(-50%);
+      }
+      .chat .suggestions {
+        display: none;
+      }
+      .chat .thread {
+        display: block;
+      }
+      .chat header {
+        border-bottom-color: #f3f3f3;
+      }
+      .chat .composer-wrap:before {
+        content: "";
+        position: absolute;
+        inset: -25px -20px -100px;
+        background: linear-gradient(#ffffff00, #fff 15%);
+        z-index: -1;
+      }
+      .user {
+        display: table;
+        max-width: 85%;
+        margin: 32px 0 28px auto;
+        border-radius: 22px 22px 5px 22px;
+        background: #f4f4f4;
+        padding: 14px 20px;
+        font-size: 14px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        animation: rise 0.35s both;
+      }
+      .answer {
+        margin: 24px 0 44px;
+        animation: rise 0.5s both;
+      }
+      .answer-heading {
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+      .answer .mark {
+        width: 24px;
+        height: 24px;
+        font-size: 13px;
+      }
+      .thinking {
+        color: #929292;
+        font-size: 14px;
+        background: linear-gradient(100deg, #999 20%, #ddd 40%, #999 60%);
+        background-size: 200%;
+        background-clip: text;
+        -webkit-background-clip: text;
+        color: transparent;
+        animation: shimmer 1.8s linear infinite;
+      }
+      .summary {
+        font-size: 15px;
+        line-height: 1.75;
+        color: #505050;
+        margin-bottom: 16px;
+      }
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+      .badge {
+        font-size: 10px;
+        border-radius: 20px;
+        padding: 5px 9px;
+        background: #f6f6f6;
+        color: #707070;
+        display: inline-block;
+      }
+      .positive {
+        background: #edf8f1;
+        color: #348160;
+      }
+      .negative {
+        background: #fff0ef;
+        color: #b16460;
+      }
+      .neutral {
+        background: #f3f4f6;
+        color: #6b7280;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .card {
+        border: 1px solid #ececec;
+        border-radius: 16px;
+        padding: 18px;
+        animation: rise 0.4s both;
+        transition:
+          border-color 0.2s,
+          transform 0.2s;
+        min-width: 0;
+      }
+      .card:hover {
+        border-color: #c9d8d3;
+        transform: translateY(-2px);
+      }
+      .card-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .source {
+        text-transform: uppercase;
+        font-size: 9px;
+        letter-spacing: 1px;
+        color: #999;
+      }
+      .match {
+        font-size: 10px;
+        color: #729081;
+        white-space: nowrap;
+      }
+      .card a {
+        color: #333;
+        font-size: 13px;
+        text-decoration: none;
+        line-height: 1.6;
+        display: block;
+        font-weight: 550;
+      }
+      .card a:hover {
+        text-decoration: underline;
+      }
+      .tags {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-top: 13px;
+      }
+      .tag {
+        font-size: 9px;
+        padding: 4px 7px;
+        background: #fafafa;
+        color: #999;
+        border: 1px solid #f0f0f0;
+        border-radius: 5px;
+      }
+      .disclaimer {
+        font-size: 11px;
+        line-height: 1.6;
+        color: #aaa;
+        margin-top: 16px;
+      }
+      .error {
+        color: #a65e52;
+        font-size: 14px;
+        line-height: 1.7;
+      }
+      dialog {
+        margin: 0 0 0 auto;
+        width: min(780px, 100vw);
+        height: 100dvh;
+        max-height: 100dvh;
+        border: 0;
+        border-left: 1px solid #eee;
+        padding: 32px;
+        background: #fff;
+        color: #333;
+        box-shadow: -20px 0 80px #00000009;
+        animation: slide 0.35s ease-out;
+      }
+      dialog::backdrop {
+        background: #00000020;
+        backdrop-filter: blur(3px);
+      }
+      .drawer-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .drawer-heading h2 {
+        font-size: 22px;
+        letter-spacing: -0.7px;
+      }
+      .chartbox {
+        height: 240px;
+        margin: 28px 0 38px;
+      }
+      .drawer-sub {
+        font-size: 12px;
+        color: #999;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+        text-align: left;
+      }
+      th {
+        font-size: 10px;
+        letter-spacing: 1px;
+        color: #aaa;
+        text-transform: uppercase;
+      }
+      td,
+      th {
+        padding: 14px 8px;
+        border-bottom: 1px solid #f1f1f1;
+      }
+      td:last-child {
+        color: #999;
+        font-size: 11px;
+      }
+      .empty {
+        color: #999;
+        font-size: 13px;
+        padding: 20px 0;
+      }
+      .new-chat {
+        display: none;
+      }
+      .chat .new-chat {
+        display: inline-block;
+      }
+      @keyframes breathe {
+        50% {
+          box-shadow: 0 0 0 5px #29a78015;
+        }
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -200%;
+        }
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(100%);
+        }
+        to {
+          transform: translateX(0);
+        }
+      }
+      @media (max-width: 640px) {
+        header {
+          padding: 0 18px;
+          height: 68px;
+        }
+        .brand {
+          font-size: 14px;
+        }
+        .actions {
+          gap: 6px;
+        }
+        .quiet {
+          font-size: 10px;
+          padding: 9px;
+        }
+        .hardware {
+          max-width: 140px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .landing {
+          top: 32%;
+        }
+        .composer-wrap {
+          top: 44%;
+        }
+        .suggestions {
+          margin: 22px 0 0;
+          gap: 8px;
+        }
+        .suggestion {
+          font-size: 10px;
+          padding: 10px;
+        }
+        .cards {
+          grid-template-columns: 1fr;
+        }
+        .chat .composer-wrap {
+          top: calc(100% - 190px);
+        }
+        .intro {
+          font-size: 12px;
+        }
+        dialog {
+          padding: 22px;
+        }
+        .thread {
+          margin-top: 90px;
+        }
+        .brand-label {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before {
+          animation: none !important;
+          transition: none !important;
+        }
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">↗</span
+        ><span class="brand-label">Market Pulse</span>
+      </div>
+      <div class="actions">
+        <span id="hardware" class="quiet hardware" role="status"
+          ><span class="dot"></span>Connecting to GTX 1060</span
+        ><button id="open-trends" class="quiet">
+          Live Trends &amp; Entities</button
+        ><button id="new-chat" class="quiet new-chat">New chat</button>
+      </div>
+    </header>
+    <section class="landing">
+      <div class="eyebrow">A clearer signal in the noise</div>
+      <h1>Ask us anything.</h1>
+      <p class="intro">
+        Explore the ideas, companies, and shifts moving technology forward.
+      </p>
+    </section>
+    <main
+      id="thread"
+      class="thread"
+      aria-label="Conversation"
+      aria-live="polite"
+    ></main>
+    <section class="composer-wrap">
+      <form id="composer" class="composer">
+        <textarea
+          id="question"
+          rows="2"
+          maxlength="1000"
+          aria-label="Ask about markets and technology"
+          placeholder="What would you like to explore?"
+        ></textarea>
+        <div class="composer-bottom">
+          <select id="sentiment" class="filter" aria-label="Filter sentiment">
+            <option value="">◌ All perspectives</option>
+            <option value="positive">Positive sentiment</option>
+            <option value="neutral">Neutral sentiment</option>
+            <option value="negative">Negative sentiment</option></select
+          ><button
+            id="send"
+            class="send"
+            aria-label="Send message"
+            type="submit"
+          >
+            ↑
+          </button>
+        </div>
+      </form>
+      <div id="suggestions" class="suggestions">
+        <button class="suggestion">
+          What's trending in open-source AI today?</button
+        ><button class="suggestion">
+          NVIDIA &amp; GPU infrastructure sentiment</button
+        ><button class="suggestion">Latest market &amp; tech headwinds</button
+        ><button class="suggestion">
+          Top organizations mentioned this week
+        </button>
+      </div>
+      <p class="footnote">
+        Live sources. Local intelligence. A little more perspective.
+      </p>
+    </section>
+    <dialog id="trends-drawer" aria-labelledby="drawer-title">
+      <div class="drawer-heading">
+        <h2 id="drawer-title">Live Trends &amp; Entities</h2>
+        <button id="close-trends" class="quiet" aria-label="Close analytics">
+          ✕
+        </button>
+      </div>
+      <p class="drawer-sub">
+        Last 24 hours · DuckDB analytics · refreshes every minute
+      </p>
+      <p id="analytics-status" class="drawer-sub" role="status"></p>
+      <h3>Sentiment by source</h3>
+      <div class="chartbox">
+        <canvas
+          id="source-chart"
+          aria-label="Sentiment distribution by source"
+          role="img"
+        ></canvas>
+      </div>
+      <h3>Ingestion &amp; sentiment velocity</h3>
+      <div class="chartbox">
+        <canvas
+          id="hour-chart"
+          aria-label="Hourly article volume and sentiment"
+          role="img"
+        ></canvas>
+      </div>
+      <h3>Organizations in the conversation</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Entity</th>
+              <th>Mentions</th>
+              <th>Sentiment</th>
+              <th>Latest headline</th>
+            </tr>
+          </thead>
+          <tbody id="entity-table"></tbody>
+        </table>
+      </div>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let controller = null,
+        session = 0,
+        charts = [],
+        busy = false;
+      function node(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = text;
+        return el;
+      }
+      async function get(url, signal) {
+        const res = await fetch(url, { signal });
+        if (!res.ok)
+          throw Error(
+            `The intelligence service returned ${res.status}. Please try again.`,
+          );
+        return res.json();
+      }
+      function scrollThread() {
+        requestAnimationFrame(() =>
+          window.scrollTo({
+            top: document.body.scrollHeight,
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "auto"
+              : "smooth",
+          }),
+        );
+      }
+      function resize() {
+        const q = $("question");
+        q.style.height = "auto";
+        q.style.height = Math.min(q.scrollHeight, 160) + "px";
+        if (document.body.classList.contains("chat")) {
+          $("thread").style.marginBottom =
+            $("composer").offsetHeight + 95 + "px";
+          $("question").closest(".composer-wrap").style.top =
+            `calc(100% - ${$("composer").offsetHeight + 52}px)`;
+        }
+      }
+      function heading(answer) {
+        const h = node("div", "answer-heading");
+        h.append(node("span", "mark", "↗"), node("span", "", "Market Pulse"));
+        answer.append(h);
+      }
+      function safeLink(url) {
+        try {
+          const u = new URL(url);
+          return ["https:", "http:"].includes(u.protocol) ? u.href : null;
+        } catch {
+          return null;
+        }
+      }
+      function render(answer, rows, entities, question) {
+        answer.replaceChildren();
+        heading(answer);
+        if (!rows.length) {
+          answer.append(
+            node(
+              "p",
+              "summary",
+              "No matching articles for this perspective yet. Try a broader question or a different sentiment.",
+            ),
+          );
+          return;
+        }
+        const counts = { positive: 0, neutral: 0, negative: 0 };
+        rows.forEach((r) => counts[r.sentiment_label]++);
+        const sources = new Set(rows.map((r) => r.source));
+        const avg = rows.reduce((s, r) => s + r.similarity, 0) / rows.length;
+        const dominant = Object.keys(counts).sort(
+          (a, b) => counts[b] - counts[a],
+        )[0];
+        answer.append(
+          node(
+            "p",
+            "summary",
+            `Here are ${rows.length} relevant articles across ${sources.size} sources. ${dominant[0].toUpperCase() + dominant.slice(1)} sentiment leads this result set, with an average semantic match of ${(avg * 100).toFixed(0)}%.`,
+          ),
+        );
+        const badges = node("div", "badges");
+        Object.entries(counts).forEach(([label, count]) =>
+          badges.append(node("span", "badge " + label, `${count} ${label}`)),
+        );
+        answer.append(badges);
+        if (
+          /organizations|mentioned this week/i.test(question) &&
+          entities.length
+        ) {
+          answer.append(
+            node(
+              "p",
+              "summary",
+              "Most-mentioned organizations over the past week: " +
+                entities
+                  .slice(0, 6)
+                  .map((e) => `${e.entity} (${e.mentions})`)
+                  .join(" · "),
+            ),
+          );
+        }
+        const cards = node("div", "cards");
+        rows.forEach((r, i) => {
+          const card = node("article", "card");
+          card.style.animationDelay = Math.min(i * 0.04, 0.35) + "s";
+          const top = node("div", "card-top");
+          top.append(
+            node("span", "source", r.source.replaceAll("_", " ")),
+            node("span", "match", `${(r.similarity * 100).toFixed(0)}% match`),
+          );
+          card.append(top);
+          const url = safeLink(r.url);
+          const title = node(url ? "a" : "p", "", r.title);
+          if (url) {
+            title.href = url;
+            title.target = "_blank";
+            title.rel = "noopener noreferrer";
+          }
+          card.append(title);
+          const tags = node("div", "tags");
+          tags.append(
+            node("span", "badge " + r.sentiment_label, r.sentiment_label),
+          );
+          (r.entities || []).slice(0, 5).forEach((e) => {
+            if (e.text.length >= 3 && !e.text.includes("##"))
+              tags.append(node("span", "tag", e.text));
+          });
+          card.append(tags);
+          cards.append(card);
+        });
+        answer.append(
+          cards,
+          node(
+            "p",
+            "disclaimer",
+            "Summary computed from retrieved articles. Similarity measures relevance; sentiment describes article language. Follow-up questions search the live index independently.",
+          ),
+        );
+      }
+      $("composer").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const q = $("question").value.trim();
+        if (!q || busy) return;
+        busy = true;
+        const current = session;
+        controller = new AbortController();
+        document.body.classList.add("chat");
+        $("thread").append(node("div", "user", q));
+        const answer = node("section", "answer");
+        heading(answer);
+        answer.append(
+          node("div", "thinking", "Analyzing market intelligence..."),
+        );
+        $("thread").append(answer);
+        $("question").value = "";
+        resize();
+        $("send").disabled = true;
+        scrollThread();
+        const filter = $("sentiment").value;
+        try {
+          const [rows, entities] = await Promise.all([
+            get(
+              "/search?q=" +
+                encodeURIComponent(q) +
+                (filter ? "&sentiment=" + filter : ""),
+              controller.signal,
+            ),
+            /organizations|mentioned this week/i.test(q)
+              ? get("/entities?hours=168", controller.signal).catch(() => [])
+              : Promise.resolve([]),
+          ]);
+          if (current !== session) return;
+          render(answer, rows, entities, q);
+          scrollThread();
+        } catch (error) {
+          if (error.name !== "AbortError" && current === session) {
+            answer.replaceChildren();
+            heading(answer);
+            answer.append(node("p", "error", error.message));
+          }
+        } finally {
+          if (current === session) {
+            busy = false;
+            $("send").disabled = false;
+            controller = null;
+            $("question").focus();
+          }
+        }
+      });
+      $("question").addEventListener("input", resize);
+      $("question").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          $("composer").requestSubmit();
+        }
+      });
+      document.querySelectorAll(".suggestion").forEach((chip) =>
+        chip.addEventListener("click", () => {
+          $("question").value = chip.textContent;
+          $("composer").requestSubmit();
+        }),
+      );
+      $("new-chat").onclick = () => {
+        session++;
+        controller?.abort();
+        controller = null;
+        busy = false;
+        $("send").disabled = false;
+        $("thread").replaceChildren();
+        document.body.classList.remove("chat");
+        $("question").value = "";
+        $("sentiment").value = "";
+        $("question").closest(".composer-wrap").style.top = "";
+        $("question").style.height = "";
+        window.scrollTo(0, 0);
+        $("question").focus();
+      };
+      async function health() {
+        try {
+          const h = await get("/health"),
+            g = h.gpu_worker;
+          $("hardware").replaceChildren(
+            node("span", "dot"),
+            document.createTextNode(
+              `GTX 1060 • ${Math.round(g.temp_c || 0)}°C • ${Number(h.queue.done).toLocaleString()} Enriched`,
+            ),
+          );
+          $("hardware").title =
+            `GPU ${g.gpu_util_pct || 0}% · ${Math.round(g.vram_used_mb || 0)} / ${Math.round(g.vram_total_mb || 6144)} MB · ${Number(g.docs_per_sec || 0).toFixed(1)} docs/s · ${h.queue.pending} pending`;
+          if (h.stale.gpu_worker)
+            $("hardware").append(document.createTextNode(" · stale"));
+        } catch {
+          $("hardware").textContent = "Telemetry unavailable";
+        }
+      }
+      async function analytics() {
+        if (!$("trends-drawer").open) return;
+        try {
+          const [t, entities] = await Promise.all([
+            get("/trends"),
+            get("/entities"),
+          ]);
+          $("analytics-status").textContent =
+            "Updated " + new Date().toLocaleTimeString();
+          $("entity-table").replaceChildren();
+          entities.forEach((e) => {
+            const tr = node("tr");
+            [
+              e.entity,
+              e.mentions,
+              Number(e.sentiment_score).toFixed(2),
+              e.latest_headline,
+            ].forEach((v) => tr.append(node("td", "", v)));
+            $("entity-table").append(tr);
+          });
+          if (typeof Chart === "undefined") {
+            $("analytics-status").textContent =
+              "Charts unavailable: could not load Chart.js. Entity data is available below.";
+            return;
+          }
+          charts.forEach((c) => c.destroy());
+          const labels = [...new Set(t.sources.map((s) => s.source))];
+          charts = [
+            new Chart($("source-chart"), {
+              type: "bar",
+              data: {
+                labels,
+                datasets: ["positive", "neutral", "negative"].map(
+                  (label, i) => ({
+                    label,
+                    backgroundColor: ["#82bca4", "#d8dde3", "#dfaaa3"][i],
+                    borderRadius: 3,
+                    data: labels.map(
+                      (source) =>
+                        t.sources.find(
+                          (s) =>
+                            s.source === source && s.sentiment_label === label,
+                        )?.count || 0,
+                    ),
+                  }),
+                ),
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                  x: { stacked: true, grid: { display: false } },
+                  y: { stacked: true, grid: { color: "#f3f3f3" } },
+                },
+                plugins: {
+                  legend: { position: "bottom", labels: { boxWidth: 8 } },
+                },
+              },
+            }),
+            new Chart($("hour-chart"), {
+              type: "line",
+              data: {
+                labels: t.hourly.map((h) => h.hour),
+                datasets: [
+                  {
+                    label: "Articles",
+                    data: t.hourly.map((h) => h.count),
+                    borderColor: "#8ca7b8",
+                    tension: 0.3,
+                    pointRadius: 2,
+                  },
+                  {
+                    label: "Sentiment",
+                    data: t.hourly.map((h) => h.sentiment),
+                    borderColor: "#8ebaa5",
+                    yAxisID: "sentiment",
+                    tension: 0.3,
+                    pointRadius: 2,
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                  x: { grid: { display: false } },
+                  y: { grid: { color: "#f3f3f3" } },
+                  sentiment: {
+                    position: "right",
+                    min: -1,
+                    max: 1,
+                    grid: { display: false },
+                  },
+                },
+                plugins: {
+                  legend: { position: "bottom", labels: { boxWidth: 8 } },
+                },
+              },
+            }),
+          ];
+        } catch (error) {
+          $("analytics-status").textContent = error.message;
+        }
+      }
+      $("open-trends").onclick = () => {
+        $("trends-drawer").showModal();
+        analytics();
+      };
+      $("close-trends").onclick = () => $("trends-drawer").close();
+      $("trends-drawer").addEventListener("click", (e) => {
+        if (
+          e.target === $("trends-drawer") &&
+          e.clientX < $("trends-drawer").getBoundingClientRect().left
+        )
+          $("trends-drawer").close();
+      });
+      health();
+      setInterval(health, 5000);
+      setInterval(analytics, 60000);
+      window.addEventListener("resize", resize);
+    </script>
+  </body>
+</html>
