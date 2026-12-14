@@ -1147,6 +1147,26 @@
           height: 96px;
         }
       }
+      .briefing-heading,
+      .answer-sources h3 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 22px 0 10px;
+      }
+      .citation-marker {
+        font-size: 10px;
+        color: #64748b;
+        margin-left: 3px;
+      }
+      .answer-sources {
+        border-top: 1px solid #f1f5f9;
+        margin-top: 24px;
+        padding-top: 4px;
+      }
+      .answer-sources li {
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
       .mode-note {
         font-size: 12px !important;
         color: #7c8b82;
@@ -1748,12 +1768,53 @@
         panel.append(ring, detail);
         return panel;
       }
+      function renderSources(answer, rows) {
+        answer.querySelector(".answer-sources")?.remove();
+        const section = node("section", "answer-sources"),
+          list = node("ul", "narrative-stories");
+        section.append(node("h3", "", "Sources"));
+        const ids = new Set(),
+          urls = new Set();
+        for (const row of rows) {
+          const href = safeLink(row.url);
+          if (!href) continue;
+          const canonical = new URL(href);
+          canonical.hash = "";
+          for (const key of [...canonical.searchParams.keys()])
+            if (key.startsWith("utm_") || ["fbclid", "gclid"].includes(key))
+              canonical.searchParams.delete(key);
+          const key = canonical.href.replace(/\/$/, ""),
+            id = row.article_id ?? row.id;
+          if (ids.has(id) || urls.has(key)) continue;
+          ids.add(id);
+          urls.add(key);
+          const item = node("li", ""),
+            link = node("a", "", row.title);
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const source =
+            feedList.find((feed) => feed.id === row.source)?.name || row.source;
+          item.append(
+            link,
+            document.createTextNode(" "),
+            node(
+              "span",
+              "inline-meta " + row.sentiment_label,
+              `${source} · ${row.sentiment_label}`,
+            ),
+          );
+          list.append(item);
+        }
+        section.append(list);
+        answer.append(section);
+      }
       async function renderSynthesis(answer, payload, entities, current) {
         answer.replaceChildren(
           node(
             "p",
             "mode-note",
-            "AI Synthesis: comparing retrieved reporting with local Qwen.",
+            "AI Synthesis: checking shared facts in retrieved reporting.",
           ),
         );
         const badges = node("div", "sentiment-breakdown");
@@ -1812,6 +1873,8 @@
               const message = JSON.parse(data.slice(6));
               if (message.event === "status")
                 answer.firstChild.textContent = message.note;
+              if (message.event === "section")
+                answer.append(node("h3", "briefing-heading", message.title));
               if (message.event === "sentence") {
                 const p = node("p", "stream-line");
                 answer.append(p);
@@ -1823,19 +1886,11 @@
                     p.append(span);
                     await streamText(span, segment.text, current);
                   } else {
-                    const url = safeLink(segment.url);
-                    if (!url) continue;
-                    const link = node("a", "", segment.source);
-                    link.href = url;
-                    link.title = segment.title;
-                    link.target = "_blank";
-                    link.rel = "noopener noreferrer";
-                    p.append(link);
                     p.append(
                       node(
-                        "span",
-                        "inline-meta " + segment.sentiment_label,
-                        segment.sentiment_label,
+                        "sup",
+                        "citation-marker",
+                        "[" + segment.marker + "]",
                       ),
                     );
                   }
@@ -1845,8 +1900,9 @@
               if (message.event === "fallback") await fallback(message.note);
               if (message.event === "done") {
                 completed = true;
+                renderSources(answer, message.sources || payload.articles);
                 answer.firstChild.textContent =
-                  "AI Synthesis: verified retrieved source links attached.";
+                  "AI Synthesis: consensus overview and attributed details.";
               }
             }
           }

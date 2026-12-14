@@ -61,9 +61,10 @@ def test_framing_ring_exact_proportions_and_outlet_counts():
 
 def test_prompt_includes_every_retrieved_passage_and_comparison_instruction():
     from worker.prompting import messages
-    rows=[{'id':i,'source_name':f'Outlet {i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(8)]
+    rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(8)]
     prompt=messages('Compare reporting',rows)
-    assert 'EVERY distinct outlet' in prompt[0]['content']
+    assert 'not an outlet-by-outlet comparison' in prompt[0]['content']
+    assert 'CONSENSUS EVIDENCE' in prompt[1]['content']
     assert '[S8] Source: Outlet 7' in prompt[1]['content']
     assert all(row['url'] in prompt[1]['content'] for row in rows)
 

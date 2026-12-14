@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from worker.runtime import GPU_LOCK, MODELS_READY
 from worker.grounding import resolve_passage, UnknownCitation, is_refusal, plain, source_name
 from worker.prompting import messages
+from worker.answer import format_answer
+from shared.evidence import unique_articles
 
 app = FastAPI(docs_url=None,redoc_url=None)
 STATE = {'state':'cold','error':None,'loaded':False}
@@ -91,6 +93,8 @@ class Article(BaseModel):
     title:str=Field(max_length=1000)
     summary:str=Field(max_length=1000)
     url:str=Field(max_length=3000)
+    entities:list[dict]=Field(default_factory=list)
+    source:str
     source_name:str
     aliases:list[str]=[]
     region:str="Unspecified"
@@ -117,7 +121,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
         import torch
         from transformers import TextIteratorStreamer, StoppingCriteriaList, MaxTimeCriteria, StoppingCriteria
         from worker.telemetry import snapshot
-        rows=[article.model_dump() for article in request.articles]
+        rows=unique_articles([article.model_dump() for article in request.articles])
         try:
             torch.cuda.empty_cache()
             if snapshot()['vram_used_mb']+350>CEILING_MB:
@@ -147,55 +151,24 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                     failure.append(type(exc).__name__);streamer.end()
             thread=threading.Thread(target=forward,daemon=True);thread.start()
             yield event('status',{'note':'Qwen is composing a source-grounded executive answer.'})
-            buffer='';accepted=0;invalid=False;seen=set();full=''
-            def checked_event(line):
-                nonlocal accepted,invalid
-                try:
-                    checked=resolve_passage(line,rows)
-                except UnknownCitation:
-                    invalid=True;return None
-                if not checked or is_refusal(line):
-                    invalid=True;return None
-                accepted+=1
-                seen.update(c['article_id'] for c in checked['citations'])
-                return event('sentence',checked)
-            for token in streamer:
-                buffer+=token;full+=token
-                while '\n' in buffer:
-                    line,buffer=buffer.split('\n',1)
-                    if line.strip():
-                        frame=checked_event(line)
-                        if frame:yield frame
+            full=''.join(streamer)
             thread.join(timeout=180)
-            if buffer.strip():
-                # Never publish an unfinished trailing fragment at the token limit.
-                if buffer.rstrip()[-1:] not in '.!?]':
-                    import re
-                    complete=list(re.finditer(r'[.!?](?:\s|$)',buffer))
-                    buffer=buffer[:complete[-1].end()].strip() if complete else ''
-                frame=checked_event(buffer) if buffer else None
-                if frame:yield frame
             if guard.reason:
                 yield event('fallback',{'note':guard.reason+'. Showing Instant Brief.'})
-            elif failure or invalid or not accepted or is_refusal(full):
-                yield event('fallback',{'note':'Local answer was empty, refused, or cited an unavailable source. Showing Instant Brief.'})
+            elif failure:
+                yield event('fallback',{'note':'Local generation was interrupted. Showing Instant Brief.'})
             else:
-                # Explicitly distinguish extractive coverage from model prose.
-                covered={source_name(row) for row in rows if row['id'] in seen}
-                supplemented=[]
-                for row in rows:
-                    name=source_name(row)
-                    if name in covered:continue
-                    index=rows.index(row)+1
-                    passage=resolve_passage('Additional retrieved context: '+row['title']+'. '+row['summary']+' [S'+str(index)+']',rows)
-                    passage['coverage_supplement']=True
-                    supplemented.append(name);covered.add(name)
-                    seen.update(c['article_id'] for c in passage['citations'])
-                    yield event('sentence',passage)
-                yield event('done',{'paragraphs':accepted,'cited_article_ids':sorted(seen),
-                    'supplied_article_count':len(rows),'supplied_outlet_count':len({source_name(row) for row in rows}),
-                    'covered_outlets':sorted(covered),'supplemented_outlets':supplemented,'checks':['retrieved source URL binding'],
-                    'note':'Source links reference retrieved reporting. Model claims are not independently fact-checked.'})
+                try:
+                    answer=format_answer(full,rows)
+                except (ValueError,UnknownCitation):
+                    yield event('fallback',{'note':'Local answer was empty, refused, or cited an unavailable source. Showing Instant Brief.'});return
+                for section in answer['sections']:
+                    yield event('section',{'title':section['title']})
+                    for paragraph in section['paragraphs']:
+                        yield event('sentence',paragraph)
+                yield event('done',{'sources':answer['sources'],'consensus':answer['consensus'],
+                    'supplied_article_count':len(rows),'checks':['retrieved source URL binding','conservative excerpt agreement'],
+                    'note':'Consensus reflects matching retrieved reporting, not independent verification of the underlying event.'})
         except Exception:
             yield event('fallback',{'note':'Local synthesis was interrupted. Showing Instant Brief.'})
         finally:

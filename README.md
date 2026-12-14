@@ -78,7 +78,7 @@ flowchart LR
       PG --> Radar --> API
       PG <-->|"Read-only DuckDB analytics"| API
       Redis -->|"Health"| API
-      API -->|"Optional authenticated SSE"| Qwen
+      API -->|"Relevance-filtered passages and agreement evidence"| Qwen
       Worker <-->|"Shared CUDA admission lock"| Qwen
     end
     F0 -->|"300 seconds"| Scraper
@@ -201,6 +201,7 @@ market-pulse-engine/
 ├── docs/interface.png         # Screenshot from the deployed interface
 ├── shared/
 │   ├── entities.py            # Entity normalization used by API, worker and cleanup
+│   ├── evidence.py            # Event relevance, publisher agreement and deduplication
 │   ├── feeds.py               # Single live-feed registry for scraper and API
 │   └── search_schema.py       # Idempotent full-text schema migration
 ├── scrapers/
@@ -216,7 +217,8 @@ market-pulse-engine/
 │   ├── enrich.py              # Model loading, prefetching and transactional enrichment
 │   ├── runtime.py             # Shared GPU admission lock
 │   ├── synthesis.py           # Private NF4 Qwen service
-│   ├── prompting.py           # Required per-outlet comparative context
+│   ├── prompting.py           # Consensus overview and attributed detail prompt
+│   ├── answer.py              # Evidence-bound sections and unique source directory
 │   ├── reranking.py           # Private FP16 CUDA cross-encoder
 │   └── grounding.py           # Retrieved citation resolution and URL binding
 ├── api/
@@ -238,6 +240,9 @@ market-pulse-engine/
     ├── test_scraper_isolation.py
     ├── test_narrative.py
     ├── test_entities.py
+    ├── test_consensus.py       # Relevance, agreement, conflicting counts and source links
+    ├── test_hybrid.py
+    ├── test_reranker_latency.py # Optional live CUDA benchmark
     └── test_api.py
 ```
 
@@ -371,15 +376,21 @@ The private worker service listens only inside the Compose network on port 8001.
 
 Enrichment, GPU model placement and generation share an in-process CUDA lock. Keep one gpu-worker replica per physical GPU; this lock does not coordinate separate containers. Downloads occur outside that lock. An active batch, cold model, unavailable worker, changed admission state or inadequate VRAM yields Instant Brief with an explicit status note. Loading checks estimated headroom and measured device use; generation reserves additional headroom. The existing 4.8 GiB PyTorch allocator cap stays in place beneath the 5.2 GiB total VRAM target. Both CPU and GPU memory remain inside the original service limits.
 
-Generation includes all returned articles, up to eight, as `[S1]` through `[S8]` passages with outlet, outlet region, title, exact database URL, sentiment and summary. A deterministic prompt puts the cross-outlet comparison first, then requests a short evidence bullet per numbered passage, and names the required outlet coverage and distinguishes geographic base from story location. It asks for shared facts, supported numbers, different emphases and explicit limits when stories cover separate events. Evidence is limited to RSS summaries, not full article text.
+AI-mode retrieval removes duplicate article IDs and canonical URLs, drops scores below `max(-2.5, best_score - 3)`, and checks query/event word anchors before admitting articles to synthesis. It returns filtering metadata in `/search.evidence`. The relevance gate is conservative and lexical, not a guarantee of perfect event clustering. Instant Brief retrieval is unchanged. Up to eight retained passages receive stable `[S1]` through `[S8]` identifiers.
 
-Qwen uses non-thinking, deterministic decoding (`enable_thinking=False`, `do_sample=False`, repetition penalty 1.08), up to 420 new tokens and a 120-second generation budget. Unfinished trailing fragments at the token limit are withheld. Context is capped at 4,096 tokens without silently truncating away later sources. An oversized context falls back explicitly. The runtime guard stops at 83 degrees C or the VRAM ceiling.
+AI Synthesis now has three ordered sections:
 
-The resolver accepts `[S1]`, legacy numeric markers, named references such as `[BBC World]` or `(Dawn)`, plain outlet names and sufficiently similar cited titles. It injects exact retrieved URLs into inline Markdown and structured DOM segments. Unknown numeric source IDs, empty answers and refusals trigger a content fallback; hardware failures retain their explicit safety fallback. Invented model URLs are never emitted as clickable links. A bare outlet reference resolves to its first ranked retrieved article; explicit numbered markers disambiguate multiple articles from the same outlet.
+1. **Overview:** A direct narrative of corroborated excerpt claims, rather than an outlet-by-outlet comparison.
+2. **Additional reported details:** Up to three relevant distinct details, explicitly attributed to their reporting source. Conflicting numbers stay attributed rather than being merged into a fabricated consensus.
+3. **Sources:** Every unique retained article appears once, as its exact headline link plus one outlet/sentiment pill. Inline source markers carry no repeated badges or external links.
 
-This is source-link binding, not independent fact checking or an entailment guarantee. The previous lexical-overlap and numeric-equality gates were removed because they rejected valid paraphrases. If model prose omits an outlet, a clearly labeled extractive coverage supplement includes that outlet's retrieved title and snippet rather than pretending the model compared it. The final SSE event reports covered and supplemented outlets. Read linked original reporting to verify claims.
+Before prompting Qwen, the worker compares individual titles and excerpt sentences across distinct publishers. An agreement packet requires at least 75 percent content-word coverage and matching numeric sets. Named locations extracted by the existing NER pipeline must also be supported by each matching passage when available. Dawn/Dawn Sport and BBC World/BBC Sport count as their respective parent publisher. This is conservative agreement between retrieved excerpts, not independent verification of the underlying event or a formal entailment test. Different location names, paraphrases and incomplete snippets can still limit reliability; consult the original reporting.
 
-SSE events include `status`, `sentence` (claim, inline text/citation segments, unique citations and server-built Markdown), `done` (coverage metadata) or `fallback`. Complete paragraphs are resolved before streaming to the UI, so an invented URL never briefly appears as a link. The UI progressively reveals text with color-coded inline perspectives. Cancelling a chat aborts the stream; the worker retains its CUDA lock until bounded generation finishes.
+The deterministic prompt asks for the shared overview first and attributed additional details second. Post-processing admits generated overview prose only when it has multiple publisher citations and matches the prepared agreement evidence, including its numbers. Otherwise it uses the matching source excerpt directly. When no corroborated excerpt claim exists, Overview explicitly states that multi-source consensus has not been established. Additional details use extractive source headlines selected from model citations and relevance order, with novel information preferred. This preserves the original numeric roles, rather than allowing a small model to turn an injury count into a death count or attribute one outlet's claim to another. Unsupported model additions are excluded. Uncited model speculation is not forced into the briefing to ensure outlet coverage.
+
+Qwen uses non-thinking deterministic decoding, repetition penalty 1.08, at most 420 new tokens, a 4,096-token input budget and a 120-second runtime guard. The service preserves CUDA admission, VRAM and thermal checks. Model output is formatted before prose is released. Unknown source IDs, refusals, empty answers and runtime failures retain an explicit Instant Brief fallback.
+
+SSE events are `status`, `section`, `sentence`, `done` or `fallback`. The final event includes the verified deduplicated `sources` directory and the agreement evidence. Paragraphs retain structured reference markers; the browser displays the Sources directory once at the end, with DOM-created HTTP(S) links and exactly one colored outlet/sentiment tag per article. Cancellation retains the GPU lock until bounded generation finishes.
 
 ### Live sources
 
@@ -490,14 +501,14 @@ RUN_LIVE_RERANK_BENCHMARK=1 python -m pytest -q -s tests/test_reranker_latency.p
 `LIVE_API_URL` defaults to `http://127.0.0.1:8000`. This test requires idle CUDA admission and will fail when it cannot collect seven actual GPU results. Response timings include `rerank_backend` (`gpu`, `cpu`, `cache` or `none`) and `rerank_inference_ms` for private GPU model scoring. The broader `rerank_ms` includes internal transport and dispatch. The 80-token GPU limit is a speed and context tradeoff: long questions or passages lose later text during pair tokenization; full source snippets remain available to synthesis. No cloud inference service is used.
 
 
-Measured on the reference Razer server for this revision:
+GPU tuning measurements from the preceding revision, with the same model configuration:
 
 | Check | Observation |
 |---|---|
 | Full pytest suite, including opt-in live GPU latency test | 59 passed |
 | Seven uncached GPU reranks with Qwen resident | 156.03, 144.51, 143.54, 143.64, 142.92, 143.75, 144.42 ms |
 | Median uncached reranking, including internal dispatch | 143.75 ms |
-| Comparative AI stream | Eight passages, six distinct outlets, every article cited, no content fallback |
+| Comparative AI stream | Previous revision: eight passages, six outlets, no content fallback |
 | Complete richer AI answer, excluding cached retrieval | 25.91 seconds |
 | Long-article enrichment replay with Qwen and reranker resident | 64 articles returned to done, zero failures |
 | Sampled peak VRAM during replay | 4,463 MiB (4.36 GiB), below the 5.2 GiB ceiling |
@@ -505,3 +516,12 @@ Measured on the reference Razer server for this revision:
 | Browser validation | Inline AI links, exact ring arcs, non-clickable bounded source scrolling, charts, mobile, no JavaScript errors |
 
 The first measured rerank exceeded 150 ms even with models resident. The median met the target; this is not a promise that every uncached request stays below it. CPU fallback remains slower, and cold model loading is separate. Verified citation URLs do not establish that every generated factual interpretation is correct.
+
+
+### Consensus-first briefing validation
+
+The current suite passes 68 tests, with the optional live reranking benchmark skipped in the default run. New coverage exercises off-topic tail filtering, publisher independence, conflicting casualty counts, named-location support, faithful numeric roles, section ordering, marker-only prose and canonical-URL source deduplication.
+
+A real browser search for `China earthquake` retained seven relevant articles, excluded one tail result and identified the shared earthquake/location claim across four publishers. The answer showed Overview, Additional reported details and Sources in that order. Disputed death counts stayed outside the consensus overview. Each of the seven original headlines appeared as one source link with exactly one outlet/sentiment tag. No duplicate prose badges or JavaScript errors were observed. These checks establish formatting and excerpt handling, not independent verification of the event.
+
+During the final live SSE check, both Qwen and the GPU reranker were resident. Sampled VRAM peaked at 3,789 MiB (3.70 GiB), below the 5.2 GiB ceiling. All five services were healthy and the enrichment queue had no failed rows.

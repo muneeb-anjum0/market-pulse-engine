@@ -31,7 +31,7 @@ def match_reference(label, articles):
     return []
 
 
-def resolve_passage(text, articles):
+def resolve_passage(text, articles, link_names=True):
     text=plain(text).strip(' -*•').replace('**','').replace('`','')
     if not text:return None
     for value in re.findall(r'\[\s*(?:S\s*)?(\d+)\s*\]',text,re.I):
@@ -56,7 +56,7 @@ def resolve_passage(text, articles):
     text=re.sub(r'\(([^()]{3,100})\)',lambda match:slot(match_reference(match.group(1),articles)) or match.group(0),text)
     # Preserve already resolved slots while linking plain outlet mentions.
     names=sorted({name for article in articles for name in aliases(article)},key=len,reverse=True)
-    if names:
+    if names and link_names:
         pattern=r'(?<!\w)('+ '|'.join(re.escape(name) for name in names)+r')(?!\w)'
         text=re.sub(pattern,lambda match:slot(match_reference(match.group(1),articles)),text,flags=re.I)
     # Model-written naked URLs are not exposed as invented clickable references.
@@ -70,7 +70,7 @@ def resolve_passage(text, articles):
         for article_index in slots[int(part)]:
             article=articles[article_index]
             if urlsplit(article['url']).scheme not in {'http','https'}:continue
-            citation={'article_id':article['id'],'source':source_name(article),'title':plain(article['title']),'url':article['url'],
+            citation={'marker':'S'+str(article_index+1),'article_id':article['id'],'source':source_name(article),'title':plain(article['title']),'url':article['url'],
                       'sentiment_label':article.get('sentiment_label','neutral')}
             segments.append({'type':'citation',**citation})
             label=source_name(article).replace('[','').replace(']','')
