@@ -1,9 +1,8 @@
 import asyncio, hashlib, logging, os, random, time
 from urllib.parse import urlsplit
-from email.utils import parsedate_to_datetime
 import httpx, psycopg
 from redis.asyncio import Redis
-from scrapers.config import SOURCES, INTERVAL, REDDIT_USER_AGENT
+from scrapers.config import SOURCES, INTERVAL, USER_AGENT
 from scrapers.parsers import parse
 logging.basicConfig(level=logging.INFO)
 async def main():
@@ -14,22 +13,7 @@ async def main():
             async with limits.setdefault(urlsplit(url).netloc,asyncio.Semaphore(1)):
                 for attempt in range(4):
                     try:
-                        if source.startswith('reddit_') and await redis.exists('rate_limit:reddit'):
-                            logging.warning('Reddit cooldown active; skipping %s', source)
-                            return None
-                        response=await client.get(url,headers={'User-Agent':REDDIT_USER_AGENT if source.startswith('reddit_') else random.choice(['MarketPulse/1.0 (RSS research)','Mozilla/5.0 (compatible; MarketPulse/1.0)'])})
-                        if response.status_code == 429 and source.startswith('reddit_'):
-                            retry_after = response.headers.get('Retry-After', '')
-                            try:
-                                delay = float(retry_after)
-                            except ValueError:
-                                try:
-                                    delay = parsedate_to_datetime(retry_after).timestamp() - time.time()
-                                except (ValueError, TypeError, OverflowError):
-                                    delay = 300
-                            await redis.set('rate_limit:reddit', '1', ex=max(60, int(delay)))
-                            logging.warning('Reddit rate limited; pausing requests for %s seconds', max(60, int(delay)))
-                            return None
+                        response=await client.get(url,headers={'User-Agent':USER_AGENT})
                         response.raise_for_status()
                         rows=parse(source,response.content)
                         inserted=0

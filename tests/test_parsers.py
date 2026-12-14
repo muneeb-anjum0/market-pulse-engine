@@ -7,16 +7,6 @@ def test_feed():
     assert rows[0]['body']=='Body'
     assert rows[0]['url']=='https://example.com/a'
     assert len(rows[0]['external_id'])==64
-def test_reddit():
-    rows=parse('reddit_ml','''<feed xmlns="http://www.w3.org/2005/Atom"><entry>
-      <title>New model</title><author><name>/u/alice</name></author>
-      <link href="https://www.reddit.com/r/MachineLearning/comments/abc/new_model/"/>
-      <updated>2026-12-14T12:00:00Z</updated>
-      <content type="html">&lt;p&gt;Research&lt;/p&gt;</content>
-    </entry></feed>''')
-    assert rows[0]['body']=='Research'
-    assert rows[0]['author']=='/u/alice'
-    assert rows[0]['published_at'].tzinfo is not None
 
 def test_invalid_url():
     import pytest
@@ -24,3 +14,34 @@ def test_invalid_url():
 def test_atom_timestamp():
     rows=parse('theverge','<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Tech</title><link href="https://example.com/atom"/><updated>2026-12-14T12:00:00Z</updated></entry></feed>')
     assert rows[0]['published_at'].year==2026
+
+import pytest
+
+@pytest.mark.parametrize('source,url', [
+    ('lobsters','https://lobste.rs/s/abc/story'),
+    ('huggingface_blog','https://huggingface.co/blog/new-model'),
+    ('nvidia_developer','https://developer.nvidia.com/blog/inference/'),
+    ('marketwatch','https://www.marketwatch.com/story/markets'),
+    ('devto_ai','https://dev.to/author/ai-news'),
+])
+def test_replacement_feeds(source,url):
+    from scrapers.config import SOURCES
+    assert source in SOURCES
+    feed=f'''<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><item>
+    <title>AI &amp; markets</title><link>{url}</link>
+    <dc:creator>Research team</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 12:00:00 GMT</pubDate>
+    <content:encoded>&lt;p&gt;New &lt;b&gt;research&lt;/b&gt;&lt;/p&gt;</content:encoded>
+    </item></channel></rss>'''
+    row=parse(source,feed)[0]
+    assert row['source']==source
+    assert row['url']==url
+    assert row['title']=='AI & markets'
+    assert row['body']=='New research'
+    assert row['author']=='Research team'
+    assert row['published_at'].year==2026
+    assert parse(source,feed)[0]['external_id']==row['external_id']
+
+def test_no_reddit_sources():
+    from scrapers.config import SOURCES
+    assert not any('reddit' in url for urls in SOURCES.values() for url in urls)

@@ -6,6 +6,10 @@ SOURCES = {
  'arstechnica':['https://feeds.arstechnica.com/arstechnica/technology-lab'],
  'theverge':['https://www.theverge.com/rss/index.xml'],
  'cnbc_tech':[f'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id={i}' for i in ('19854910','10000664')],
- **{k:[f'https://www.reddit.com/r/{s}/.rss'] for k,s in [('reddit_technology','technology'),('reddit_ml','MachineLearning'),('reddit_localllama','LocalLLaMA'),('reddit_stocks','stocks')]}}
-
-REDDIT_USER_AGENT = "linux:market-pulse-engine:v1.0"
+ 'lobsters':['https://lobste.rs/rss'],
+ 'huggingface_blog':['https://huggingface.co/blog/feed.xml'],
+ 'nvidia_developer':['https://developer.nvidia.com/blog/feed/'],
+ 'marketwatch':['https://feeds.content.dowjones.io/public/rss/mw_topstories'],
+ 'devto_ai':['https://dev.to/feed/tag/ai'],
+}
+USER_AGENT = "linux:market-pulse-engine:v1.0"

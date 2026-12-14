@@ -4,7 +4,7 @@ Always-on feed ingestion, financial sentiment, named entities and semantic retri
 
 ```mermaid
 flowchart LR
-  Feeds[RSS and Reddit] --> Scraper[Async scraper]
+  Feeds[Tech, AI and financial RSS] --> Scraper[Async scraper]
   Scraper --> Redis[Redis TTL and telemetry]
   Scraper --> PG[(PostgreSQL 17 + pgvector)]
   PG --> Worker[GTX 1060: BGE + FinBERT + NER]
@@ -46,7 +46,7 @@ Swap limits equal RAM limits. This bounds containers, but does not guarantee the
 
 Estimated GPU budget (measure with nvidia-smi): three FP16 BERT models ~0.65 GiB weights, CUDA context/workspaces ~0.5–1 GiB, activations and allocator reserve ~1–3 GiB. PyTorch's allocator is limited to 4.8/6 of GPU capacity (reserving additional context headroom under the 5.2 GiB target), with batch halving on OOM. Non-PyTorch CUDA allocations are outside that cap; telemetry measures total GPU memory. Start at batch 64 and tune for sequence lengths and temperature. 80–90% utilization and sub-50ms CPU searches are performance goals, not guarantees. FP16 is supported on Pascal but lacks Tensor Core acceleration. Keep the CUDA 12.4/PyTorch 2.5.1 base for this GPU.
 
-Worker transactions atomically claim rows using SKIP LOCKED. Claims older than ten minutes recover automatically. Failed batches retry up to five times, then become failed; after correcting a cause, manually reset failed rows to pending and retry_count to zero. Models share one GPU and execute forwards sequentially to constrain peak VRAM. A background thread claims and tokenizes the next sentiment batch while the current GPU batch executes. BGE and NER retain their own tokenizer paths. Telemetry updates every five seconds even while models load. Health includes Redis timestamps so consumers can detect stale metrics, and reads queue counts sampled by the worker every five seconds. No full-text article downloads are performed; supplied RSS summaries and Reddit bodies are analyzed. Reddit may rate limit or deny unauthenticated feeds; source errors are logged and retried independently.
+Worker transactions atomically claim rows using SKIP LOCKED. Claims older than ten minutes recover automatically. Failed batches retry up to five times, then become failed; after correcting a cause, manually reset failed rows to pending and retry_count to zero. Models share one GPU and execute forwards sequentially to constrain peak VRAM. A background thread claims and tokenizes the next sentiment batch while the current GPU batch executes. BGE and NER retain their own tokenizer paths. Telemetry updates every five seconds even while models load. Health includes Redis timestamps so consumers can detect stale metrics, and reads queue counts sampled by the worker every five seconds. No full-text article downloads are performed; supplied RSS/Atom summaries and content are analyzed. Source errors are logged and retried independently.
 
 DuckDB installs its PostgreSQL extension on the first trends request and requires outbound network then. Trends include per-source distribution, enriched ingestion buckets and sentiment momentum (recent half-window minus preceding half-window). Entity sentiment is a signed positive-minus-negative probability. Semantic search uses the BGE retrieval query instruction and normalized 768-dimensional vectors.
 
@@ -69,8 +69,12 @@ Tests isolate parser normalization and API validation/health rendering from exte
 
 The initial scrape stored 146 articles across five reachable RSS sources; all 146 were enriched with zero failed rows. Eleven unit tests passed. A 64-article replay preserved existing insight records and measured about 80.4% mean utilization across active 200ms samples (100% peak), 1007 MiB maximum sampled GPU memory and 54°C maximum temperature. Rolling worker throughput reached about 32 documents/second. These are short-batch observations, not a sustained thermal certification. Redis telemetry may report slightly different memory accounting from nvidia-smi.
 
-Reddit returned HTTP 403 on this server; those feeds log errors and retry without blocking successful sources. Scraper telemetry includes successful/failed feed request counts. GPU utilization falls to zero when the queue is empty by design. The test command was executed directly through Docker because GNU Make was absent on the host.
+Scraper telemetry includes successful/failed feed request counts. GPU utilization falls to zero when the queue is empty by design. The test command was executed directly through Docker because GNU Make was absent on the host.
 
 Final acceptance confirmed all five services healthy, 12.5 GiB total configured memory, and successful health/search/entities/trends requests. Search returned 12 ranked results and entities returned 20 aggregated entries. Five warm end-to-end search requests measured 74.9, 33.1, 33.4, 33.3 and 33.0 ms; cold model loading takes longer. Running application files were hash-checked against repository source.
 
-Reddit sources now use `/r/<subreddit>/.rss` with User-Agent `linux:market-pulse-engine:v1.0`. Atom content and author fields are normalized by the feed parser. HTTP 429 responses activate a shared Redis cooldown honoring Retry-After (five minutes when absent), preventing repeated requests across subreddits and container restarts. The server initially returned HTTP 429 after the RSS migration; successful Reddit ingestion remains dependent on Reddit clearing that rate limit.
+### Feed sources
+
+Reddit has been replaced with Lobsters (`lobsters`), Hugging Face Blog (`huggingface_blog`), NVIDIA Developer Blog (`nvidia_developer`), MarketWatch Top Stories (`marketwatch`) and Dev.to AI (`devto_ai`). The existing Hacker News, TechCrunch, Ars Technica, Verge and CNBC feeds remain enabled. All feeds use the descriptive User-Agent `linux:market-pulse-engine:v1.0`. RSS and Atom entries share URL deduplication, HTML cleanup, author extraction and UTC timestamp normalization; full content is used when a summary is absent.
+
+All five replacement endpoints returned HTTP 200 during deployment. The complete test suite passed 16 tests. Public feed availability and rate-limit policies can change; failures retain bounded retries and appear in scraper telemetry.
