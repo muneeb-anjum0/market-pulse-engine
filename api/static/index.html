@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#FAFAFA" />
     <title>Ask us anything. | Local Razer Intelligence</title>
     <style>
       :root {
@@ -1437,6 +1437,501 @@
           display: none;
         }
       }
+      :root {
+        --canvas: #fafafa;
+        --surface: #ffffff;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --emerald: #10b981;
+        --emerald-deep: #059669;
+        --line: #e2e8f0;
+        --lift:
+          0 8px 30px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.025);
+        color: var(--ink);
+        background: var(--canvas);
+      }
+      body {
+        background: var(--canvas);
+        color: var(--ink);
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        width: min(1100px, 100vw);
+        height: 520px;
+        top: 6%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: radial-gradient(
+          ellipse,
+          rgba(16, 185, 129, 0.06),
+          transparent 70%
+        );
+        opacity: 1;
+        pointer-events: none;
+        transition: opacity 0.8s;
+      }
+      body.chat::before {
+        opacity: 0;
+      }
+      header {
+        background: rgba(250, 250, 250, 0.82);
+        border-bottom: 1px solid rgba(226, 232, 240, 0.25);
+      }
+      h1 span {
+        background-image: linear-gradient(
+          100deg,
+          #0f172a 25%,
+          #416c60 50%,
+          #0f172a 75%
+        );
+      }
+      .subtitle,
+      .hardware-card dt,
+      .summary-caption {
+        color: var(--muted);
+      }
+      .eyebrow,
+      .directory-label {
+        color: #7d9189;
+      }
+      .quiet,
+      .composer,
+      .hardware-card,
+      .perspective-menu,
+      dialog {
+        background: var(--surface);
+        border-color: var(--line);
+        box-shadow: var(--lift);
+      }
+      .quiet {
+        color: #64748b;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
+      }
+      .composer {
+        box-shadow: var(--lift);
+      }
+      .composer:focus-within {
+        border-color: var(--emerald);
+        box-shadow:
+          0 0 0 4px rgba(16, 185, 129, 0.09),
+          0 12px 35px rgba(15, 23, 42, 0.06);
+      }
+      textarea,
+      .hardware-card dd {
+        color: var(--ink);
+      }
+      textarea::placeholder {
+        color: #94a3b8;
+      }
+      .send {
+        background: var(--ink);
+        box-shadow: 0 3px 9px rgba(15, 23, 42, 0.1);
+      }
+      .send:hover {
+        box-shadow:
+          0 6px 18px rgba(15, 23, 42, 0.16),
+          0 0 0 3px rgba(16, 185, 129, 0.1);
+      }
+      .send-icon {
+        transform: none;
+      }
+      .hardware-card strong {
+        color: var(--emerald-deep);
+      }
+      .feed-count {
+        color: var(--emerald-deep);
+      }
+      .source-pill {
+        background: rgba(255, 255, 255, 0.8);
+        border-color: #e8eeeb;
+      }
+      .composer-wrap {
+        isolation: isolate;
+      }
+      .chat .composer-wrap::before {
+        inset: auto;
+        top: -34px;
+        bottom: -110px;
+        left: calc(50% - 50vw);
+        right: calc(50% - 50vw);
+        background: rgba(250, 250, 250, 0.85);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        mask-image: linear-gradient(
+          to top,
+          #fafafa 72%,
+          rgba(250, 250, 250, 0)
+        );
+        -webkit-mask-image: linear-gradient(
+          to top,
+          #fafafa 72%,
+          rgba(250, 250, 250, 0)
+        );
+      }
+      .user {
+        color: var(--ink);
+        background: #edf3f0;
+        border: 1px solid #e5ede8;
+      }
+      .answer {
+        color: #334155;
+      }
+      .answer a {
+        color: var(--ink);
+        text-decoration-color: #cbddd4;
+        transition:
+          color 0.2s,
+          text-decoration-color 0.2s;
+      }
+      .answer a:hover {
+        color: var(--emerald-deep);
+        text-decoration-color: var(--emerald);
+      }
+      .overview-callout {
+        margin: 22px 0 26px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--emerald);
+        border-radius: 4px 17px 17px 4px;
+        padding: 20px 23px;
+        box-shadow: var(--lift);
+        animation: focus-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .overview-callout .briefing-heading {
+        margin: 0 0 10px;
+        color: var(--emerald-deep);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+      }
+      .overview-callout p:last-child {
+        margin-bottom: 0;
+      }
+      .stream-line,
+      .source-row-entry {
+        animation: focus-reveal 0.6s var(--reveal-delay, 0s)
+          cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      @keyframes focus-reveal {
+        from {
+          opacity: 0;
+          filter: blur(4px);
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          filter: blur(0);
+          transform: translateY(0);
+        }
+      }
+      .answer-summary {
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        margin: 18px 0 24px;
+        padding: 13px 15px;
+        background: #f1f6f3;
+        border: 1px solid #e3ebe7;
+        border-radius: 16px;
+      }
+      .answer-summary .sentiment-breakdown {
+        flex: none;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+      }
+      .answer-summary .sentiment-pill {
+        font-size: 9px;
+        padding: 3px 7px;
+        text-align: center;
+      }
+      .answer-summary .framing-contrast {
+        flex: 1;
+        margin: 0;
+        gap: 12px;
+        min-width: 0;
+      }
+      .answer-summary .framing-ring {
+        width: 70px;
+        min-width: 70px;
+      }
+      .answer-summary .framing-ring svg {
+        width: 70px;
+        height: 70px;
+      }
+      .answer-summary .framing-center strong {
+        font-size: 17px;
+      }
+      .answer-summary .framing-center small {
+        display: none;
+      }
+      .answer-summary .framing-detail > strong {
+        font-size: 10px;
+        color: #475569;
+      }
+      .answer-summary .framing-detail > p {
+        font-size: 9px;
+        line-height: 1.4;
+      }
+      .answer-summary .framing-outlets {
+        gap: 4px;
+        margin-top: 5px;
+      }
+      .answer-summary .outlet-chip {
+        font: inherit;
+        font-size: 9px;
+        margin: 0;
+        border: 1px solid transparent;
+        border-radius: 20px;
+        padding: 3px 7px;
+        line-height: 1.5;
+        transition:
+          transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 0.25s;
+        cursor: pointer;
+      }
+      .answer-summary .outlet-chip:hover:enabled {
+        transform: translateY(-1px);
+        border-color: #b8dacb;
+        box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
+      }
+      .outlet-chip:disabled {
+        cursor: default;
+        opacity: 0.7;
+      }
+      .summary-caption {
+        margin: 0 !important;
+        font-size: 11px;
+      }
+      .answer-sources {
+        border-color: var(--line);
+        padding-top: 10px;
+      }
+      .answer-sources .narrative-stories {
+        list-style: none;
+        padding: 0;
+        margin: 12px 0;
+      }
+      .answer-sources .source-row-entry {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 11px 10px;
+        margin: 0 0 5px;
+        border-radius: 12px;
+        scroll-margin-top: 100px;
+      }
+      .source-content {
+        min-width: 0;
+        flex: 1;
+        line-height: 1.7;
+      }
+      .source-content > a {
+        font-size: 13px;
+      }
+      .source-content .source-caption {
+        display: table;
+        margin: 5px 0 0;
+        padding: 2px 7px;
+        font-size: 9px;
+        line-height: 1.5;
+      }
+      .publisher-monogram {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--brand-tint);
+        color: var(--brand-ink);
+        border: 1px solid rgba(15, 23, 42, 0.04);
+        font-size: 10px;
+        font-weight: 650;
+        letter-spacing: -0.3px;
+        margin-top: 2px;
+      }
+      .source-row-entry {
+        position: relative;
+        isolation: isolate;
+      }
+      .source-highlight::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
+        animation: publisher-pulse 1.9s ease-out both;
+      }
+      @keyframes publisher-pulse {
+        0%,
+        55% {
+          background: #ecfdf5;
+          box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.23);
+        }
+        100% {
+          background: transparent;
+          box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+        }
+      }
+      .source-row-entry:focus-visible {
+        outline: 2px solid var(--emerald);
+        outline-offset: 3px;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .composer-controls {
+        min-width: 0;
+        flex: 1;
+      }
+      .mode-switch {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        width: 304px;
+        max-width: 100%;
+        padding: 3px;
+        border: 1px solid #e0e9e4;
+        background: #f1f5f3;
+        border-radius: 22px;
+        isolation: isolate;
+      }
+      .mode-slider {
+        position: absolute;
+        z-index: -1;
+        top: 3px;
+        bottom: 3px;
+        left: 3px;
+        width: calc(50% - 3px);
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
+        transform: translateX(0);
+        transition:
+          transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 0.3s;
+      }
+      .mode-switch[data-mode="ai_brief"] .mode-slider {
+        transform: translateX(100%);
+        border-color: #b3e5d0;
+      }
+      .mode-switch button,
+      .mode-switch .mode-toggle[aria-pressed] {
+        border: 0;
+        background: transparent;
+        padding: 7px 5px;
+        color: #84948d;
+        font-size: 10px;
+        border-radius: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        cursor: pointer;
+        transform: none;
+        white-space: nowrap;
+      }
+      .mode-switch button[aria-pressed="true"] {
+        color: var(--ink);
+      }
+      .mode-switch .mode-toggle[aria-pressed="true"] {
+        color: var(--emerald-deep);
+      }
+      .mode-switch small {
+        font-size: 8px;
+      }
+      .ai-indicator {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #94a3b8;
+        transition:
+          background 0.3s,
+          box-shadow 0.3s;
+      }
+      .mode-switch[data-mode="ai_brief"] .ai-indicator {
+        background: var(--emerald);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+      }
+      .mode-switch button:active {
+        transform: scale(0.97);
+      }
+      .positive {
+        color: #059669;
+        background: #ecfdf5;
+      }
+      .neutral {
+        color: #475569;
+        background: #f1f5f9;
+      }
+      .negative {
+        color: #e11d48;
+        background: #fff1f2;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline-color: var(--emerald);
+      }
+      @media (max-width: 640px) {
+        .mode-switch {
+          width: 270px;
+        }
+        .mode-switch button,
+        .mode-switch .mode-toggle[aria-pressed] {
+          font-size: 9px;
+          padding: 7px 4px;
+        }
+        .mode-switch small {
+          font-size: 7px;
+        }
+        .composer-bottom {
+          align-items: flex-end;
+        }
+        .answer-summary {
+          padding: 11px;
+          gap: 10px;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .answer-summary .sentiment-breakdown {
+          flex-direction: row;
+        }
+        .overview-callout {
+          padding: 16px;
+        }
+        .answer-sources .source-row-entry {
+          gap: 9px;
+          padding: 10px 6px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .stream-line,
+        .source-row-entry,
+        .overview-callout {
+          animation: none;
+          filter: none;
+          transform: none;
+          opacity: 1;
+        }
+        .mode-slider,
+        body::before {
+          transition: none;
+        }
+        .source-highlight::after {
+          animation: none !important;
+          background: #ecfdf5;
+          box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+      }
     </style>
   </head>
   <body>
@@ -1554,15 +2049,32 @@
                 </button>
               </div>
             </div>
-            <button
-              id="mode-toggle"
-              type="button"
-              class="mode-toggle"
-              aria-pressed="false"
-              title="Hybrid retrieval and neural reranking on the CPU. No generative model."
+            <div
+              class="mode-switch"
+              role="group"
+              aria-label="Response mode"
+              data-mode="instant"
             >
-              Instant Brief
-            </button>
+              <span class="mode-slider" aria-hidden="true"></span>
+              <button
+                id="instant-mode"
+                type="button"
+                aria-pressed="true"
+                title="Hybrid retrieval and neural reranking, without generative synthesis."
+              >
+                Instant Brief
+              </button>
+              <button
+                id="mode-toggle"
+                type="button"
+                class="mode-toggle"
+                aria-pressed="false"
+                title="Local Qwen on the GTX 1060, with verified source links and a fallback when busy."
+              >
+                <i class="ai-indicator" aria-hidden="true"></i>AI Synthesis
+                <small>(GTX 1060)</small>
+              </button>
+            </div>
             <button id="new-chat" type="button" class="quiet new-chat">
               New chat
             </button>
@@ -1916,23 +2428,132 @@
           node("p", "", data.basis),
         );
         for (const outlet of data.outlets || [])
-          for (const label of ["positive", "neutral", "negative"])
-            if (outlet.counts[label])
-              outlets.append(
-                node(
-                  "span",
-                  "inline-meta " + label,
-                  `${outlet.name} · ${label} (${outlet.counts[label]})`,
-                ),
+          for (const label of ["positive", "neutral", "negative"]) {
+            if (!outlet.counts[label]) continue;
+            const chip = node(
+              "button",
+              "inline-meta outlet-chip " + label,
+              `${outlet.name} · ${label} (${outlet.counts[label]})`,
+            );
+            chip.type = "button";
+            chip.disabled = true;
+            chip.dataset.publisher = publisherIdentity(outlet.source).id;
+            chip.dataset.sentiment = label;
+            chip.title =
+              "Source navigation becomes available when the answer finishes.";
+            chip.onclick = () =>
+              highlightOutlet(
+                panel.closest(".answer"),
+                chip.dataset.publisher,
+                label,
               );
+            outlets.append(chip);
+          }
         detail.append(outlets);
         panel.append(ring, detail);
         return panel;
+      }
+      let sourceDirectoryCounter = 0;
+      function publisherIdentity(value) {
+        const feed = feedList.find(
+          (feed) =>
+            feed.id === value ||
+            feed.name.toLowerCase() === String(value).toLowerCase(),
+        );
+        const id =
+          feed?.id ||
+          String(value)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "_");
+        const brands = {
+          bbc_world: ["BBC", "#334155", "#F1F5F9"],
+          bbc_sport: ["BBC", "#334155", "#F1F5F9"],
+          dawn: ["DW", "#1E40AF", "#EFF6FF"],
+          dawn_sport: ["DW", "#1E40AF", "#EFF6FF"],
+          al_jazeera: ["AJ", "#92400E", "#FFFBEB"],
+          hackernews: ["HN", "#C2410C", "#FFF7ED"],
+          nvidia_developer: ["NV", "#166534", "#F0FDF4"],
+          nyt_world: ["NYT", "#334155", "#F1F5F9"],
+          techcrunch: ["TC", "#059669", "#ECFDF5"],
+          middle_east_eye: ["MEE", "#0F766E", "#F0FDFA"],
+          middle_east_monitor: ["MEM", "#0F766E", "#F0FDFA"],
+        };
+        const name = feed?.name || String(value).replaceAll("_", " ");
+        const palettes = [
+          ["#047857", "#ECFDF5"],
+          ["#0369A1", "#F0F9FF"],
+          ["#6D28D9", "#F5F3FF"],
+          ["#9A3412", "#FFF7ED"],
+        ];
+        let hash = 0;
+        for (const char of id)
+          hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+        const fallback = palettes[hash % palettes.length],
+          brand = brands[id] || [
+            name
+              .split(/\s+/)
+              .map((word) => word[0])
+              .slice(0, 3)
+              .join("")
+              .toUpperCase(),
+            ...fallback,
+          ];
+        return { id, name, code: brand[0], ink: brand[1], tint: brand[2] };
+      }
+      function highlightOutlet(answer, publisher, sentiment) {
+        if (!answer) return;
+        const matches = [
+          ...answer.querySelectorAll(".source-row-entry"),
+        ].filter(
+          (row) =>
+            row.dataset.publisher === publisher &&
+            row.dataset.sentiment === sentiment,
+        );
+        if (!matches.length) return;
+        for (const row of matches) {
+          row.classList.remove("source-highlight");
+          void row.offsetWidth;
+          row.classList.add("source-highlight");
+          setTimeout(() => row.classList.remove("source-highlight"), 2000);
+        }
+        matches[0].scrollIntoView({
+          behavior: reduced() ? "auto" : "smooth",
+          block: "center",
+        });
+        matches[0].focus({ preventScroll: true });
+        answer.querySelector(".source-status").textContent =
+          `${matches.length} matching ${sentiment} article${matches.length === 1 ? "" : "s"} highlighted.`;
+      }
+      function briefingSummary(briefing) {
+        const bar = node("section", "answer-summary"),
+          badges = node("div", "sentiment-breakdown");
+        bar.setAttribute("aria-label", "Retrieved coverage summary");
+        for (const label of ["positive", "neutral", "negative"])
+          badges.append(
+            node(
+              "span",
+              "sentiment-pill " + label,
+              `${briefing.sentiments[label]} ${label}`,
+            ),
+          );
+        bar.append(badges);
+        if (briefing.framing_contrast)
+          bar.append(framingRing(briefing.framing_contrast));
+        else
+          bar.append(
+            node(
+              "p",
+              "summary-caption",
+              `${briefing.source_count} outlet${briefing.source_count === 1 ? "" : "s"} in the retrieved reporting.`,
+            ),
+          );
+        return bar;
       }
       function renderSources(answer, rows) {
         answer.querySelector(".answer-sources")?.remove();
         const section = node("section", "answer-sources"),
           list = node("ul", "narrative-stories");
+        section.id = "answer-sources-" + ++sourceDirectoryCounter;
         section.append(node("h3", "", "Sources"));
         const ids = new Set(),
           urls = new Set();
@@ -1949,26 +2570,45 @@
           if (ids.has(id) || urls.has(key)) continue;
           ids.add(id);
           urls.add(key);
-          const item = node("li", ""),
+          const item = node("li", "source-row-entry"),
             link = node("a", "", row.title);
           link.href = href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          const source =
-            feedList.find((feed) => feed.id === row.source)?.name || row.source;
-          item.append(
+          const publisher = publisherIdentity(row.source),
+            monogram = node("span", "publisher-monogram", publisher.code),
+            content = node("div", "source-content");
+          item.dataset.publisher = publisher.id;
+          item.dataset.sentiment = row.sentiment_label;
+          item.dataset.articleId = id;
+          item.tabIndex = -1;
+          item.style.setProperty(
+            "--reveal-delay",
+            `${Math.min(list.children.length * 0.045, 0.35)}s`,
+          );
+          monogram.setAttribute("aria-hidden", "true");
+          monogram.style.setProperty("--brand-ink", publisher.ink);
+          monogram.style.setProperty("--brand-tint", publisher.tint);
+          content.append(
             link,
-            document.createTextNode(" "),
             node(
               "span",
-              "inline-meta " + row.sentiment_label,
-              `${source} · ${row.sentiment_label}`,
+              "source-caption inline-meta " + row.sentiment_label,
+              `${publisher.name} · ${row.sentiment_label}`,
             ),
           );
+          item.append(monogram, content);
           list.append(item);
         }
-        section.append(list);
+        const status = node("p", "source-status visually-hidden");
+        status.setAttribute("role", "status");
+        section.append(list, status);
         answer.append(section);
+        for (const chip of answer.querySelectorAll(".outlet-chip")) {
+          chip.disabled = false;
+          chip.setAttribute("aria-controls", section.id);
+          chip.title = "Show matching articles in Sources";
+        }
       }
       async function renderSynthesis(answer, payload, entities, current) {
         answer.replaceChildren(
@@ -1978,19 +2618,8 @@
             "AI Synthesis: checking shared facts in retrieved reporting.",
           ),
         );
-        const badges = node("div", "sentiment-breakdown");
-        for (const label of ["positive", "neutral", "negative"])
-          badges.append(
-            node(
-              "span",
-              "sentiment-pill " + label,
-              `${payload.briefing.sentiments[label]} ${label}`,
-            ),
-          );
-        answer.append(badges);
-        if (payload.briefing.framing_contrast) {
-          answer.append(framingRing(payload.briefing.framing_contrast));
-        }
+        answer.append(briefingSummary(payload.briefing));
+        let sectionTarget = answer;
         let completed = false,
           fellBack = false;
         const fallback = async (note) => {
@@ -2034,11 +2663,19 @@
               const message = JSON.parse(data.slice(6));
               if (message.event === "status")
                 answer.firstChild.textContent = message.note;
-              if (message.event === "section")
-                answer.append(node("h3", "briefing-heading", message.title));
+              if (message.event === "section") {
+                sectionTarget = answer;
+                if (message.title === "Overview") {
+                  sectionTarget = node("section", "overview-callout");
+                  answer.append(sectionTarget);
+                }
+                sectionTarget.append(
+                  node("h3", "briefing-heading", message.title),
+                );
+              }
               if (message.event === "sentence") {
                 const p = node("p", "stream-line");
-                answer.append(p);
+                sectionTarget.append(p);
                 for (const segment of message.segments || [
                   { type: "text", text: message.claim },
                 ]) {
@@ -2112,19 +2749,13 @@
           current,
         );
         if (current !== session) return;
-        const badges = node("div", "sentiment-breakdown");
-        for (const label of ["positive", "neutral", "negative"])
-          badges.append(
-            node(
-              "span",
-              "sentiment-pill " + label,
-              `${counts[label]} ${label}`,
-            ),
-          );
-        answer.append(badges);
-        if (briefing.framing_contrast) {
-          answer.append(framingRing(briefing.framing_contrast));
-        }
+        answer.append(
+          briefingSummary({
+            ...briefing,
+            sentiments: counts,
+            source_count: sourceCount,
+          }),
+        );
         const list = node("ul", "narrative-stories");
         answer.append(list);
         for (const row of rows) {
@@ -2180,6 +2811,7 @@
               "This reply summarizes retrieved feed text. Follow-up questions search independently. The models and database run locally on the retired Razer laptop.",
             ),
           );
+          renderSources(answer, rows);
           scrollThread();
         }
       }
@@ -2281,11 +2913,7 @@
               String(item.dataset.value === ""),
             ),
           );
-        responseMode = "instant";
-        $("mode-toggle").textContent = "Instant Brief";
-        $("mode-toggle").title =
-          "Hybrid retrieval and neural reranking on the CPU. No generative model.";
-        $("mode-toggle").setAttribute("aria-pressed", "false");
+        setResponseMode("instant");
         $("thread").replaceChildren();
         document.body.classList.remove("chat");
         $("question").closest(".composer-wrap").style.top = "";
@@ -2428,22 +3056,21 @@
           ].focus();
         }
       };
-      $("mode-toggle").onclick = () => {
-        responseMode = responseMode === "instant" ? "ai_brief" : "instant";
-        $("mode-toggle").textContent =
-          responseMode === "instant"
-            ? "Instant Brief"
-            : "AI Synthesis (GTX 1060)";
+      function setResponseMode(mode) {
+        responseMode = mode;
+        document.querySelector(".mode-switch").dataset.mode = mode;
+        $("instant-mode").setAttribute(
+          "aria-pressed",
+          String(mode === "instant"),
+        );
         $("mode-toggle").setAttribute(
           "aria-pressed",
-          String(responseMode === "ai_brief"),
+          String(mode === "ai_brief"),
         );
-        $("mode-toggle").title =
-          responseMode === "instant"
-            ? "Hybrid retrieval and neural reranking on the CPU. No generative model."
-            : "Local 4-bit Qwen on the GTX 1060, with citation checks and an Instant Brief fallback when busy.";
         resize();
-      };
+      }
+      $("instant-mode").onclick = () => setResponseMode("instant");
+      $("mode-toggle").onclick = () => setResponseMode("ai_brief");
       $("refresh-sources").onclick = async () => {
         const button = $("refresh-sources");
         button.disabled = true;

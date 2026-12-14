@@ -4,7 +4,7 @@ An older spare Razer gaming laptop was too capable to spend its retirement in a 
 
 My primary Fedora workstation is the client. It reaches the Razer over the home LAN or Tailscale, while the laptop gathers 25 public feed sources, maintains a durable data pipeline, and runs three FP16 enrichment models and optional NF4 Qwen locally. This is a zero-cloud-cost data engineering and inference node: no rented GPU, hosted database or paid inference endpoint. Electricity, hardware maintenance and internet access still have real costs.
 
-The web experience tells that same story. A pure white landing page invites you to “Ask us anything.” Beneath it, live feed counts show what the retired laptop has gathered. Questions become a conversational thread with progressively revealed prose, descriptive links to original reporting, and subtle source and sentiment labels. There are no article grids or result tiles. The Live Sources & Trends drawer exposes the local hardware context, source directory, charts and entity rankings.
+The web experience tells that same story. A Razer Daylight Emerald landing page, with an alabaster canvas and subtle emerald mist, invites you to “Ask us anything.” Beneath it, live feed counts show what the retired laptop has gathered. Questions become a conversational thread with progressively revealed prose, descriptive links to original reporting, and subtle source and sentiment labels. There are no article grids or result tiles. The Live Sources & Trends drawer exposes the local hardware context, source directory, charts and entity rankings.
 
 Instant Brief combines hybrid retrieval, cross-encoder relevance scores and deterministic perspective summaries. AI Synthesis optionally runs local Qwen on the GTX 1060 and streams citation-checked sentences through the API. Instant text uses a browser reveal animation; AI text is delivered over server-sent events after each sentence passes checks. Follow-up queries search independently. The conversation stays in the current browser tab and resets with New chat. Financial sentiment describes the retrieved article language.
 
@@ -533,6 +533,17 @@ During the final live SSE check, both Qwen and the GPU reranker were resident. S
 
 ### Unified retrieval and inline citation validation
 
-The latest suite passes 77 tests, with the optional live latency benchmark skipped. Regression coverage checks identical ordered article lists for both modes, unchanged ten-article ticket context, the worker's ten-passage request schema, tenth-source citation resolution, empty agreement hints, caption deduplication and omission of unsupported additions.
+The retrieval-parity revision passed 77 tests, with the optional live latency benchmark skipped. Regression coverage checks identical ordered article lists for both modes, unchanged ten-article ticket context, the worker's ten-passage request schema, tenth-source citation resolution, empty agreement hints, caption deduplication and omission of unsupported additions.
 
 The exact query `How are outlets covering 'Israel's new cabinet approves inquiry into 7 October 2023 attack'?` was exercised in both modes in a live browser. Both returned the same ten article IDs and URLs, spanning six distinct outlets. AI Synthesis produced a substantive Overview with verified inline outlet links and all ten original headline links in Sources. There were no raw passage markers, canned consensus messages, repeated source badges or browser errors. All five rebuilt services were healthy. Matching source URLs is not independent verification of every generated claim.
+
+
+### Razer Daylight Emerald interface
+
+The interface uses a `#FAFAFA` canvas, white elevated surfaces, obsidian text and focused emerald accents. The landing mist fades into conversation, while a frosted bottom dock softens messages passing beneath the composer. AI Overview paragraphs sit in an emerald-accented callout. The response-mode control slides between Instant Brief and local AI Synthesis.
+
+The compact coverage bar combines sentiment counts, a radial framing gauge and keyboard-accessible outlet chips. When source navigation becomes available, a chip scrolls to matching outlet/sentiment articles in that reply and briefly pulses their outline. Both reply modes have deduplicated source directories with deterministic publisher monograms and brand tints. The header popover, three live suggestions, Reshuffle and opposing source marquees retain their existing behavior. Reduced-motion preferences disable blur-in and sliding animation.
+
+The optional live regression `tests/browser_daylight.cjs` requires Playwright for Node and its Chromium browser. Run `node tests/browser_daylight.cjs` with the stack running, or set `LIVE_API_URL` to the intended server. It exercises actual read-only searches and local synthesis, source highlighting, mode parity, branding, analytics access and mobile layout without seeding production tables. Node is only needed for this optional browser check, not for the frontend build or runtime.
+
+This visual revision passes 83 pytest tests, with the optional GPU latency benchmark skipped, plus the live Chromium regression for both response modes. The screenshot above reflects the deployed Daylight Emerald landing page. No backend retrieval, inference or database-row changes are part of this redesign.

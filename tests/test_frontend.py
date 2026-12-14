@@ -42,3 +42,20 @@ def test_send_button_uses_an_upright_decorative_svg():
     assert icon['aria-hidden']=='true'
     assert icon.select_one('path')['d']=='M12 20V4M5 11l7-7 7 7'
     assert not html.select('#send span')
+
+
+def test_response_modes_are_an_exclusive_labeled_segmented_control():
+    html=page()
+    group=html.select_one('.mode-switch[role="group"]')
+    assert group['aria-label']=='Response mode'
+    assert group['data-mode']=='instant'
+    assert group.select_one('#instant-mode')['aria-pressed']=='true'
+    assert group.select_one('#mode-toggle')['aria-pressed']=='false'
+    assert len(group.select('button'))==2
+    assert group.select_one('.mode-slider')['aria-hidden']=='true'
+    assert group.select_one('.ai-indicator')['aria-hidden']=='true'
+
+
+def test_daylight_theme_sets_the_browser_canvas_color():
+    html=page()
+    assert html.select_one('meta[name="theme-color"]')['content']=='#FAFAFA'
