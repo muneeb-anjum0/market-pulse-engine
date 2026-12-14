@@ -11,3 +11,23 @@ FEEDS = [
     {'id': 'lobsters', 'name': 'Lobsters', 'short_name': 'Lobsters', 'urls': ['https://lobste.rs/rss']},
     {'id': 'devto_ai', 'name': 'Dev.to AI', 'short_name': 'Dev.to', 'urls': ['https://dev.to/feed/tag/ai']},
 ]
+
+
+for feed in FEEDS:
+    feed['category'] = 'Markets' if feed['id'] in {'marketwatch', 'cnbc_tech'} else 'Tech'
+
+FEEDS.extend([
+    {'id':'dawn','name':'Dawn','short_name':'Dawn','category':'Pakistan','urls':['https://www.dawn.com/feeds/home']},
+    {'id':'geo_news','name':'Geo News','short_name':'Geo News','category':'Pakistan','urls':['https://www.geo.tv/rss/1/1']},
+    {'id':'express_tribune','name':'The Express Tribune','short_name':'Express Tribune','category':'Pakistan','urls':['https://tribune.com.pk/feed/home']},
+    {'id':'pakistan_today','name':'Pakistan Today','short_name':'Pakistan Today','category':'Pakistan','urls':['https://www.pakistantoday.com.pk/feed/']},
+    {'id':'al_jazeera','name':'Al Jazeera English','short_name':'Al Jazeera','category':'World/Middle East','urls':['https://www.aljazeera.com/xml/rss/all.xml']},
+    {'id':'bbc_world','name':'BBC World','short_name':'BBC World','category':'World/Middle East','urls':['https://feeds.bbci.co.uk/news/world/rss.xml']},
+    {'id':'npr_world','name':'NPR World','short_name':'NPR World','category':'World/Middle East','urls':['https://feeds.npr.org/1004/rss.xml']},
+    {'id':'nyt_world','name':'New York Times World','short_name':'NYT World','category':'World/Middle East','urls':['https://rss.nytimes.com/services/xml/rss/nyt/World.xml']},
+    {'id':'times_of_israel','name':'Times of Israel','short_name':'Times of Israel','category':'World/Middle East','urls':['https://www.timesofisrael.com/feed/']},
+    {'id':'middle_east_eye','name':'Middle East Eye','short_name':'Middle East Eye','category':'World/Middle East','urls':['https://www.middleeasteye.net/rss']},
+    {'id':'espn','name':'ESPN Top Headlines','short_name':'ESPN','category':'Sports','urls':['https://www.espn.com/espn/rss/news']},
+    {'id':'bbc_sport','name':'BBC Sport','short_name':'BBC Sport','category':'Sports','urls':['https://feeds.bbci.co.uk/sport/rss.xml']},
+    {'id':'dawn_sport','name':'Dawn Sport','short_name':'Dawn Sport','category':'Sports','urls':['https://www.dawn.com/feeds/sport']},
+])

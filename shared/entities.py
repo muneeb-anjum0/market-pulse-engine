@@ -2,7 +2,7 @@
 import math
 import re
 
-NOISE = frozenset({'rev', 'grad', 'n', 'b'})
+NOISE = frozenset({'rev', 'grad', 'n', 'b', 'face', 'windows', 'english', 'api', 'gpu', 'dia'})
 
 def clean_entity_text(value):
     text = re.sub(r'(?<=\w)\s*##\s*', '', str(value or ''))

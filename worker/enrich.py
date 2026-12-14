@@ -15,11 +15,12 @@ logging.basicConfig(level=logging.INFO)
 torch.set_num_threads(4)
 torch.cuda.set_per_process_memory_fraction(4.8/6)
 r=Redis.from_url(os.environ['REDIS_URL'])
+inference_active=False
 def heartbeat():
     while True:
         try:
             stats=snapshot()
-            if time.time()-float(r.hget('telemetry:gpu_worker','last_batch_at') or 0)>10:
+            if not inference_active and time.time()-float(r.hget('telemetry:gpu_worker','last_batch_at') or 0)>10:
                 stats['docs_per_sec']=0
             r.hset('telemetry:gpu_worker',mapping=stats)
             with psycopg.connect(os.environ['DATABASE_URL']) as health_conn:
@@ -55,6 +56,7 @@ with psycopg.connect(os.environ['DATABASE_URL'],row_factory=dict_row) as conn, T
         pending=pool.submit(claim_prepare,size)
         while snapshot()['temp_c'] >= 83:
             time.sleep(10)
+        inference_active=True
         start=time.perf_counter()
         try:
             texts,inputs=prepared
@@ -74,3 +76,6 @@ with psycopg.connect(os.environ['DATABASE_URL'],row_factory=dict_row) as conn, T
             if isinstance(exc,torch.cuda.OutOfMemoryError): size=max(1,size//2);torch.cuda.empty_cache()
             for row in rows: conn.execute("UPDATE raw_articles SET retry_count=retry_count+1,status=CASE WHEN retry_count>=4 THEN 'failed' ELSE 'pending' END,error_message=%s WHERE id=%s",(str(exc)[:2000],row['id']))
             conn.commit();time.sleep(5)
+
+        finally:
+            inference_active=False

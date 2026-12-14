@@ -1,10 +1,20 @@
 import asyncio, hashlib, logging, os, random, time
 from urllib.parse import urlsplit
+from datetime import datetime, timezone
 import httpx, psycopg
 from redis.asyncio import Redis
 from scrapers.config import SOURCES, INTERVAL, USER_AGENT
 from scrapers.parsers import parse
 logging.basicConfig(level=logging.INFO)
+
+async def isolated_poll(poll, source, url, timeout=60):
+    try:
+        # Bound the entire fetch/parse/database operation, including retries.
+        return await asyncio.wait_for(poll(source, url), timeout=timeout)
+    except Exception:
+        logging.exception('Feed deadline or unexpected failure: %s', url)
+        return None
+
 async def main():
     redis=Redis.from_url(os.environ['REDIS_URL'],decode_responses=True)
     limits={}
@@ -32,7 +42,7 @@ async def main():
                 return None
         while True:
             start=time.time()
-            results=await asyncio.gather(*(poll(s,u) for s,urls in SOURCES.items() for u in urls))
-            await redis.hset('telemetry:scraper',mapping={'timestamp':time.time(),'inserted':sum(x or 0 for x in results),'sources_ok':sum(x is not None for x in results),'sources_failed':sum(x is None for x in results),'batch_latency_ms':(time.time()-start)*1000,'docs_per_sec':sum(x or 0 for x in results)/max(time.time()-start,.001)})
+            results=await asyncio.gather(*(isolated_poll(poll,s,u) for s,urls in SOURCES.items() for u in urls))
+            await redis.hset('telemetry:scraper',mapping={'timestamp':time.time(),'last_refreshed_at':datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00','Z'),'inserted':sum(x or 0 for x in results),'sources_ok':sum(x is not None for x in results),'sources_failed':sum(x is None for x in results),'batch_latency_ms':(time.time()-start)*1000,'docs_per_sec':sum(x or 0 for x in results)/max(time.time()-start,.001)})
             await asyncio.sleep(max(1,INTERVAL-(time.time()-start)))
 if __name__=='__main__': asyncio.run(main())

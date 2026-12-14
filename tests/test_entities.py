@@ -20,3 +20,7 @@ def test_continuation_records_merge_before_short_token_filter():
     assert clean_entities(entities,'NVIDIA makes GPUs') == [
         {'text':'NVIDIA','label':'ORG','score':.98}]
     assert entities[0]['word']=='N'  # Normalization must not mutate model output.
+
+def test_generic_leaderboard_noise():
+    for text in ('Face','Windows','English','API','GPU','DIA'):
+        assert clean_entity_text(text) is None

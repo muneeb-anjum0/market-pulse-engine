@@ -21,8 +21,8 @@ def index(): return FileResponse(os.path.join(os.path.dirname(__file__),'static/
 @app.get('/health')
 def health():
     counts={k:int(float(v)) for k,v in redis().hgetall('telemetry:queue').items() if k != 'timestamp'}
-    metrics={k:{field:float(value) for field,value in redis().hgetall('telemetry:'+k).items()} for k in ('gpu_worker','scraper')}
-    return {'queue':{k:counts.get(k,0) for k in ('pending','processing','done','failed')},**metrics,'stale':{k:time.time()-float(v.get('timestamp',0))>180 for k,v in metrics.items()},'timestamp':time.time()}
+    metrics={k:{field:(value if field=='last_refreshed_at' else float(value)) for field,value in redis().hgetall('telemetry:'+k).items()} for k in ('gpu_worker','scraper')}
+    return {'queue':{k:counts.get(k,0) for k in ('pending','processing','done','failed')},**metrics,'stale':{k:time.time()-float(v.get('timestamp',0))>(max(600,int(os.getenv('SCRAPE_INTERVAL_SECONDS','300'))+120) if k=='scraper' else 180) for k,v in metrics.items()},'last_refreshed_at':metrics['scraper'].get('last_refreshed_at'),'timestamp':time.time()}
 @app.get('/trends')
 def get_trends(hours:int=Query(24,ge=1,le=720)): return trends(hours)
 @app.get('/entities')
@@ -44,8 +44,20 @@ def search(q:str=Query(...,min_length=1,max_length=1000),limit:int=Query(12,ge=1
 def sources():
     counts = {row['source']: row for row in query(
         "SELECT a.source,count(*) AS articles,count(e.article_id) AS enriched,max(a.scraped_at) AS last_ingested_at FROM raw_articles a LEFT JOIN enriched_insights e ON a.id=e.article_id GROUP BY a.source")}
-    return {'poll_interval_seconds': int(os.getenv('SCRAPE_INTERVAL_SECONDS', '90')),
+    return {'poll_interval_seconds': int(os.getenv('SCRAPE_INTERVAL_SECONDS', '300')),
             'sources': [{**feed, 'articles': counts.get(feed['id'], {}).get('articles', 0),
                          'enriched': counts.get(feed['id'], {}).get('enriched', 0),
                          'last_ingested_at': counts.get(feed['id'], {}).get('last_ingested_at')}
                         for feed in FEEDS]}
+
+@app.get('/suggestions')
+def suggestions():
+    from api.suggestions import build_suggestions
+    rows = query("""SELECT id,title,source,entities FROM (
+        SELECT a.id,a.title,a.source,e.entities,a.scraped_at,COALESCE(a.published_at,a.scraped_at) AS event_at,
+          row_number() OVER (PARTITION BY a.source ORDER BY COALESCE(a.published_at,a.scraped_at) DESC,a.id DESC) AS rank
+        FROM raw_articles a JOIN enriched_insights e ON a.id=e.article_id
+        WHERE e.processed_at >= NOW()-INTERVAL '7 days'
+          AND COALESCE(a.published_at,a.scraped_at) >= NOW()-INTERVAL '7 days'
+        ) recent WHERE rank<=12 ORDER BY event_at DESC,id DESC LIMIT 276""")
+    return {'suggestions':build_suggestions(rows),'generated_at':time.time()}

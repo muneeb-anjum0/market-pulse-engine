@@ -40,7 +40,7 @@ def entity_leaderboard(query, limit, hours):
         SELECT name AS entity, count(*) AS mentions, avg(sentiment_score) AS sentiment_score,
           mode() WITHIN GROUP (ORDER BY sentiment_label) AS dominant_sentiment,
           (array_agg(title ORDER BY scraped_at DESC))[1] AS latest_headline
-        FROM mentions WHERE length(name)>=3 AND lower(name) NOT IN ('rev','grad','n','b')
+        FROM mentions WHERE length(name)>=3 AND lower(name) NOT IN ('rev','grad','n','b','face','windows','english','api','gpu','dia')
           AND name ~ '[[:alpha:]]'
         GROUP BY name ORDER BY mentions DESC, name LIMIT %s
         """, (hours, limit))
