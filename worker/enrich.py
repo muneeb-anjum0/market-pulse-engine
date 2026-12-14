@@ -10,12 +10,15 @@ from redis import Redis
 from transformers import AutoTokenizer,AutoModelForSequenceClassification,pipeline
 from sentence_transformers import SentenceTransformer
 from worker.telemetry import snapshot
+from worker.runtime import GPU_LOCK, MODELS_READY
+from worker.synthesis import serve
 from shared.entities import clean_entities
 logging.basicConfig(level=logging.INFO)
 torch.set_num_threads(4)
 torch.cuda.set_per_process_memory_fraction(4.8/6)
 r=Redis.from_url(os.environ['REDIS_URL'])
 inference_active=False
+serve()
 def heartbeat():
     while True:
         try:
@@ -29,10 +32,12 @@ def heartbeat():
         except Exception: logging.exception('Telemetry failed')
         time.sleep(5)
 threading.Thread(target=heartbeat,daemon=True).start()
-embed=SentenceTransformer(os.environ['EMBEDDING_MODEL'],device='cuda',model_kwargs={'torch_dtype':torch.float16})
-tok=AutoTokenizer.from_pretrained(os.environ['SENTIMENT_MODEL'])
-sent=AutoModelForSequenceClassification.from_pretrained(os.environ['SENTIMENT_MODEL'],torch_dtype=torch.float16).cuda().eval()
-ner=pipeline('token-classification',model=os.environ['NER_MODEL'],aggregation_strategy='simple',device=0,torch_dtype=torch.float16)
+with GPU_LOCK:
+    embed=SentenceTransformer(os.environ['EMBEDDING_MODEL'],device='cuda',model_kwargs={'torch_dtype':torch.float16})
+    tok=AutoTokenizer.from_pretrained(os.environ['SENTIMENT_MODEL'])
+    sent=AutoModelForSequenceClassification.from_pretrained(os.environ['SENTIMENT_MODEL'],torch_dtype=torch.float16).cuda().eval()
+    ner=pipeline('token-classification',model=os.environ['NER_MODEL'],aggregation_strategy='simple',device=0,torch_dtype=torch.float16)
+MODELS_READY.set()
 def prepare(rows):
     texts=[(x['title']+' '+(x['body'] or ''))[:8000] for x in rows]
     return texts,tok(texts,padding=True,truncation=True,max_length=256,return_tensors='pt')
@@ -60,7 +65,7 @@ with psycopg.connect(os.environ['DATABASE_URL'],row_factory=dict_row) as conn, T
         start=time.perf_counter()
         try:
             texts,inputs=prepared
-            with torch.inference_mode(),torch.autocast('cuda',dtype=torch.float16):
+            with GPU_LOCK, torch.inference_mode(),torch.autocast('cuda',dtype=torch.float16):
                 vectors=embed.encode(texts,batch_size=size,normalize_embeddings=True,convert_to_numpy=True)
                 probs=sent(**{k:v.cuda() for k,v in inputs.items()}).logits.softmax(-1).float().cpu().numpy()
                 entities=ner([t[:2000] for t in texts],batch_size=min(size,16),num_workers=0)

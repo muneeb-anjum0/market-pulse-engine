@@ -46,7 +46,7 @@ def test_no_reddit_sources():
     from scrapers.config import SOURCES
     assert not any('reddit' in url for urls in SOURCES.values() for url in urls)
 
-@pytest.mark.parametrize('source', ['dawn','geo_news','express_tribune','pakistan_today','al_jazeera','bbc_world','npr_world','nyt_world','times_of_israel','middle_east_eye','espn','bbc_sport','dawn_sport'])
+@pytest.mark.parametrize('source', ['dawn','geo_news','express_tribune','the_news','business_recorder','al_jazeera','bbc_world','npr_world','nyt_world','jerusalem_post','middle_east_monitor','middle_east_eye','espn','bbc_sport','dawn_sport'])
 def test_regional_feed_registry_and_rss(source):
     from shared.feeds import FEEDS
     from scrapers.config import INTERVAL, SOURCES

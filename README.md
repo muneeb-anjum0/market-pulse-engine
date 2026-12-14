@@ -2,20 +2,23 @@
 
 An older spare Razer gaming laptop was too capable to spend its retirement in a drawer gathering dust. This project gives it a second life as a dedicated 24/7 local intelligence and GPU compute server: an Intel Core i7-8750H, 16 GB DDR4 RAM and NVIDIA GeForce GTX 1060 with 6 GB VRAM, running Ubuntu 24.04 headless.
 
-My primary Fedora workstation is the client. It reaches the Razer over the home LAN or Tailscale, while the laptop gathers 23 public feed sources, maintains a durable data pipeline, and runs three FP16 Transformer models locally. This is a zero-cloud-cost data engineering and inference node: no rented GPU, hosted database or paid inference endpoint. Electricity, hardware maintenance and internet access still have real costs.
+My primary Fedora workstation is the client. It reaches the Razer over the home LAN or Tailscale, while the laptop gathers 25 public feed sources, maintains a durable data pipeline, and runs three FP16 enrichment models and optional NF4 Qwen locally. This is a zero-cloud-cost data engineering and inference node: no rented GPU, hosted database or paid inference endpoint. Electricity, hardware maintenance and internet access still have real costs.
 
 The web experience tells that same story. A pure white landing page invites you to “Ask us anything.” Beneath it, live feed counts show what the retired laptop has gathered. Questions become a conversational thread with progressively revealed prose, descriptive links to original reporting, and subtle source and sentiment labels. There are no article grids or result tiles. The Live Sources & Trends drawer exposes the local hardware context, source directory, charts and entity rankings.
 
-Conversation replies use retrieved summaries and deterministic statistics. Text is revealed word by word in the browser after the JSON search response arrives; this is presentation streaming, not model-generated token streaming. Follow-up queries search independently. The conversation stays in the current browser tab and resets with New chat. Financial sentiment describes the retrieved article language.
+Instant Brief combines hybrid retrieval, cross-encoder relevance scores and deterministic perspective summaries. AI Synthesis optionally runs local Qwen on the GTX 1060 and streams citation-checked sentences through the API. Instant text uses a browser reveal animation; AI text is delivered over server-sent events after each sentence passes checks. Follow-up queries search independently. The conversation stays in the current browser tab and resets with New chat. Financial sentiment describes the retrieved article language.
 
 ![Local intelligence interface on the retired Razer server](docs/interface.png)
 
+[View an actual streamed AI Synthesis response](docs/ai-synthesis.png)
+
 ## Capabilities
 
-- Concurrent ingestion from 23 source groups covering Tech/AI, Markets, Pakistan, World/Middle East and international Sports.
+- Concurrent ingestion from 25 source groups covering Tech/AI, Markets, Pakistan, World/Middle East and international Sports.
 - URL normalization, 14-day Redis deduplication and PostgreSQL uniqueness as the durable safeguard.
 - Distributed, atomic worker claims with retries, stale-claim recovery and CPU preparation overlapping GPU inference.
-- Normalized 768-dimensional semantic retrieval through pgvector HNSW; optional sentiment filtering.
+- Hybrid retrieval from 30 pgvector cosine candidates and 30 full-text BM25 candidates, RRF fusion, then cross-encoder reranking of the top 25 to return at most 10 results. Optional sentiment filtering applies to both candidate lists.
+- Two modes: Instant Brief with framing contrast, or source-grounded local Qwen synthesis with a clear Instant Brief fallback.
 - Three-class FinBERT sentiment probabilities and a signed positive-minus-negative score.
 - Named entities cleaned using original character spans, WordPiece merging, confidence thresholds and fragment filtering.
 - Live GPU utilization, temperature, power, VRAM, throughput and queue telemetry; ingestion and sentiment charts through DuckDB.
@@ -43,30 +46,40 @@ flowchart LR
       F10["Dawn"]
       F11["Geo News"]
       F12["The Express Tribune"]
-      F13["Pakistan Today"]
-      F14["Al Jazeera English"]
-      F15["BBC World"]
-      F16["NPR World"]
-      F17["New York Times World"]
-      F18["Times of Israel"]
-      F19["Middle East Eye"]
-      F20["ESPN Top Headlines"]
-      F21["BBC Sport"]
-      F22["Dawn Sport"]
+      F13["The News International"]
+      F14["Business Recorder"]
+      F15["Al Jazeera English"]
+      F16["BBC World"]
+      F17["NPR World"]
+      F18["New York Times World"]
+      F19["The Jerusalem Post"]
+      F20["Middle East Monitor"]
+      F21["Middle East Eye"]
+      F22["ESPN Top Headlines"]
+      F23["BBC Sport"]
+      F24["Dawn Sport"]
     end
     subgraph Razer["Razer Laptop Server: Ubuntu 24.04 Headless Node - Core i7-8750H / GTX 1060 6GB"]
       Scraper["Docker 1: scraper, async RSS/Atom"]
-      PG[("Docker 2: postgres, PostgreSQL 17 + pgvector")]
-      Redis[("Docker 3: redis, cache + telemetry")]
+      PG[("Docker 2: postgres, pgvector + FTS GIN")]
+      Redis[("Docker 3: redis, deduplication + telemetry")]
       Worker["Docker 4: gpu-worker, BGE / FinBERT / NER FP16"]
-      API["Docker 5: api, FastAPI + CPU BGE + DuckDB"]
-      Scraper -->|"Deduplicated articles"| PG
+      Qwen["Private synthesis service: Qwen 2.5 3B NF4"]
+      API["Docker 5: api, CPU BGE + DuckDB"]
+      RRF["30 vector + 30 BM25: RRF k=60"]
+      Rerank["CPU BGE cross-encoder: top 25 to top 10"]
+      Radar["12-hour story clusters: cosine at least 0.80"]
+      Scraper -->|"Articles"| PG
       Scraper <-->|"URL TTL cache"| Redis
-      PG -->|"FOR UPDATE SKIP LOCKED"| Worker
-      Worker -->|"Entities, sentiment, vectors"| PG
-      Worker -->|"GPU, CPU, RAM and queue telemetry"| Redis
-      PG <-->|"Vector search and read-only DuckDB scanner"| API
-      Redis -->|"Cached health snapshots"| API
+      PG -->|"SKIP LOCKED batches"| Worker
+      Worker -->|"Sentiment, entities and vectors"| PG
+      Worker -->|"GPU, CPU, RAM and queue"| Redis
+      PG --> RRF --> Rerank --> API
+      PG --> Radar --> API
+      PG <-->|"Read-only DuckDB analytics"| API
+      Redis -->|"Health"| API
+      API -->|"Optional authenticated SSE"| Qwen
+      Worker <-->|"Shared CUDA admission lock"| Qwen
     end
     F0 -->|"300 seconds"| Scraper
     F1 -->|"300 seconds"| Scraper
@@ -91,12 +104,14 @@ flowchart LR
     F20 -->|"300 seconds"| Scraper
     F21 -->|"300 seconds"| Scraper
     F22 -->|"300 seconds"| Scraper
-    Bridge <-->|"Conversational UI and JSON API"| API
+    F23 -->|"300 seconds"| Scraper
+    F24 -->|"300 seconds"| Scraper
+    Bridge <-->|"Instant Brief or AI Synthesis"| API
 ```
 
 ### Live feed directory
 
-All 23 source groups are polled immediately at scraper startup and then on the shared `SCRAPE_INTERVAL_SECONDS=300` schedule. Hacker News and CNBC each contribute two endpoints, giving 25 HTTP endpoints in total. Per-domain concurrency is one. Each feed has a 60-second wall-clock deadline covering semaphore waits, HTTP retries, parsing and database work. Tasks fail independently, so blocked endpoints cannot prevent other feeds from committing or the cycle from completing. Polling runs immediately at startup and every 300 seconds from the cycle start thereafter. The user agent is `linux:market-pulse-engine:v1.0`.
+All 25 source groups are polled immediately at scraper startup and then on the shared `SCRAPE_INTERVAL_SECONDS=300` schedule. Hacker News and CNBC each contribute two endpoints, giving 27 HTTP endpoints in total. Per-domain concurrency is one. Each feed has a 60-second wall-clock deadline covering semaphore waits, HTTP retries, parsing and database work. Tasks fail independently, so blocked endpoints cannot prevent other feeds from committing or the cycle from completing. Polling runs immediately at startup and every 300 seconds from the cycle start thereafter. The default user agent is `linux:market-pulse-engine:v1.0`. Al Jazeera uses browser-standard User-Agent, Accept and Accept-Language headers; intermittent network failures still receive bounded retries.
 
 | Category | Live source | Feed endpoints | Poll interval |
 |---|---|---|---|
@@ -113,18 +128,20 @@ All 23 source groups are polled immediately at scraper startup and then on the s
 | Pakistan | Dawn | [RSS 1](https://www.dawn.com/feeds/home) | 300 seconds |
 | Pakistan | Geo News | [RSS 1](https://www.geo.tv/rss/1/1) | 300 seconds |
 | Pakistan | The Express Tribune | [RSS 1](https://tribune.com.pk/feed/home) | 300 seconds |
-| Pakistan | Pakistan Today | [RSS 1](https://www.pakistantoday.com.pk/feed/) | 300 seconds |
+| Pakistan | The News International | [RSS 1](https://www.thenews.com.pk/rss/1/1) | 300 seconds |
+| Pakistan | Business Recorder | [RSS 1](https://www.brecorder.com/feeds/latest-news) | 300 seconds |
 | World/Middle East | Al Jazeera English | [RSS 1](https://www.aljazeera.com/xml/rss/all.xml) | 300 seconds |
 | World/Middle East | BBC World | [RSS 1](https://feeds.bbci.co.uk/news/world/rss.xml) | 300 seconds |
 | World/Middle East | NPR World | [RSS 1](https://feeds.npr.org/1004/rss.xml) | 300 seconds |
 | World/Middle East | New York Times World | [RSS 1](https://rss.nytimes.com/services/xml/rss/nyt/World.xml) | 300 seconds |
-| World/Middle East | Times of Israel | [RSS 1](https://www.timesofisrael.com/feed/) | 300 seconds |
+| World/Middle East | The Jerusalem Post | [RSS 1](https://www.jpost.com/rss/rssfeedsfrontpage.aspx) | 300 seconds |
+| World/Middle East | Middle East Monitor | [RSS 1](https://www.middleeastmonitor.com/feed/) | 300 seconds |
 | World/Middle East | Middle East Eye | [RSS 1](https://www.middleeasteye.net/rss) | 300 seconds |
 | Sports | ESPN Top Headlines | [RSS 1](https://www.espn.com/espn/rss/news) | 300 seconds |
 | Sports | BBC Sport | [RSS 1](https://feeds.bbci.co.uk/sport/rss.xml) | 300 seconds |
 | Sports | Dawn Sport | [RSS 1](https://www.dawn.com/feeds/sport) | 300 seconds |
 
-The shared registry is `shared/feeds.py`. `GET /sources` returns configured feed URLs, polling interval, total gathered articles, enriched articles and last ingestion timestamp for each group. The landing directory and drawer refresh these counts every 30 seconds. Counts are cumulative, not a promise that each endpoint responded on the last sweep; scraper telemetry separately reports successful and failed endpoint requests.
+The shared registry is `shared/feeds.py`. `GET /sources` returns configured feed URLs, polling interval, total gathered articles, enriched articles and last ingestion timestamp for each group. The landing directory and drawer refresh counts when a completed scrape timestamp changes or when the source refresh button is clicked. Source badges are non-clickable spans, not navigation links. Counts are cumulative, not a promise that each endpoint responded on the last sweep; scraper telemetry separately reports successful and failed endpoint requests.
 
 
 PostgreSQL is authoritative. Redis holds disposable deduplication keys and telemetry; cache eviction cannot create duplicate database rows. `/health` reads cached queue counts and GPU/scraper metrics without querying PostgreSQL per request. Queue counts are sampled by the worker every five seconds; health marks worker telemetry stale after three minutes and scraper telemetry stale after at least ten minutes. Container checks verify process responsiveness/heartbeats, not external feed availability or complete model readiness.
@@ -138,8 +155,10 @@ Reference host: Ubuntu 24.04.5 LTS, Intel i7-8750H (6 cores / 12 threads), 16 GB
 | `BAAI/bge-base-en-v1.5` | Normalized 768-dimensional embeddings | GPU FP16; separate CPU copy for queries |
 | `ProsusAI/finbert` | Positive / negative / neutral probabilities | GPU FP16 |
 | `dslim/bert-base-NER` | ORG, MISC, PER and LOC entities | GPU FP16, simple aggregation, score ≥ 0.75 |
+| `BAAI/bge-reranker-base` | Cross-attention relevance over 25 pairs | CPU dynamic INT8 weights, FP32 operations |
+| `Qwen/Qwen2.5-3B-Instruct` | Optional cited executive answer | GPU NF4, FP16 unquantized weights, FP32 quantized compute |
 
-All three models are concurrently resident on `cuda:0`. Forward passes execute sequentially under `torch.inference_mode()` and FP16 autocast to constrain peak memory; they are not launched simultaneously on separate CUDA streams. A background thread claims and pre-tokenizes the next sentiment batch while the current batch runs. BGE and NER manage their own tokenizer paths. Pascal has no Tensor Cores, so FP16 reduces storage but does not imply modern-GPU throughput.
+The three enrichment models are concurrently resident on `cuda:0`. Forward passes execute sequentially under `torch.inference_mode()` and FP16 autocast to constrain peak memory; they are not launched simultaneously on separate CUDA streams. A background thread claims and pre-tokenizes the next sentiment batch while the current batch runs. BGE and NER manage their own tokenizer paths. Pascal has no Tensor Cores, so FP16 reduces storage but does not imply modern-GPU throughput.
 
 | GPU budget | Approximate allocation |
 |---|---:|
@@ -182,7 +201,8 @@ market-pulse-engine/
 ├── docs/interface.png         # Screenshot from the deployed interface
 ├── shared/
 │   ├── entities.py            # Entity normalization used by API, worker and cleanup
-│   └── feeds.py               # Single live-feed registry for scraper and API
+│   ├── feeds.py               # Single live-feed registry for scraper and API
+│   └── search_schema.py       # Idempotent full-text schema migration
 ├── scrapers/
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -193,15 +213,22 @@ market-pulse-engine/
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   ├── telemetry.py           # NVML hardware snapshots
-│   └── enrich.py              # Model loading, prefetching and transactional enrichment
+│   ├── enrich.py              # Model loading, prefetching and transactional enrichment
+│   ├── runtime.py             # Shared GPU admission lock
+│   ├── synthesis.py           # Private NF4 Qwen service
+│   └── grounding.py           # Citation, numeric and lexical source checks
 ├── api/
 │   ├── Dockerfile
 │   ├── requirements.txt
+│   ├── inference-requirements.txt # Model-loading helpers in a separate cached layer
 │   ├── db.py                  # Bounded PostgreSQL connection pool
 │   ├── analytics.py           # DuckDB trends and filtered entity aggregation
 │   ├── main.py                # FastAPI routes and CPU semantic encoder
 │   ├── narrative.py           # Clean, bounded, source-grounded summary snippets
-│   ├── suggestions.py         # Current headline and trending-entity prompts
+│   ├── retrieval.py           # BM25, RRF and CPU cross-encoder scoring
+│   ├── briefing.py            # Perspective splits and media framing contrast
+│   ├── storylines.py          # Multi-source 12-hour cosine story clusters
+│   ├── synthesis.py           # Single-use tickets and private SSE proxy
 │   └── static/index.html      # Responsive interface; no Node build step
 └── tests/
     ├── requirements.txt
@@ -222,6 +249,7 @@ docker run --rm --gpus all pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime nvidia-
 cp .env.example .env
 chmod 600 .env
 # Set a strong POSTGRES_PASSWORD and the same password in DATABASE_URL.
+# Set SYNTHESIS_TOKEN to a separate random secret (openssl rand -hex 32).
 docker compose up -d --build
 docker compose ps
 curl -fsS http://localhost:8000/health
@@ -245,8 +273,12 @@ The API binds to `0.0.0.0:8000`. On the reference host: [LAN dashboard](http://1
 | `EMBEDDING_MODEL` | `BAAI/bge-base-en-v1.5` | Must retain 768 dimensions unless schema/index changes |
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected positive/negative/neutral label mapping |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
+| `RERANKER_MODEL` | `BAAI/bge-reranker-base` | CPU cross-encoder scorer |
+| `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | Optional NF4 model in the GPU worker |
+| `WORKER_URL` | `http://gpu-worker:8001` | Private synthesis service |
+| `SYNTHESIS_TOKEN` | `change-me` | Replace with a random secret shared by API and worker |
 
-Compose supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface`, `HF_HUB_DISABLE_XET=1` to API/worker and `TOKENIZERS_PARALLELISM=false` to the worker. The API encoder is explicitly CPU-only and serialized by a lock to prevent duplicate model loads and concurrent inference memory spikes. Feed URLs and names live in `shared/feeds.py`; polling configuration and User-Agent live in `scrapers/config.py`.
+Compose supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface`, `HF_HUB_DISABLE_XET=1` to API/worker and `TOKENIZERS_PARALLELISM=false` to the worker. The API query encoder and cross-encoder reranker are explicitly CPU-only and serialized by a lock to prevent duplicate model loads and concurrent inference memory spikes. Feed URLs and names live in `shared/feeds.py`; polling configuration and User-Agent live in `scrapers/config.py`.
 
 ### Operator commands
 
@@ -278,7 +310,7 @@ The script takes a table-level lock against concurrent insight writes, updates e
 
 ## API reference
 
-All time windows use scrape/ingestion time rather than original publication time. An initial archive feed can therefore contribute historical posts to today's ingestion charts. Examples below are abbreviated illustrative payloads; counts and metrics change continuously.
+Trends and entity windows use scrape/ingestion time. Story radar uses publication time with scrape-time fallback. Unrestricted search spans the full retained index. An archive feed can therefore contribute older posts to today's ingestion charts, while the radar excludes publication dates outside its 12-hour window. Examples below are abbreviated illustrative payloads; counts and metrics change continuously.
 
 ### Dashboard and health
 
@@ -299,18 +331,56 @@ curl -fsS http://localhost:8000/health
 
 Telemetry hashes include numeric epoch timestamps, batch latency, GPU power, host CPU utilization and host RAM use. The scraper additionally records `last_refreshed_at`, an ISO 8601 UTC timestamp with microseconds and a `Z` suffix, immediately after all feed tasks have finished or timed out. `/health` exposes it both at the top level and in `scraper`; the UI displays its HH:MM:SS portion in UTC. A completed cycle can include failed feeds, reported by `sources_failed`. Hardware status refreshes every five seconds. A stale heartbeat can coexist with an HTTP 200 response: inspect `stale` rather than treating health as a complete readiness guarantee.
 
-### Semantic search
+### Hybrid search and response modes
 
 ```bash
 curl -fsS --get http://localhost:8000/search \
-  --data-urlencode 'q=NVIDIA GPU inference' --data 'limit=12' --data 'sentiment=positive'
+  --data-urlencode 'q=NVIDIA GPU inference' --data 'limit=10' --data 'sentiment=positive'
 ```
 
-`q`: 1 to 1000 characters. `limit`: 1 to 100 (default 12). Optional `sentiment`: positive, negative or neutral. The CPU encoder prefixes queries with BGE's retrieval instruction. Results rank by cosine distance; similarity is a relevance score, not a probability.
+`q`: 1 to 1000 characters. `limit`: 1 to 10 (default 10). `sentiment`: positive, negative or neutral. `mode`: `instant` (default) or `ai_brief`.
+
+The v2 response is an object rather than the earlier bare result array:
 
 ```json
-[{"id": 42, "title": "Example GPU infrastructure headline", "url": "https://example.com/article", "source": "nvidia_developer", "sentiment_label": "positive", "similarity": 0.81, "summary": "Source reporting on local GPU infrastructure and inference.", "entities": [{"text": "NVIDIA", "label": "ORG", "score": 0.99}]}]
+{"articles":[{"id":42,"title":"GPU infrastructure reporting","url":"https://example.com/story","source":"nvidia_developer","summary":"A source-grounded snippet.","sentiment_label":"positive","similarity":0.81,"rrf_score":0.03,"rerank_score":2.4,"entities":[]}],"briefing":{"sentiments":{"positive":1,"neutral":0,"negative":0},"source_count":1,"framing_contrast":null},"mode_requested":"instant","mode_used":"instant","status_note":null,"timings":{"retrieval_ms":61.2,"rerank_ms":993.79,"total_ms":1054.99,"rerank_cached":false,"candidate_count":25},"stream_url":null}
 ```
+
+These timing numbers illustrate the schema, not a measured latency claim. Similarity, RRF score and reranker logits are distinct signals, not interchangeable probabilities. The reranker is `BAAI/bge-reranker-base`, dynamically quantized to 8-bit CPU embeddings/linear layers with FP32 operations elsewhere, four CPU threads and a 128-token scoring bound using titles and cleaned summary snippets. Cached query embeddings and cached pair scores accelerate repeated requests. The first model load/download is outside the warm latency budget. `/health.retrieval.ready` reports model readiness; searches return an explicit 503 while the reranker warms rather than silently skipping it.
+
+The lexical path uses `websearch_to_tsquery('english', q)` for query matching and an actual BM25 formula with k1=1.2, b=0.75. Term frequency is counted from `tsvector` positions, document frequency uses GIN-backed term matches, and length normalization uses stored `search_length`. PostgreSQL's built-in `ts_rank` is not mislabeled as BM25. Both candidate paths return at most 30 rows. RRF adds `1/(60+rank)` for each list, and the top 25 fused candidates go through cross-attention reranking before the final 10 are selected.
+
+The requested sub-80ms uncached reranking and sub-100ms uncached Instant Brief targets were not met on this CPU. Sample measurements with 128-token, 25-pair scoring were:
+
+| Request | Retrieval ms | Reranking ms | End-to-end HTTP ms |
+|---|---:|---:|---:|
+| NVIDIA GPU inference, first uncached | 222.97 | 918.70 | 1144.84 |
+| Pakistan government economy, uncached | 61.20 | 993.79 | 1060.46 |
+| NVIDIA GPU inference, cached | 15.55 | 0.35 | 18.91 |
+| Pakistan government economy, cached | 12.07 | 0.86 | 17.34 |
+
+These are samples, not percentile guarantees. The first request includes query-model initialization. The earlier 192-token scoring configuration took about 1.6 to 2.0 seconds for uncached reranking. Quantized scoring, bounded source snippets and cached pair scores reduce cost, but no ranking stage is bypassed to claim faster results. Inspect response timings for the actual query and cache state.
+
+A Media Framing Contrast banner appears when different sources include negative and neutral/positive language. It reports FinBERT tone across the result set, not proof of editorial bias, truth or agreement about the same event. Both summary badges and inline source tags use the same emerald, slate and rose perspective palette.
+
+### Local AI Synthesis
+
+```bash
+curl -fsS --get http://localhost:8000/search \
+  --data-urlencode 'q=What is developing around GPU infrastructure?' --data 'mode=ai_brief'
+# When mode_used is ai_brief, fetch the returned stream_url once:
+curl -N 'http://localhost:8000/synthesize?ticket=THE_RETURNED_TICKET'
+```
+
+`Qwen/Qwen2.5-3B-Instruct` is lazily downloaded and quantized to NF4 using bitsandbytes 0.45.4 and Accelerate. It uses FP16 non-quantized weights and FP32 4-bit compute for Pascal compatibility. The bitsandbytes [0.45.4 compatibility documentation](https://huggingface.co/docs/bitsandbytes/v0.45.4/installation) covers the older GPU support used here. Canonical model downloads are several GB and persist in the worker model volume. `/health.synthesis` exposes cold, downloading, loading, ready, deferred or error state.
+
+The private worker service listens only inside the Compose network on port 8001. API calls require `SYNTHESIS_TOKEN`; no worker port is published. A successful AI search creates an unguessable, single-use 90-second ticket for up to six reranked source snippets. At most 16 tickets exist at once. The public SSE proxy does not accept arbitrary client-supplied article context.
+
+Enrichment, GPU model placement and generation share an in-process CUDA lock. Keep one gpu-worker replica per physical GPU; this lock does not coordinate separate containers. Downloads occur outside that lock. An active batch, cold model, unavailable worker, changed admission state or inadequate VRAM yields Instant Brief with an explicit status note. Loading checks estimated headroom and measured device use; generation reserves additional headroom. The existing 4.8 GiB PyTorch allocator cap stays in place beneath the 5.2 GiB total VRAM target. Both CPU and GPU memory remain inside the original service limits.
+
+Generation is bounded to 1,536 input tokens, 192 new tokens and a 120-second generation budget. A runtime guard stops synthesis at 83 degrees C or the VRAM ceiling. Complete sentences are checked before streaming: citation IDs must refer to the supplied articles, numeric claims must occur in their cited text, and substantive words must have sufficient lexical support. Server-built links point only to exact retrieved URLs. These conservative checks are not a formal entailment test and cannot guarantee the absence of all factual errors. Invalid output or an interrupted stream is discarded in favor of Instant Brief. The UI renders text and citation anchors through DOM nodes, never generated HTML.
+
+SSE events include `status`, `sentence` (claim, citations and server-built Markdown), `done` or `fallback`. The UI shows color-coded sentiment splits in either mode. Cancelling a chat aborts the stream; the worker retains the GPU lock until bounded generation has finished.
 
 ### Live sources
 
@@ -322,17 +392,19 @@ curl -fsS http://localhost:8000/sources
 {"poll_interval_seconds":300,"sources":[{"id":"lobsters","name":"Lobsters","short_name":"Lobsters","urls":["https://lobste.rs/rss"],"articles":23,"enriched":23,"last_ingested_at":"2026-12-14T13:00:00Z"}]}
 ```
 
-The actual response contains all 23 configured sources, including groups with zero rows. Source counts query PostgreSQL independently of Redis health metrics. Search results include a `summary` of up to 240 characters, cleaned from feed text, with the headline as fallback. Snippets remove markup, normalize whitespace and normalize prohibited dash punctuation. They do not invent claims or fetch full article pages. Descriptive headline links open the original article in a new tab with `noopener noreferrer`.
+The actual response contains all 25 configured sources, including groups with zero rows. Source counts query PostgreSQL independently of Redis health metrics. Search results include a `summary` of up to 240 characters, cleaned from feed text, with the headline as fallback. Snippets remove markup, normalize whitespace and normalize prohibited dash punctuation. They do not invent claims or fetch full article pages. Descriptive headline links open the original article in a new tab with `noopener noreferrer`.
 
-### Current prompt suggestions
+### Breaking story radar
 
 ```bash
 curl -fsS http://localhost:8000/suggestions
 ```
 
-Returns `suggestions` (up to nine objects) and `generated_at` (epoch seconds). Prompt objects contain `text`, `category` and either an `article_id`/`source` or an `entity`. Candidates come from enriched headlines published in the last seven days and cleaned ORG/MISC entities in those articles. Selection balances active Tech, Markets, Pakistan, World/Middle East and Sports categories before filling the remaining slots. A recent row budget per source prevents a large archive feed from dominating.
+Returns up to **12 ranked multi-source storyline prompts**, not individual random headlines. Each prompt includes `text`, `source_count`, `category`, `dominant_sentiment`, supporting `article_ids`, source IDs and latest publication time. PostgreSQL compares embeddings within the last 12 hours using cosine similarity >=0.80 across distinct sources. BBC and Dawn category feeds are counted as their parent publisher when calculating outlet diversity.
 
-The landing page shows up to three prompts at once. Reshuffle fades them out, advances through the current nine-prompt pool, then fetches a fresh randomized batch when exhausted. No hardcoded news prompts are used. A new or quiet database may return fewer than nine prompts; the UI explains when fresh prompts are not yet available.
+A bounded recent corpus of 1,200 articles is compared in PostgreSQL. Anchor-centered clusters require every peer to match its anchor; this does not assert that every peer pair exceeds the threshold. Ranked clusters favor more sources and recency, then suppress near-duplicate prompts. Prompt titles and overlapping memberships are deduplicated before selection, so two anchors cannot surface the same headline twice. The 60-second cache keeps reshuffles inexpensive. Fewer than 12 qualifying clusters produces fewer prompts with an explicit note rather than invented breaking stories. Publication timestamps are used when available; future timestamps beyond ten minutes are excluded.
+
+The UI displays three crisp prompts at a time and Reshuffle advances through the pool before fetching again. Suggestions are topical search entry points, not assertions that multiple outlets independently verified a claim.
 
 ### Compact local telemetry and analytics
 
@@ -405,15 +477,19 @@ docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USE
 
 Protect backups as you would the database. Test restoration in an isolated environment; a backup file alone is not evidence of recoverability. `docker compose down` preserves volumes. `docker compose down -v` permanently deletes database, Redis and model volumes and should not be used for routine upgrades.
 
-Latest validation: **44 pytest tests passed**. Automated Chromium checks verified three live suggestion chips, Reshuffle pagination/refetch, UTC refresh labels, all nine telemetry fields, 23 source pills, category filtering, both compact charts, top-eight entities, conversational search, New chat and mobile layout. The drawer source directory remains visible during a conversation. The README diagram also parsed successfully with Mermaid 10.9.3.
+Latest validation: **53 pytest tests passed**. Unit coverage includes RRF ordering, neural-score caching, mode validation and fallbacks, story metadata and duplicate suppression, framing contrast, citation allowlists, unsupported numbers, source parsers and host telemetry. The startup migration was rerun without changing article counts, and every article has a generated full-text vector and document length.
 
-Entity cleanup removed the newly excluded generic names from existing data. The worker, search responses and entity leaderboard apply the same noise exclusions. Container health checks passed for all five services.
+Both isolated and live Chromium checks passed. The live pass used actual hybrid retrieval and reranker logits, actual CUDA Qwen SSE sentences with clickable citations, all perspective colors, framing contrast, source counts, charts and mobile layout. Separate GPU requests verified two accepted cited sentences and a simultaneous request falling back to Instant Brief. One sampled complete AI request, including retrieval, took 3.158 seconds.
+
+Qwen stayed resident beside all three enrichment models during a 64-article replay of long source texts. All replayed articles returned to done, and original insights were preserved. Maximum sampled nvidia-smi memory during generation/replay was **3,981 MiB**, with **56 degrees C** maximum temperature. NVML health reported about 4.0 GiB including its driver accounting, below the **5.2 GiB** target. The worker used about 2.5 GiB host RAM and the API about 1.2 GiB during the check. These are measured samples, not universal peak guarantees.
+
+The uncached CPU reranker remains above the requested 80ms target. Cached end-to-end requests met the 100ms target in these samples. All five services were healthy, both response modes worked, and all 25 source groups had real enriched articles at verification. Publisher requests can still fail transiently.
 
 ### Regional rollout verification
 
 The first completed regional cycle ingested and enriched 341 new articles: Pakistan 104 (Dawn, Geo News and Express Tribune), World/Middle East 108 (BBC World, NPR World, New York Times World and Middle East Eye), and Sports 129 (ESPN, BBC Sport and Dawn Sport). Live semantic searches returned original articles from each of these categories and from the existing Tech sources. No inference rows failed during that pass.
 
-Three supplied endpoints were unavailable from this host: Pakistan Today redirected to a 404, Al Jazeera returned 403, and Times of Israel returned 403. Their configured URLs remain in the directory and are retried on later cycles. The cycle completed with 22 successful HTTP endpoints and three failures; public-feed availability is independent of container health.
+During the earlier regional rollout, Pakistan Today returned 404 and Times of Israel returned 403. Those sources are now replaced by The News International, Business Recorder and The Jerusalem Post, with Middle East Monitor added. All 25 current source groups have real enriched rows, including Al Jazeera. Individual fetches can still fail transiently; the latest observed rollout cycle had 26 successful endpoints out of 27. Container health is independent of publisher availability.
 
 FinBERT remains a finance-trained sentiment model. Political and sports labels are model outputs rather than editorial judgments or verified facts. Source links and topic context remain visible in each conversational reply.
 

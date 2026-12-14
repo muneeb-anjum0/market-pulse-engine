@@ -998,6 +998,212 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
       }
+
+      .positive {
+        color: #059669;
+        background: #ecfdf5;
+      }
+      .neutral {
+        color: #475569;
+        background: #f1f5f9;
+      }
+      .negative {
+        color: #e11d48;
+        background: #fff1f2;
+      }
+      .inline-meta,
+      .sentiment-pill {
+        display: inline-block;
+        border-radius: 12px;
+        padding: 2px 8px;
+        line-height: 1.7;
+      }
+      .sentiment-breakdown {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin: 12px 0 20px;
+      }
+      .sentiment-pill {
+        font-size: 10px;
+      }
+      .framing-contrast {
+        border-left: 2px solid #c8d8d0;
+        padding: 9px 14px;
+        margin: 15px 0 24px;
+        background: #fafcfb;
+        border-radius: 0 10px 10px 0;
+        animation: arrive 0.5s both;
+      }
+      .framing-contrast strong {
+        font-size: 12px;
+      }
+      .framing-contrast p {
+        font-size: 12px;
+        line-height: 1.8;
+        margin: 4px 0 !important;
+        color: #7d8b84;
+      }
+      .mode-note {
+        font-size: 12px !important;
+        color: #7c8b82;
+        padding: 9px 0;
+      }
+      .source-pill {
+        cursor: default;
+      }
+      .source-pill:hover {
+        transform: none;
+      }
+      .directory-heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-bottom: 10px;
+      }
+      .directory-heading .directory-label {
+        margin-bottom: 0;
+      }
+      .source-refresh {
+        border: 0;
+        background: transparent;
+        font-size: 14px;
+        color: #aaa;
+        cursor: pointer;
+        transition: transform 0.3s;
+      }
+      .source-refresh:hover {
+        transform: rotate(90deg);
+      }
+      .source-refresh:disabled {
+        animation: spin 0.6s infinite;
+      }
+      .perspective-wrap {
+        position: relative;
+      }
+      .perspective-button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .perspective-button span:first-child {
+        border-radius: 9px;
+        padding: 1px 3px;
+      }
+      .perspective-menu {
+        position: absolute;
+        bottom: calc(100% + 10px);
+        left: 0;
+        width: 190px;
+        padding: 6px;
+        background: white;
+        border: 1px solid #e9eeeb;
+        border-radius: 15px;
+        box-shadow: 0 12px 45px #0000000d;
+        animation: menu-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 10;
+      }
+      .perspective-menu[hidden] {
+        display: none;
+      }
+      .perspective-menu button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        border: 0;
+        border-radius: 9px;
+        padding: 10px;
+        font-size: 11px;
+        background: white;
+        text-align: left;
+      }
+      .perspective-menu button:hover {
+        background: #f7f9f8;
+      }
+      .perspective-menu button[aria-checked="true"] {
+        background: #f4f7f5;
+      }
+      .perspective-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .perspective-dot.all {
+        background: #a0aaa5;
+      }
+      .mode-toggle {
+        font-size: 10px;
+        border: 1px solid #e9eeeb;
+        background: #fff;
+        color: #87948b;
+        border-radius: 20px;
+        padding: 8px 10px;
+        transition:
+          transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+          background 0.3s;
+        cursor: pointer;
+      }
+      .mode-toggle:hover {
+        transform: translateY(-2px);
+      }
+      .mode-toggle:active {
+        transform: scale(0.96);
+      }
+      .mode-toggle[aria-pressed="true"] {
+        background: #edf6f1;
+        color: #54826b;
+        border-color: #d3e5d9;
+      }
+      @keyframes menu-in {
+        from {
+          opacity: 0;
+          transform: scale(0.96) translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (max-width: 640px) {
+        .composer-controls {
+          gap: 4px;
+          flex-wrap: wrap;
+        }
+        .mode-toggle {
+          font-size: 8px;
+          padding: 7px;
+        }
+        .perspective-button {
+          font-size: 9px;
+          padding: 6px 8px;
+        }
+        .new-chat {
+          font-size: 9px;
+        }
+        .composer-bottom {
+          gap: 5px;
+        }
+        .inline-meta {
+          font-size: 9px;
+        }
+      }
+
+      .perspective-menu button.positive[aria-checked="true"] {
+        color: #059669;
+        background: #ecfdf5;
+      }
+      .perspective-menu button.neutral[aria-checked="true"] {
+        color: #475569;
+        background: #f1f5f9;
+      }
+      .perspective-menu button.negative[aria-checked="true"] {
+        color: #e11d48;
+        background: #fff1f2;
+      }
     </style>
   </head>
   <body>
@@ -1060,12 +1266,69 @@
         ></textarea>
         <div class="composer-bottom">
           <div class="composer-controls">
-            <select id="sentiment" class="filter" aria-label="Filter sentiment">
-              <option value="">All perspectives</option>
-              <option value="positive">Positive sentiment</option>
-              <option value="neutral">Neutral sentiment</option>
-              <option value="negative">Negative sentiment</option></select
-            ><button id="new-chat" type="button" class="quiet new-chat">
+            <input type="hidden" id="sentiment" value="" />
+            <div class="perspective-wrap">
+              <button
+                id="perspective-button"
+                class="filter perspective-button"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span id="perspective-label">All perspectives</span
+                ><span aria-hidden="true">⌄</span>
+              </button>
+              <div
+                id="perspective-menu"
+                class="perspective-menu"
+                role="menu"
+                aria-label="Perspectives"
+                hidden
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="true"
+                  data-value=""
+                >
+                  <i class="perspective-dot all"></i>All perspectives</button
+                ><button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  data-value="positive"
+                  class="positive"
+                >
+                  <i class="perspective-dot"></i>Positive</button
+                ><button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  data-value="neutral"
+                  class="neutral"
+                >
+                  <i class="perspective-dot"></i>Neutral</button
+                ><button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  data-value="negative"
+                  class="negative"
+                >
+                  <i class="perspective-dot"></i>Negative
+                </button>
+              </div>
+            </div>
+            <button
+              id="mode-toggle"
+              type="button"
+              class="mode-toggle"
+              aria-pressed="false"
+              title="Hybrid retrieval and neural reranking on the CPU. No generative model."
+            >
+              Instant Brief
+            </button>
+            <button id="new-chat" type="button" class="quiet new-chat">
               New chat
             </button>
           </div>
@@ -1086,7 +1349,18 @@
         </button>
       </div>
       <section class="feed-directory" aria-label="Live feed directory">
-        <div class="directory-label">Gathered locally, every 300 seconds</div>
+        <div class="directory-heading">
+          <div class="directory-label">Gathered locally, every 300 seconds</div>
+          <button
+            id="refresh-sources"
+            class="source-refresh"
+            aria-label="Refresh source counts"
+            title="Refresh source counts"
+            type="button"
+          >
+            ↻
+          </button>
+        </div>
         <div id="landing-sources" class="source-row"></div>
       </section>
       <p class="footnote">
@@ -1169,6 +1443,8 @@
         session = 0,
         controller = null,
         feedList = [];
+      let responseMode = "instant",
+        lastFeedStamp = null;
       let sourceFilter = "All",
         suggestionPool = [],
         suggestionOffset = 0;
@@ -1182,10 +1458,17 @@
       }
       async function get(url, signal) {
         const r = await fetch(url, { signal });
-        if (!r.ok)
+        if (!r.ok) {
+          let detail;
+          try {
+            detail = (await r.json()).detail;
+          } catch {}
           throw Error(
-            `The intelligence service returned ${r.status}. Please try again.`,
+            typeof detail === "string"
+              ? detail
+              : `The intelligence service returned ${r.status}. Please try again.`,
           );
+        }
         return r.json();
       }
       function scrollThread() {
@@ -1216,6 +1499,10 @@
         }
       }
       function countUp(el, value) {
+        if (Number(el.dataset.value) === value) {
+          el.textContent = Number(value).toLocaleString();
+          return;
+        }
         const previous = Number(el.dataset.value || 0);
         el.dataset.value = value;
         if (reduced()) {
@@ -1241,12 +1528,9 @@
         feedList.forEach((feed, i) => {
           let pill = existing.get(feed.id);
           if (!pill) {
-            pill = node("a", "source-pill");
+            pill = node("span", "source-pill");
             pill.dataset.id = feed.id;
             pill.style.setProperty("--delay", Math.min(i * 0.045, 0.4) + "s");
-            pill.href = feed.urls[0];
-            pill.target = "_blank";
-            pill.rel = "noopener noreferrer";
             pill.append(
               node("span", "", feed.short_name),
               node("span", "feed-count", "0"),
@@ -1294,7 +1578,131 @@
           await new Promise((resolve) => setTimeout(resolve, 18));
         }
       }
-      async function renderNarrative(answer, rows, entities, current) {
+      async function renderSynthesis(answer, payload, entities, current) {
+        answer.replaceChildren(
+          node(
+            "p",
+            "mode-note",
+            "AI Synthesis: waiting for local Qwen and grounding checks.",
+          ),
+        );
+        const badges = node("div", "sentiment-breakdown");
+        for (const label of ["positive", "neutral", "negative"])
+          badges.append(
+            node(
+              "span",
+              "sentiment-pill " + label,
+              `${payload.briefing.sentiments[label]} ${label}`,
+            ),
+          );
+        answer.append(badges);
+        if (payload.briefing.framing_contrast) {
+          const banner = node("aside", "framing-contrast");
+          banner.append(
+            node("strong", "", payload.briefing.framing_contrast.title),
+            node("p", "", payload.briefing.framing_contrast.text),
+          );
+          answer.append(banner);
+        }
+        let completed = false,
+          fellBack = false;
+        const fallback = async (note) => {
+          if (current !== session) return;
+          fellBack = true;
+          await renderNarrative(
+            answer,
+            payload.articles,
+            entities,
+            current,
+            payload.briefing,
+          );
+          answer.prepend(node("p", "mode-note", note));
+        };
+        try {
+          const response = await fetch(payload.stream_url, {
+            signal: controller.signal,
+          });
+          if (!response.ok) throw Error("Synthesis stream unavailable");
+          const reader = response.body.getReader(),
+            decoder = new TextDecoder();
+          let buffer = "";
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (current !== session) {
+              await reader.cancel();
+              return;
+            }
+            buffer += decoder
+              .decode(value, { stream: true })
+              .replaceAll("\r", "");
+            let split;
+            while ((split = buffer.indexOf("\n\n")) >= 0) {
+              const frame = buffer.slice(0, split);
+              buffer = buffer.slice(split + 2);
+              const data = frame
+                .split("\n")
+                .find((line) => line.startsWith("data: "));
+              if (!data) continue;
+              const message = JSON.parse(data.slice(6));
+              if (message.event === "status")
+                answer.firstChild.textContent = message.note;
+              if (message.event === "sentence") {
+                const p = node("p", "stream-line");
+                answer.append(p);
+                await streamText(p, message.claim + " ", current);
+                for (const citation of message.citations) {
+                  const url = safeLink(citation.url);
+                  if (!url) continue;
+                  const link = node("a", "", citation.title);
+                  link.href = url;
+                  link.target = "_blank";
+                  link.rel = "noopener noreferrer";
+                  p.append(link, document.createTextNode(" "));
+                  const article = payload.articles.find(
+                    (row) => row.id === citation.article_id,
+                  );
+                  if (article) {
+                    const feed = feedList.find(
+                      (row) => row.id === article.source,
+                    );
+                    p.append(
+                      node(
+                        "span",
+                        "inline-meta " + article.sentiment_label,
+                        `${feed?.name || article.source} · ${article.sentiment_label}`,
+                      ),
+                    );
+                  }
+                }
+                scrollThread();
+              }
+              if (message.event === "fallback") await fallback(message.note);
+              if (message.event === "done") {
+                completed = true;
+                answer.firstChild.textContent =
+                  "AI Synthesis: citation, number and lexical grounding checks passed.";
+              }
+            }
+          }
+          if (!completed && !fellBack && current === session)
+            await fallback(
+              "Local synthesis ended before verification. Showing Instant Brief.",
+            );
+        } catch (error) {
+          if (error.name !== "AbortError")
+            await fallback(
+              "Local synthesis was interrupted. Showing Instant Brief.",
+            );
+        }
+      }
+      async function renderNarrative(
+        answer,
+        rows,
+        entities,
+        current,
+        briefing = {},
+      ) {
         answer.replaceChildren();
         if (!rows.length) {
           const p = node("p", "stream-line");
@@ -1317,6 +1725,24 @@
           current,
         );
         if (current !== session) return;
+        const badges = node("div", "sentiment-breakdown");
+        for (const label of ["positive", "neutral", "negative"])
+          badges.append(
+            node(
+              "span",
+              "sentiment-pill " + label,
+              `${counts[label]} ${label}`,
+            ),
+          );
+        answer.append(badges);
+        if (briefing.framing_contrast) {
+          const banner = node("aside", "framing-contrast");
+          banner.append(
+            node("strong", "", briefing.framing_contrast.title),
+            node("p", "", briefing.framing_contrast.text),
+          );
+          answer.append(banner);
+        }
         const list = node("ul", "narrative-stories");
         answer.append(list);
         for (const row of rows) {
@@ -1404,26 +1830,34 @@
         }, 550);
         try {
           const sentiment = $("sentiment").value;
-          const [rows, entities] = await Promise.all([
+          const [payload, entities] = await Promise.all([
             get(
               "/search?q=" +
                 encodeURIComponent(q) +
-                (sentiment ? "&sentiment=" + sentiment : ""),
+                (sentiment ? "&sentiment=" + sentiment : "") +
+                "&mode=" +
+                responseMode,
               controller.signal,
             ),
             /organizations|mentioned this week/i.test(q)
               ? get("/entities?hours=168", controller.signal).catch(() => [])
               : Promise.resolve([]),
           ]);
-          await new Promise((resolve) =>
-            setTimeout(
-              resolve,
-              Math.max(0, 1050 - (performance.now() - started)),
-            ),
-          );
           if (current !== session) return;
           clearTimeout(timer);
-          await renderNarrative(answer, rows, entities, current);
+          if (payload.mode_used === "ai_brief" && payload.stream_url)
+            await renderSynthesis(answer, payload, entities, current);
+          else {
+            await renderNarrative(
+              answer,
+              payload.articles,
+              entities,
+              current,
+              payload.briefing,
+            );
+            if (payload.status_note)
+              answer.prepend(node("p", "mode-note", payload.status_note));
+          }
         } catch (error) {
           if (current === session && error.name !== "AbortError") {
             answer.replaceChildren(node("p", "error", error.message));
@@ -1453,6 +1887,23 @@
         $("send").disabled = false;
         $("question").value = "";
         $("sentiment").value = "";
+        $("perspective-label").textContent = "All perspectives";
+        $("perspective-label").className = "";
+        $("perspective-menu").hidden = true;
+        $("perspective-button").setAttribute("aria-expanded", "false");
+        document
+          .querySelectorAll("#perspective-menu button")
+          .forEach((item) =>
+            item.setAttribute(
+              "aria-checked",
+              String(item.dataset.value === ""),
+            ),
+          );
+        responseMode = "instant";
+        $("mode-toggle").textContent = "Instant Brief";
+        $("mode-toggle").title =
+          "Hybrid retrieval and neural reranking on the CPU. No generative model.";
+        $("mode-toggle").setAttribute("aria-pressed", "false");
         $("thread").replaceChildren();
         document.body.classList.remove("chat");
         $("question").closest(".composer-wrap").style.top = "";
@@ -1516,7 +1967,7 @@
               const chip = node("button", "suggestion");
               chip.append(node("span", "suggestion-label", suggestion.text));
               chip.style.setProperty("--delay", i * 0.07 + "s");
-              chip.title = suggestion.text + " (" + suggestion.category + ")";
+              chip.title = `${suggestion.source_count} sources · ${suggestion.category} · ${suggestion.dominant_sentiment}`;
               chip.onclick = () => {
                 $("question").value = suggestion.text;
                 $("composer").requestSubmit();
@@ -1529,7 +1980,7 @@
               node(
                 "span",
                 "note",
-                "Fresh prompts appear after the first enrichment pass.",
+                "No multi-source developing story clusters meet the 0.80 threshold in the last 12 hours yet.",
               ),
             );
         } catch {
@@ -1546,11 +1997,86 @@
           button.classList.remove("spinning");
         }
       }
+      $("perspective-button").onclick = () => {
+        const menu = $("perspective-menu");
+        menu.hidden = !menu.hidden;
+        $("perspective-button").setAttribute(
+          "aria-expanded",
+          String(!menu.hidden),
+        );
+        if (!menu.hidden) menu.querySelector("button").focus();
+      };
+      $("perspective-menu").onclick = (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const value = button.dataset.value;
+        $("sentiment").value = value;
+        $("perspective-label").textContent = value
+          ? button.textContent.trim()
+          : "All perspectives";
+        $("perspective-label").className = value;
+        document
+          .querySelectorAll("#perspective-menu button")
+          .forEach((item) =>
+            item.setAttribute("aria-checked", String(item === button)),
+          );
+        $("perspective-menu").hidden = true;
+        $("perspective-button").setAttribute("aria-expanded", "false");
+        $("perspective-button").focus();
+      };
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest(".perspective-wrap")) {
+          $("perspective-menu").hidden = true;
+          $("perspective-button").setAttribute("aria-expanded", "false");
+        }
+      });
+      $("perspective-menu").onkeydown = (event) => {
+        const items = [...$("perspective-menu").querySelectorAll("button")];
+        if (event.key === "Escape") {
+          $("perspective-menu").hidden = true;
+          $("perspective-button").setAttribute("aria-expanded", "false");
+          $("perspective-button").focus();
+        }
+        if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+          event.preventDefault();
+          const direction = event.key === "ArrowDown" ? 1 : -1;
+          items[
+            (items.indexOf(document.activeElement) + direction + items.length) %
+              items.length
+          ].focus();
+        }
+      };
+      $("mode-toggle").onclick = () => {
+        responseMode = responseMode === "instant" ? "ai_brief" : "instant";
+        $("mode-toggle").textContent =
+          responseMode === "instant"
+            ? "Instant Brief"
+            : "AI Synthesis (GTX 1060)";
+        $("mode-toggle").setAttribute(
+          "aria-pressed",
+          String(responseMode === "ai_brief"),
+        );
+        $("mode-toggle").title =
+          responseMode === "instant"
+            ? "Hybrid retrieval and neural reranking on the CPU. No generative model."
+            : "Local 4-bit Qwen on the GTX 1060, with citation checks and an Instant Brief fallback when busy.";
+        resize();
+      };
+      $("refresh-sources").onclick = async () => {
+        const button = $("refresh-sources");
+        button.disabled = true;
+        await sources();
+        button.disabled = false;
+      };
       $("reshuffle").onclick = reshuffle;
       async function health() {
         try {
           const h = await get("/health"),
             g = h.gpu_worker;
+          if (h.last_refreshed_at && h.last_refreshed_at !== lastFeedStamp) {
+            lastFeedStamp = h.last_refreshed_at;
+            sources();
+          }
           if (h.last_refreshed_at) {
             const date = new Date(h.last_refreshed_at);
             $("updated-at").textContent =
@@ -1719,7 +2245,15 @@
           $(id).dataset.value = "0";
           $(id).textContent = "0";
         }
-        sources();
+        paintFeeds("drawer-sources");
+        countUp(
+          $("total-articles"),
+          feedList.reduce((sum, feed) => sum + feed.articles, 0),
+        );
+        countUp(
+          $("total-enriched"),
+          feedList.reduce((sum, feed) => sum + feed.enriched, 0),
+        );
         analytics();
       };
       $("close-trends").onclick = closeDrawer;
@@ -1731,7 +2265,7 @@
       sources();
       reshuffle();
       setInterval(health, 5000);
-      setInterval(sources, 30000);
+
       setInterval(analytics, 60000);
       window.addEventListener("resize", resize);
     </script>

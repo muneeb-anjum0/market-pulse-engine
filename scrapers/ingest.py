@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 from datetime import datetime, timezone
 import httpx, psycopg
 from redis.asyncio import Redis
-from scrapers.config import SOURCES, INTERVAL, USER_AGENT
+from scrapers.config import SOURCES, INTERVAL, USER_AGENT, BROWSER_HEADERS
 from scrapers.parsers import parse
 logging.basicConfig(level=logging.INFO)
 
@@ -23,7 +23,7 @@ async def main():
             async with limits.setdefault(urlsplit(url).netloc,asyncio.Semaphore(1)):
                 for attempt in range(4):
                     try:
-                        response=await client.get(url,headers={'User-Agent':USER_AGENT})
+                        response=await client.get(url,headers=BROWSER_HEADERS if source=='al_jazeera' else {'User-Agent':USER_AGENT})
                         response.raise_for_status()
                         rows=parse(source,response.content)
                         inserted=0

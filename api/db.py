@@ -8,3 +8,11 @@ def get_pool():
     return pool
 def query(sql,args=()):
     with get_pool().connection() as conn: return conn.execute(sql,args).fetchall()
+
+
+def migrate():
+    from shared.search_schema import SEARCH_SCHEMA
+    with get_pool().connection() as conn:
+        conn.execute("SET LOCAL lock_timeout='10s'")
+        conn.execute('SELECT pg_advisory_xact_lock(68122417)')
+        conn.execute(SEARCH_SCHEMA,prepare=False)

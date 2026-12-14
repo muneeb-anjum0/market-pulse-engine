@@ -15,3 +15,14 @@ CREATE TABLE enriched_insights (
  inference_ms REAL NOT NULL, processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
 CREATE INDEX idx_enriched_embedding_hnsw ON enriched_insights USING hnsw(embedding vector_cosine_ops) WITH(m=16,ef_construction=64);
 CREATE INDEX ON enriched_insights USING gin(entities jsonb_path_ops);
+
+
+CREATE OR REPLACE FUNCTION search_document_length(document tsvector)
+RETURNS integer LANGUAGE SQL IMMUTABLE PARALLEL SAFE AS $$
+    SELECT COALESCE(sum(cardinality(positions)),0)::integer FROM unnest(document)
+$$;
+ALTER TABLE raw_articles ADD COLUMN IF NOT EXISTS search_tsv tsvector
+GENERATED ALWAYS AS (to_tsvector('english',coalesce(title,'') || ' ' || coalesce(body,''))) STORED;
+ALTER TABLE raw_articles ADD COLUMN IF NOT EXISTS search_length integer
+GENERATED ALWAYS AS (search_document_length(to_tsvector('english',coalesce(title,'') || ' ' || coalesce(body,'')))) STORED;
+CREATE INDEX IF NOT EXISTS idx_raw_search_tsv ON raw_articles USING gin(search_tsv);
