@@ -10,6 +10,23 @@ def sources(rows):
             for index,row in enumerate(unique_articles(rows))]
 
 
+def grounded_prose(line,rows):
+    """Drop unsupported additions against all retrieved text, not agreement hints."""
+    context=' '.join(row['title']+' '+row.get('summary','') for row in rows)
+    vocabulary=tokens(context)
+    numbers=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',context))
+    kept=[]
+    for sentence in re.split(r'(?<=[.!?])\s+',line):
+        clean=re.sub(r'\[S\d+\]','',sentence,flags=re.I)
+        words=tokens(clean)
+        figures=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',clean))
+        if words and len(words & vocabulary)/len(words)<.45:continue
+        if not figures<=numbers:continue
+        if not (words & {'month','week','day','hour','year','minute','second'})<=vocabulary:continue
+        kept.append(sentence)
+    return ' '.join(kept)
+
+
 def format_answer(text,rows):
     if not text.strip() or is_refusal(text):raise ValueError('Empty answer or refusal')
     for number in re.findall(r'\[S(\d+)\]',text,re.I):
@@ -27,29 +44,42 @@ def format_answer(text,rows):
         if line:sections[section].append(line)
     overview=[]
     for line in sections['overview']:
-        ids={int(n)-1 for n in re.findall(r'\[S(\d+)\]',line,re.I)}
-        words=tokens(re.sub(r'\[S\d+\]','',line))
+        if 'do not establish multi-source consensus' in line.casefold():continue
+        line=grounded_prose(line,rows)
+        if not line:continue
+        checked=resolve_passage(line,rows,link_names=False)
+        if not checked:continue
+        # A universal confirmation claim cannot silently merge conflicting figures.
+        ids={c['article_id'] for c in checked['citations']}
         numbers=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',re.sub(r'\[S\d+\]','',line)))
-        supports=[claim for claim in evidence if words and len(words & tokens(claim['text']))/len(words)>=.65
-                  and numbers<=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',claim['text']))
-                  and len({publisher(rows[int(sid[1:])-1]['source']) for sid in set(claim['source_ids']) & {'S'+str(i+1) for i in ids}})>=2]
-        if len({publisher(rows[i]['source']) for i in ids})>=2 and supports:overview.append(line)
+        if re.search(r'\b(?:all sources|every outlet|unanimously)\b',line,re.I) and numbers:
+            cited=[row for row in rows if row['id'] in ids]
+            if any(not numbers<=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',row['title']+' '+row.get('summary',''))) for row in cited):continue
+        if not checked['citations']:
+            ranked=sorted(enumerate(rows),key=lambda item:len(tokens(line)&tokens(item[1]['title']+' '+item[1].get('summary',''))),reverse=True)
+            indices=[index for index,row in ranked[:min(2,len(rows))]]
+            line+=' '+''.join('[S'+str(index+1)+']' for index in indices)
+        overview.append(line)
     if not overview:
-        overview=[claim['text']+' '+''.join('['+sid+']' for sid in claim['source_ids']) for claim in evidence[:3]]
-    if not overview:
-        overview=['The retrieved excerpts do not establish multi-source consensus on the core facts. The details below remain attributed reporting.']
-    # Model-proposed detail citations select evidence, never rewrite its numbers or roles.
+        # Preserve actual source facts if the model omits a usable Overview.
+        pieces=[]
+        for index,row in enumerate(rows[:3]):
+            text=plain(row.get('summary') or row['title'])
+            if text.endswith('...'):text=plain(row['title'])
+            text=text.rstrip('.!?')
+            pieces.append(text+' [S'+str(index+1)+'].')
+        overview=[' '.join(pieces)]
     proposed=[]
     for line in sections['additional']:
         checked=resolve_passage(line,rows,link_names=False)
         if checked:proposed.extend(c['article_id'] for c in checked['citations'])
-    order=list(dict.fromkeys([rows[0]['id'],*proposed,*[row['id'] for row in rows]]))
     details=[];used_words=tokens(' '.join(overview))
-    for article_id in order:
+    for article_id in dict.fromkeys(proposed):
         index=next(i for i,row in enumerate(rows) if row['id']==article_id)
         row=rows[index];words=tokens(row['title'])
-        if len(words-used_words)<2:continue
-        # An extractive title keeps a casualty count attached to its actual predicate.
+        other_words=tokens(' '.join(other['title']+' '+other.get('summary','') for other in rows
+                          if publisher(other['source'])!=publisher(row['source'])))
+        if len(words-other_words)<2 or len(words-used_words)<2:continue
         details.append('According to [S'+str(index+1)+'], '+row['title'].rstrip('.!?')+'.')
         used_words.update(words)
         if len(details)==3:break
@@ -59,8 +89,6 @@ def format_answer(text,rows):
         paragraphs=[]
         for line in lines:
             paragraph=resolve_passage(line,rows,link_names=False)
-            paragraph['markdown']=''.join(segment['text'] if segment['type']=='text' else '['+segment['marker']+']' for segment in paragraph['segments'])
-            paragraph['claim']=paragraph['markdown']
             paragraphs.append(paragraph)
         result.append({'title':name,'paragraphs':paragraphs})
     return {'sections':result,'sources':sources(rows),'consensus':evidence}

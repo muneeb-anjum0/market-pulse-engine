@@ -33,7 +33,7 @@ def admission(text,articles):
         catalog={feed['id']:feed for feed in FEEDS}
         regions={'dawn':'Pakistan','dawn_sport':'Pakistan','geo_news':'Pakistan','express_tribune':'Pakistan','the_news':'Pakistan','business_recorder':'Pakistan','bbc_world':'United Kingdom','bbc_sport':'United Kingdom','npr_world':'United States','nyt_world':'United States','jerusalem_post':'Israel','al_jazeera':'Qatar / international','middle_east_eye':'United Kingdom / Middle East','middle_east_monitor':'United Kingdom / Middle East'}
         contexts=[]
-        for row in articles[:8]:
+        for row in articles:
             feed=catalog.get(row['source'],{})
             contexts.append({**{key:row[key] for key in ('id','title','summary','url','sentiment_label','source','entities')},
                              'source_name':feed.get('name',row['source']),

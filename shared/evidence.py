@@ -1,5 +1,4 @@
 """Conservative relevance and excerpt agreement for local briefings."""
-import math
 import re
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
@@ -25,27 +24,6 @@ def unique_articles(rows):
         if row['id'] in seen_ids or url in seen_urls:continue
         seen_ids.add(row['id']);seen_urls.add(url);result.append(row)
     return result
-
-def filter_relevant(question,rows):
-    rows=unique_articles(rows)
-    if not rows:return [],{'excluded_count':0,'reason':'No retrieved articles'}
-    terms=tokens(question)
-    top=max(float(row.get('rerank_score',0)) for row in rows)
-    floor=max(-2.5,top-3.0)
-    required=min(3,max(1,math.ceil(len(terms)*.6)))
-    anchor=tokens(rows[0]['title'])-terms
-    kept=[]
-    for row in rows:
-        words=tokens(row['title']+' '+row.get('summary',''))
-        overlap=len(words & terms)
-        score=float(row.get('rerank_score',0))
-        if score<floor:continue
-        # Event-specific questions need multiple anchors, not a country alone.
-        if terms and overlap<required:continue
-        if len(terms)>=3 and anchor and overlap<min(len(terms),3) and not words & anchor:continue
-        kept.append(row)
-    return kept,{'excluded_count':len(rows)-len(kept),'score_floor':round(floor,3),
-                 'reason':'Relative rerank floor and query/event anchors'}
 
 def locations(row,text):
     return {entity['text'].casefold() for entity in row.get('entities',[])

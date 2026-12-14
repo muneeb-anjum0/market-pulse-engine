@@ -2045,12 +2045,17 @@
                     p.append(span);
                     await streamText(span, segment.text, current);
                   } else {
+                    const url = safeLink(segment.url);
+                    if (!url) continue;
+                    const link = node("a", "inline-citation", segment.source);
+                    link.href = url;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.title = segment.title;
                     p.append(
-                      node(
-                        "sup",
-                        "citation-marker",
-                        "[" + segment.marker + "]",
-                      ),
+                      document.createTextNode(" "),
+                      link,
+                      document.createTextNode(" "),
                     );
                   }
                 }

@@ -72,6 +72,17 @@ def resolve_passage(text, articles, link_names=True):
             if urlsplit(article['url']).scheme not in {'http','https'}:continue
             citation={'marker':'S'+str(article_index+1),'article_id':article['id'],'source':source_name(article),'title':plain(article['title']),'url':article['url'],
                       'sentiment_label':article.get('sentiment_label','neutral')}
+            # Replace an adjacent plain outlet mention with its link, not a repeated caption.
+            if segments and segments[-1]['type']=='text':
+                previous=segments[-1]['text']
+                for name in sorted(aliases(article),key=len,reverse=True):
+                    updated=re.sub(r'(?<!\w)'+re.escape(name)+r'\s*$','',previous,flags=re.I)
+                    if updated!=previous:
+                        segments[-1]['text']=updated
+                        markdown_parts[-1]=updated
+                        break
+            if segments and segments[-1]['type']=='citation' and segments[-1]['article_id']==article['id']:
+                continue
             segments.append({'type':'citation',**citation})
             label=source_name(article).replace('[','').replace(']','')
             url=article['url'].replace('(','%28').replace(')','%29')

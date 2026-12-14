@@ -98,11 +98,50 @@ def test_expired_synthesis_ticket():
     assert client.get('/synthesize?ticket='+'x'*32).status_code==410
 
 
-def test_ai_mode_supplies_every_returned_article_with_eight_passage_bound(monkeypatch):
+def test_both_modes_use_the_same_ten_passage_bound(monkeypatch):
     limits=[]
     def retrieve(*args):
         limits.append(args[-1]);return [],{}
     monkeypatch.setattr(main.retrieval,'retrieve',retrieve)
     assert client.get('/search?q=Multi-source&mode=ai_brief&limit=10').status_code==200
     assert client.get('/search?q=Multi-source&mode=instant&limit=10').status_code==200
-    assert limits==[8,10]
+    assert limits==[10,10]
+
+
+def test_identical_queries_preserve_the_exact_ranked_article_set_in_both_modes(monkeypatch):
+    rows=[{'id':i,'title':f'Cabinet inquiry report {i}','summary':'Related reporting with different phrasing',
+           'source':f'outlet_{i}','url':f'https://example.com/{i}','sentiment_label':'neutral',
+           'rerank_score':-3.0+i/10,'entities':[]} for i in range(1,11)]
+    calls=[];contexts=[]
+    def retrieve(*args):
+        calls.append(args[2:]);return [dict(row) for row in rows],{}
+    monkeypatch.setattr(main.retrieval,'retrieve',retrieve)
+    monkeypatch.setattr(main.synthesis,'admission',lambda q,articles:(contexts.append(articles) or '/synthesize?ticket=example',None))
+    params={'q':"How are outlets covering 'Israel's new cabinet approves inquiry into 7 October 2023 attack'?"}
+    instant=client.get('/search',params={**params,'mode':'instant'}).json()
+    ai=client.get('/search',params={**params,'mode':'ai_brief'}).json()
+    assert instant['articles']==ai['articles']==rows
+    assert contexts==[rows]
+    assert len(ai['articles'])==10
+    assert calls[0]==calls[1]
+
+
+def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch):
+    from api import synthesis
+    class Response:
+        def raise_for_status(self):return self
+        def json(self):return {'loaded':True,'busy':False,'batch_ready':True}
+    class Worker:
+        def __init__(self,*args,**kwargs):pass
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def get(self,*args,**kwargs):return Response()
+    monkeypatch.setattr(synthesis.httpx,'Client',Worker)
+    monkeypatch.setattr(synthesis,'TICKETS',{})
+    rows=[{'id':i,'title':f'Inquiry report {i}','summary':'Reporting on the inquiry','source':'bbc_world',
+           'url':f'https://example.com/{i}','entities':[],'sentiment_label':'neutral'} for i in range(1,11)]
+    stream,note=synthesis.admission('Cabinet inquiry',rows)
+    assert note is None
+    context=synthesis.consume(stream.split('ticket=')[1])
+    assert [r['id'] for r in context['articles']]==[r['id'] for r in rows]
+    assert [r['url'] for r in context['articles']]==[r['url'] for r in rows]

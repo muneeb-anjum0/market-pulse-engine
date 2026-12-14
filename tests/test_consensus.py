@@ -1,20 +1,10 @@
-from shared.evidence import filter_relevant, consensus_evidence, unique_articles
+from shared.evidence import consensus_evidence, unique_articles
 from worker.answer import format_answer
 
 
 def article(index,source,title,score=4,summary=None,url=None):
     return {'id':index,'source':source,'source_name':source,'title':title,'summary':summary or title,
             'rerank_score':score,'url':url or f'https://example.com/{index}','sentiment_label':'negative'}
-
-
-def test_event_filter_removes_warehouse_fire_and_media_freedom_tail():
-    rows=[article(1,'dawn','Pakistan coal mine collapse kills 12 miners'),
-          article(2,'bbc_world','Pakistan coal mine collapse kills 12 miners',3.5),
-          article(3,'geo_news','Pakistan warehouse fire kills workers',2),
-          article(4,'npr_world','Pakistan media freedom report',-4)]
-    kept,metadata=filter_relevant('Pakistan coal mine collapse',rows)
-    assert [row['id'] for row in kept]==[1,2]
-    assert metadata['excluded_count']==2
 
 
 def test_agreement_requires_distinct_publishers_and_matching_numbers():
@@ -55,10 +45,10 @@ def test_duplicate_urls_tracking_and_article_ids_are_removed():
     assert len(sources(rows))==1
 
 
-def test_single_source_cannot_be_promoted_to_overview():
+def test_single_source_overview_preserves_attribution_without_canned_disclaimer():
     rows=[article(1,'dawn','Pakistan coal mine rescue continues overnight')]
     result=format_answer('Overview\nRescue continues overnight [S1].\nAdditional reported details\nAccording to [S1], rescue continues overnight.',rows)
-    assert 'do not establish' in result['sections'][0]['paragraphs'][0]['claim']
+    assert 'Rescue continues overnight' in result['sections'][0]['paragraphs'][0]['claim']
 
 
 def test_matching_words_do_not_corroborate_a_different_named_location():
@@ -88,11 +78,69 @@ def test_details_preserve_numeric_roles_and_source_attribution():
     assert 'kills 61, injures 121' in detail
 
 
-def test_prose_has_reference_markers_and_only_the_directory_has_links():
+def test_prose_resolves_reference_markers_to_verified_inline_links():
     rows=[article(1,'dawn','Pakistan coal mine collapse kills 12 miners'),
           article(2,'bbc_world','Pakistan coal mine collapse kills 12 miners')]
     result=format_answer('Overview\nPakistan coal mine collapse kills 12 miners [S1][S2].',rows)
     prose=' '.join(p['markdown'] for s in result['sections'] for p in s['paragraphs'])
-    assert '[S1]' in prose and '[S2]' in prose
-    assert 'https://' not in prose
+    assert '[S1]' not in prose and '[S2]' not in prose
+    assert '[dawn](https://example.com/1)' in prose
+    assert '[bbc_world](https://example.com/2)' in prose
     assert len(result['sources'])==2
+
+
+def test_paraphrased_multi_source_overview_is_not_vetoed_by_empty_agreement_hints():
+    rows=[article(1,'dawn','Cabinet commissions attack inquiry'),
+          article(2,'bbc_world','Ministers approve investigation into security failures')]
+    result=format_answer('Overview\nThe government approved an investigation into the attack and the security failures surrounding it [S1][S2].',rows)
+    overview=result['sections'][0]['paragraphs'][0]
+    assert 'government approved an investigation' in overview['claim']
+    assert 'do not establish' not in overview['claim']
+    assert len(overview['citations'])==2
+    assert '[S1]' not in overview['markdown']
+
+
+def test_tenth_source_marker_resolves_and_all_ten_sources_are_retained():
+    rows=[article(i,f'outlet_{i}',f'Ministers approved an inquiry into the attack, development {i}') for i in range(1,11)]
+    result=format_answer('Overview\nMinisters approved an inquiry into the attack [S1][S10].',rows)
+    overview=result['sections'][0]['paragraphs'][0]
+    assert '[outlet_10](https://example.com/10)' in overview['markdown']
+    assert '[S10]' not in overview['claim']
+    assert [source['article_id'] for source in result['sources']]==list(range(1,11))
+
+
+def test_private_worker_accepts_all_ten_passages():
+    import pytest
+    from pydantic import ValidationError
+    from worker.synthesis import Request
+    rows=[article(i,f'outlet_{i}',f'Inquiry report {i}') for i in range(1,11)]
+    request=Request(query='Cabinet inquiry',articles=rows)
+    assert len(request.articles)==10
+    with pytest.raises(ValidationError):
+        Request(query='Cabinet inquiry',articles=rows+[article(11,'outlet_11','Report 11')])
+
+
+def test_adjacent_outlet_names_are_replaced_by_links_without_repeated_captions():
+    rows=[article(1,'dawn','Cabinet approves attack inquiry'),article(2,'bbc_world','Cabinet approves attack inquiry')]
+    result=format_answer('Overview\nCabinet approves attack inquiry according to dawn [S1] and bbc_world [S2].',rows)
+    text=result['sections'][0]['paragraphs'][0]['claim']
+    assert text.count('dawn')==1
+    assert text.count('bbc_world')==1
+
+
+def test_overview_drops_invented_angles_without_requiring_agreement_packets():
+    rows=[article(1,'dawn','Cabinet approves attack inquiry'),
+          article(2,'bbc_world','Ministers investigate security failures surrounding the attack')]
+    result=format_answer('Overview\nThe cabinet approved an inquiry into the attack [S1][S2]. Critics demanded compensation for damaged homes and lifetime pensions.',rows)
+    overview=result['sections'][0]['paragraphs'][0]['claim']
+    assert 'approved an inquiry' in overview
+    assert 'lifetime pensions' not in overview
+
+
+def test_overview_omits_an_invented_duration_without_rejecting_shared_facts():
+    rows=[article(1,'dawn','The cabinet approved an inquiry into the attack'),
+          article(2,'bbc_world','The cabinet approved an inquiry into the attack')]
+    result=format_answer('Overview\nThe cabinet approved an inquiry into the attack [S1][S2]. The cabinet approved the attack inquiry after months of deliberation.',rows)
+    overview=result['sections'][0]['paragraphs'][0]['claim']
+    assert 'approved an inquiry' in overview
+    assert 'months of deliberation' not in overview

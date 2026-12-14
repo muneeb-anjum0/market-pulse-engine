@@ -103,7 +103,7 @@ class Article(BaseModel):
 
 class Request(BaseModel):
     query:str=Field(min_length=1,max_length=1000)
-    articles:list[Article]=Field(min_length=1,max_length=8)
+    articles:list[Article]=Field(min_length=1,max_length=10)
 
 
 def event(kind,payload):
@@ -167,8 +167,8 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                     for paragraph in section['paragraphs']:
                         yield event('sentence',paragraph)
                 yield event('done',{'sources':answer['sources'],'consensus':answer['consensus'],
-                    'supplied_article_count':len(rows),'checks':['retrieved source URL binding','conservative excerpt agreement'],
-                    'note':'Consensus reflects matching retrieved reporting, not independent verification of the underlying event.'})
+                    'supplied_article_count':len(rows),'checks':['retrieved source URL binding','shared retrieval context'],
+                    'note':'The Overview synthesizes retrieved reporting. Source links do not independently verify model claims.'})
         except Exception:
             yield event('fallback',{'note':'Local synthesis was interrupted. Showing Instant Brief.'})
         finally:
