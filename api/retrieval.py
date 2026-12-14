@@ -79,10 +79,10 @@ def fuse(vector_rows, lexical_rows, k=60):
 FIELDS = "a.id,a.title,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
 
 
-def candidates(query, text, vector, sentiment):
+def candidates(query, text, vector):
     vector_rows = query('SELECT '+FIELDS+''' FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id
-        WHERE (%s::text IS NULL OR e.sentiment_label=%s) ORDER BY e.embedding <=> %s::vector LIMIT 30''',
-        (str(vector), sentiment, sentiment, str(vector)))
+        ORDER BY e.embedding <=> %s::vector LIMIT 30''',
+        (str(vector), str(vector)))
     # Exact BM25 term frequency comes from tsvector positions; GIN constrains
     # web-search matches and each query-term document-frequency count.
     lexical_rows = query('''WITH corpus AS (
@@ -99,9 +99,8 @@ def candidates(query, text, vector, sentiment):
           (cardinality(t.positions)*2.2)/(cardinality(t.positions)+1.2*(0.25+0.75*a.search_length/corpus.avgdl))) AS score
         FROM unnest(a.search_tsv) t JOIN frequencies f ON f.term=t.lexeme
       ) bm WHERE a.search_tsv @@ websearch_to_tsquery('english',%s)
-        AND (%s::text IS NULL OR e.sentiment_label=%s)
       ORDER BY bm.score DESC NULLS LAST,a.id LIMIT 30''',
-      (text, str(vector), text, sentiment, sentiment))
+      (text, str(vector), text))
     return fuse(vector_rows, lexical_rows)[:12]
 
 
@@ -145,7 +144,8 @@ def scores(text, pairs):
 def retrieve(query, encoder, text, sentiment=None, limit=10):
     start = time.perf_counter()
     vector = encoder(text)
-    rows = candidates(query, text, vector, sentiment)
+    rows = candidates(query, text, vector)
+    candidate_count=len(rows)
     retrieved = time.perf_counter()
     if rows:
         pairs = tuple((row['id'], row['title']+' '+summary_snippet(row.get('body'),row['title'])) for row in rows)
@@ -155,6 +155,13 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
         rows.sort(key=lambda row: (-row['rerank_score'], -row['rrf_score']))
     else:
         cached = False
+    score_floor=float(os.getenv('SEARCH_MIN_RERANK_SCORE','0.0'))
+    semantic_floor=float(os.getenv('SEARCH_MIN_SIMILARITY','0.35'))
+    rows=[row for row in rows if math.isfinite(row['rerank_score'])
+          and row['rerank_score']>=score_floor and float(row.get('similarity') or 0)>=semantic_floor]
+    eligible_count=len(rows)
+    if sentiment is not None:
+        rows=[row for row in rows if row['sentiment_label']==sentiment]
     finished = time.perf_counter()
     for row in rows:
         row['entities'] = clean_entities(row.get('entities', []))
@@ -162,6 +169,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
         'retrieval_ms':round((retrieved-start)*1000,2),
         'rerank_ms':round((finished-retrieved)*1000,2),
         'total_ms':round((finished-start)*1000,2), 'rerank_cached':cached,
-        'candidate_count':len(rows),
-        'rerank_backend':getattr(SCORING_CONTEXT,'backend','unknown') if rows else 'none',
-        'rerank_inference_ms':getattr(SCORING_CONTEXT,'inference_ms',None) if rows else None}
+        'candidate_count':candidate_count,'eligible_count':eligible_count,'perspective_count':len(rows),
+        'min_rerank_score':score_floor,'min_similarity':semantic_floor,
+        'rerank_backend':getattr(SCORING_CONTEXT,'backend','unknown') if candidate_count else 'none',
+        'rerank_inference_ms':getattr(SCORING_CONTEXT,'inference_ms',None) if candidate_count else None}

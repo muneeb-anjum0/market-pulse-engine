@@ -17,7 +17,7 @@ Instant Brief combines hybrid retrieval, cross-encoder relevance scores and dete
 - Concurrent ingestion from 25 source groups covering Tech/AI, Markets, Pakistan, World/Middle East and international Sports.
 - URL normalization, 14-day Redis deduplication and PostgreSQL uniqueness as the durable safeguard.
 - Distributed, atomic worker claims with retries, stale-claim recovery and CPU preparation overlapping GPU inference.
-- Hybrid retrieval from 30 pgvector cosine candidates and 30 full-text BM25 candidates, RRF fusion, then cross-encoder reranking of the top 12 to return at most 10 results. Optional sentiment filtering applies to both candidate lists.
+- Hybrid retrieval from 30 pgvector cosine candidates and 30 full-text BM25 candidates, RRF fusion, then cross-encoder reranking of the top 12 to return at most 10 results. A common minimum relevance gate runs before sentiment selection and the final result limit.
 - Two modes: Instant Brief with framing contrast, or source-grounded local Qwen synthesis with a clear Instant Brief fallback.
 - Three-class FinBERT sentiment probabilities and a signed positive-minus-negative score.
 - Named entities cleaned using original character spans, WordPiece merging, confidence thresholds and fragment filtering.
@@ -281,6 +281,8 @@ The API binds to `0.0.0.0:8000`. On the reference host: [LAN dashboard](http://1
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected positive/negative/neutral label mapping |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
 | `RERANKER_MODEL` | `BAAI/bge-reranker-base` | Cross-encoder scorer, GPU with CPU fallback |
+| `SEARCH_MIN_RERANK_SCORE` | `0.0` | Minimum cross-encoder logit, shared by all perspectives |
+| `SEARCH_MIN_SIMILARITY` | `0.35` | Minimum cosine similarity, shared by all perspectives |
 | `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | Optional NF4 model in the GPU worker |
 | `WORKER_URL` | `http://gpu-worker:8001` | Private synthesis service |
 | `SYNTHESIS_TOKEN` | `change-me` | Replace with a random secret shared by API and worker |
@@ -376,7 +378,7 @@ The private worker service listens only inside the Compose network on port 8001.
 
 Enrichment, GPU model placement and generation share an in-process CUDA lock. Keep one gpu-worker replica per physical GPU; this lock does not coordinate separate containers. Downloads occur outside that lock. An active batch, cold model, unavailable worker, changed admission state or inadequate VRAM yields Instant Brief with an explicit status note. Loading checks estimated headroom and measured device use; generation reserves additional headroom. The existing 4.8 GiB PyTorch allocator cap stays in place beneath the 5.2 GiB total VRAM target. Both CPU and GPU memory remain inside the original service limits.
 
-Both response modes call the same Hybrid RRF and cross-encoder pipeline with the same query, sentiment and requested limit (ten by default). Canonical URL/article deduplication applies equally. There is no AI-only score cutoff, event-word filter or eight-article cap. The response and synthesis ticket retain the same ordered article IDs and URLs. Passage identifiers run from `[S1]` through `[S10]`.
+Both response modes call the same Hybrid RRF and cross-encoder pipeline with the same query, sentiment and requested limit (ten by default). Canonical URL/article deduplication applies equally. Candidate SQL is independent of sentiment. After reranking, both modes require the configured minimum cosine similarity and rerank score, then apply the selected sentiment, then the requested limit. A perspective with no relevant articles returns an empty list rather than filling with lower-ranked off-topic stories. Timings expose candidate, eligible and perspective counts plus the effective cutoffs. These thresholds are tunable retrieval heuristics, not calibrated probabilities. Search filtering does not edit or seed article rows. There is no AI-only score cutoff, event-word filter or eight-article cap. The response and synthesis ticket retain the same ordered article IDs and URLs. Passage identifiers run from `[S1]` through `[S10]`.
 
 AI Synthesis now has three ordered sections:
 

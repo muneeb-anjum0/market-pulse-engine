@@ -33,3 +33,12 @@ def test_analytics_action_is_inside_the_hardware_popover():
     assert not html.select('header > button')
     assert html.select_one('header #updated-at')
     assert html.select_one('header #hardware').get_text(strip=True)=='Razer GTX 1060'
+
+
+def test_send_button_uses_an_upright_decorative_svg():
+    html=page()
+    icon=html.select_one('#send > svg.send-icon')
+    assert icon and icon['viewbox']=='0 0 24 24'
+    assert icon['aria-hidden']=='true'
+    assert icon.select_one('path')['d']=='M12 20V4M5 11l7-7 7 7'
+    assert not html.select('#send span')

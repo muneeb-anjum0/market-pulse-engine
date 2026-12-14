@@ -234,15 +234,14 @@
           box-shadow 0.3s;
         transform: translate(var(--mx, 0px), var(--my, 0px));
       }
-      .send span {
+      .send-icon {
         display: block;
-        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        width: 20px;
+        height: 20px;
+        transform: none;
       }
       .send:hover {
         box-shadow: 0 5px 15px #00000020;
-      }
-      .send:hover span {
-        transform: rotate(35deg);
       }
       .send:active {
         transform: scale(0.96);
@@ -250,9 +249,6 @@
       .send:disabled {
         opacity: 0.4;
         cursor: wait;
-      }
-      .send:disabled span {
-        animation: arrow-turn 2s infinite;
       }
       .suggestions {
         display: flex;
@@ -564,14 +560,6 @@
         }
       }
       @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      @keyframes arrow-turn {
-        50% {
-          transform: rotate(90deg);
-        }
         to {
           transform: rotate(360deg);
         }
@@ -1585,7 +1573,21 @@
             type="submit"
             aria-label="Send message"
           >
-            <span>↑</span>
+            <svg
+              class="send-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M12 20V4M5 11l7-7 7 7"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
         </div>
       </form>

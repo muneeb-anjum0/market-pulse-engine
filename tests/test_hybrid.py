@@ -13,7 +13,7 @@ def test_rrf_rewards_overlap_and_preserves_rank():
 
 
 def test_reranker_reorders_fused_candidates(monkeypatch):
-    rows=[{'id':i,'title':str(i),'body':'Source report','entities':[],'rrf_score':1/(61+i)} for i in range(3)]
+    rows=[{'id':i,'title':str(i),'body':'Source report','entities':[],'similarity':.8,'rrf_score':1/(61+i)} for i in range(3)]
     monkeypatch.setattr(retrieval,'candidates',lambda *args:rows)
     class Scores:
         def __call__(self,*args):return ((1,5,2),False)
@@ -119,7 +119,7 @@ def test_gpu_scores_are_used_and_pair_cache_avoids_duplicate_requests(monkeypatc
 
 
 def test_retrieval_reports_uncached_scoring_time(monkeypatch):
-    rows=[{'id':1,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01}]
+    rows=[{'id':1,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01,'similarity':.8}]
     monkeypatch.setattr(retrieval,'candidates',lambda *args:rows)
     monkeypatch.setattr(retrieval,'scores',lambda *args:((1.0,),False))
     ticks=iter([10.0,10.025,10.145])
@@ -128,3 +128,47 @@ def test_retrieval_reports_uncached_scoring_time(monkeypatch):
     assert timing['rerank_ms']==120.0
     assert timing['total_ms']==145.0
     assert timing['rerank_cached'] is False
+
+
+def test_relevance_is_shared_before_perspective_and_limit(monkeypatch):
+    monkeypatch.setenv('SEARCH_MIN_RERANK_SCORE','0.0')
+    monkeypatch.setenv('SEARCH_MIN_SIMILARITY','0.35')
+    rows=[{'id':i,'title':f'Report {i}','body':'In-memory test evidence','entities':[],
+           'rrf_score':.01,'similarity':similarity,'sentiment_label':sentiment}
+          for i,(sentiment,similarity) in enumerate([
+              ('neutral',.8),('negative',.85),('negative',.82),('positive',.9),('positive',.2),
+              *[('negative',.7)]*7],1)]
+    values=(4,3,2,-1,5,*[-5]*7)
+    calls=[]
+    def candidates(query,text,vector):
+        calls.append((text,vector));return [dict(row) for row in rows]
+    monkeypatch.setattr(retrieval,'candidates',candidates)
+    monkeypatch.setattr(retrieval,'scores',lambda *args:(values,False))
+    def results(sentiment=None,limit=10):return retrieve(None,lambda _:[], 'topic',sentiment,limit)
+    all_rows,timing=results()
+    assert [r['id'] for r in all_rows]==[1,2,3]
+    assert [r['id'] for r in results('negative')[0]]==[2,3]
+    assert results('positive')[0]==[]
+    assert [r['id'] for r in results('neutral')[0]]==[1]
+    assert [r['id'] for r in results('negative',limit=1)[0]]==[2]
+    assert timing['candidate_count']==12 and timing['eligible_count']==3
+    assert calls==[('topic',[])]*5
+
+
+def test_low_similarity_rows_are_removed_before_limit(monkeypatch):
+    rows=[{'id':i,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01,
+           'similarity':.1 if i<11 else .8,'sentiment_label':'negative'} for i in range(1,13)]
+    monkeypatch.setattr(retrieval,'candidates',lambda *args:rows)
+    monkeypatch.setattr(retrieval,'scores',lambda *args:((9,8,7,6,5,4,3,2,1,.5,.4,.3),False))
+    result,_=retrieve(None,lambda _:[], 'topic','negative',limit=1)
+    assert [r['id'] for r in result]==[11]
+
+
+def test_candidate_sql_never_restricts_sentiment():
+    calls=[]
+    def query(sql,params):
+        calls.append((sql,params));return []
+    assert retrieval.candidates(query,'topic',[0.0]*768)==[]
+    assert len(calls)==2
+    assert all('e.sentiment_label=%s' not in sql for sql,_ in calls)
+    assert [len(params) for _,params in calls]==[2,3]
