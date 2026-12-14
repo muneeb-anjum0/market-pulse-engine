@@ -17,7 +17,7 @@ Instant Brief combines hybrid retrieval, cross-encoder relevance scores and dete
 - Concurrent ingestion from 25 source groups covering Tech/AI, Markets, Pakistan, World/Middle East and international Sports.
 - URL normalization, 14-day Redis deduplication and PostgreSQL uniqueness as the durable safeguard.
 - Distributed, atomic worker claims with retries, stale-claim recovery and CPU preparation overlapping GPU inference.
-- Hybrid retrieval from 30 pgvector cosine candidates and 30 full-text BM25 candidates, RRF fusion, then cross-encoder reranking of the top 25 to return at most 10 results. Optional sentiment filtering applies to both candidate lists.
+- Hybrid retrieval from 30 pgvector cosine candidates and 30 full-text BM25 candidates, RRF fusion, then cross-encoder reranking of the top 12 to return at most 10 results. Optional sentiment filtering applies to both candidate lists.
 - Two modes: Instant Brief with framing contrast, or source-grounded local Qwen synthesis with a clear Instant Brief fallback.
 - Three-class FinBERT sentiment probabilities and a signed positive-minus-negative score.
 - Named entities cleaned using original character spans, WordPiece merging, confidence thresholds and fragment filtering.
@@ -67,7 +67,7 @@ flowchart LR
       Qwen["Private synthesis service: Qwen 2.5 3B NF4"]
       API["Docker 5: api, CPU BGE + DuckDB"]
       RRF["30 vector + 30 BM25: RRF k=60"]
-      Rerank["CPU BGE cross-encoder: top 25 to top 10"]
+      Rerank["GPU FP16 BGE reranker: top 12 to top 10"]
       Radar["12-hour story clusters: cosine at least 0.80"]
       Scraper -->|"Articles"| PG
       Scraper <-->|"URL TTL cache"| Redis
@@ -155,7 +155,7 @@ Reference host: Ubuntu 24.04.5 LTS, Intel i7-8750H (6 cores / 12 threads), 16 GB
 | `BAAI/bge-base-en-v1.5` | Normalized 768-dimensional embeddings | GPU FP16; separate CPU copy for queries |
 | `ProsusAI/finbert` | Positive / negative / neutral probabilities | GPU FP16 |
 | `dslim/bert-base-NER` | ORG, MISC, PER and LOC entities | GPU FP16, simple aggregation, score ≥ 0.75 |
-| `BAAI/bge-reranker-base` | Cross-attention relevance over 25 pairs | CPU dynamic INT8 weights, FP32 operations |
+| `BAAI/bge-reranker-base` | Cross-attention relevance over 12 pairs | GPU FP16; CPU dynamic INT8 fallback |
 | `Qwen/Qwen2.5-3B-Instruct` | Optional cited executive answer | GPU NF4, FP16 unquantized weights, FP32 quantized compute |
 
 The three enrichment models are concurrently resident on `cuda:0`. Forward passes execute sequentially under `torch.inference_mode()` and FP16 autocast to constrain peak memory; they are not launched simultaneously on separate CUDA streams. A background thread claims and pre-tokenizes the next sentiment batch while the current batch runs. BGE and NER manage their own tokenizer paths. Pascal has no Tensor Cores, so FP16 reduces storage but does not imply modern-GPU throughput.
@@ -216,7 +216,9 @@ market-pulse-engine/
 │   ├── enrich.py              # Model loading, prefetching and transactional enrichment
 │   ├── runtime.py             # Shared GPU admission lock
 │   ├── synthesis.py           # Private NF4 Qwen service
-│   └── grounding.py           # Citation, numeric and lexical source checks
+│   ├── prompting.py           # Required per-outlet comparative context
+│   ├── reranking.py           # Private FP16 CUDA cross-encoder
+│   └── grounding.py           # Retrieved citation resolution and URL binding
 ├── api/
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -225,7 +227,7 @@ market-pulse-engine/
 │   ├── analytics.py           # DuckDB trends and filtered entity aggregation
 │   ├── main.py                # FastAPI routes and CPU semantic encoder
 │   ├── narrative.py           # Clean, bounded, source-grounded summary snippets
-│   ├── retrieval.py           # BM25, RRF and CPU cross-encoder scoring
+│   ├── retrieval.py           # BM25, RRF, GPU scoring and CPU fallback
 │   ├── briefing.py            # Perspective splits and media framing contrast
 │   ├── storylines.py          # Multi-source 12-hour cosine story clusters
 │   ├── synthesis.py           # Single-use tickets and private SSE proxy
@@ -273,12 +275,12 @@ The API binds to `0.0.0.0:8000`. On the reference host: [LAN dashboard](http://1
 | `EMBEDDING_MODEL` | `BAAI/bge-base-en-v1.5` | Must retain 768 dimensions unless schema/index changes |
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected positive/negative/neutral label mapping |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
-| `RERANKER_MODEL` | `BAAI/bge-reranker-base` | CPU cross-encoder scorer |
+| `RERANKER_MODEL` | `BAAI/bge-reranker-base` | Cross-encoder scorer, GPU with CPU fallback |
 | `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | Optional NF4 model in the GPU worker |
 | `WORKER_URL` | `http://gpu-worker:8001` | Private synthesis service |
 | `SYNTHESIS_TOKEN` | `change-me` | Replace with a random secret shared by API and worker |
 
-Compose supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface`, `HF_HUB_DISABLE_XET=1` to API/worker and `TOKENIZERS_PARALLELISM=false` to the worker. The API query encoder and cross-encoder reranker are explicitly CPU-only and serialized by a lock to prevent duplicate model loads and concurrent inference memory spikes. Feed URLs and names live in `shared/feeds.py`; polling configuration and User-Agent live in `scrapers/config.py`.
+Compose supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface`, `HF_HUB_DISABLE_XET=1` to API/worker and `TOKENIZERS_PARALLELISM=false` to the worker. The query encoder stays on CPU. Reranking normally runs FP16 in gpu-worker, sharing its CUDA lock with enrichment and Qwen. A busy or warming worker uses the serialized, dynamically quantized CPU fallback. The worker mounts the API model cache read-only for reranker weights. Feed URLs and names live in `shared/feeds.py`; polling configuration and User-Agent live in `scrapers/config.py`.
 
 ### Operator commands
 
@@ -343,25 +345,16 @@ curl -fsS --get http://localhost:8000/search \
 The v2 response is an object rather than the earlier bare result array:
 
 ```json
-{"articles":[{"id":42,"title":"GPU infrastructure reporting","url":"https://example.com/story","source":"nvidia_developer","summary":"A source-grounded snippet.","sentiment_label":"positive","similarity":0.81,"rrf_score":0.03,"rerank_score":2.4,"entities":[]}],"briefing":{"sentiments":{"positive":1,"neutral":0,"negative":0},"source_count":1,"framing_contrast":null},"mode_requested":"instant","mode_used":"instant","status_note":null,"timings":{"retrieval_ms":61.2,"rerank_ms":993.79,"total_ms":1054.99,"rerank_cached":false,"candidate_count":25},"stream_url":null}
+{"articles":[{"id":42,"title":"GPU infrastructure reporting","url":"https://example.com/story","source":"nvidia_developer","summary":"A source-grounded snippet.","sentiment_label":"positive","similarity":0.81,"rrf_score":0.03,"rerank_score":2.4,"entities":[]}],"briefing":{"sentiments":{"positive":1,"neutral":0,"negative":0},"source_count":1,"framing_contrast":null},"mode_requested":"instant","mode_used":"instant","status_note":null,"timings":{"retrieval_ms":61.2,"rerank_ms":144.12,"total_ms":205.32,"rerank_cached":false,"candidate_count":12,"rerank_backend":"gpu","rerank_inference_ms":140.0},"stream_url":null}
 ```
 
-These timing numbers illustrate the schema, not a measured latency claim. Similarity, RRF score and reranker logits are distinct signals, not interchangeable probabilities. The reranker is `BAAI/bge-reranker-base`, dynamically quantized to 8-bit CPU embeddings/linear layers with FP32 operations elsewhere, four CPU threads and a 128-token scoring bound using titles and cleaned summary snippets. Cached query embeddings and cached pair scores accelerate repeated requests. The first model load/download is outside the warm latency budget. `/health.retrieval.ready` reports model readiness; searches return an explicit 503 while the reranker warms rather than silently skipping it.
+Similarity, RRF score and reranker logits are distinct signals, not interchangeable probabilities. The shared worker scores the top 12 fused pairs using `BAAI/bge-reranker-base`, FP16 weights, `torch.inference_mode()` and an 80-token bound. GPU jobs never overlap with enrichment or synthesis. When CUDA is busy, warming or lacks headroom, the API uses its CPU fallback with dynamic INT8 embeddings/linear layers, FP32 operations elsewhere, four threads and a 192-token bound. CPU fallback uses the same 12 candidates but different truncation/precision, so exact logits can differ. Pair-score caching and a persistent internal HTTP connection reduce repeat work. No ranking stage is skipped. First model loading is outside the warm inference budget. `/health.retrieval.ready` reports CPU fallback readiness.
 
-The lexical path uses `websearch_to_tsquery('english', q)` for query matching and an actual BM25 formula with k1=1.2, b=0.75. Term frequency is counted from `tsvector` positions, document frequency uses GIN-backed term matches, and length normalization uses stored `search_length`. PostgreSQL's built-in `ts_rank` is not mislabeled as BM25. Both candidate paths return at most 30 rows. RRF adds `1/(60+rank)` for each list, and the top 25 fused candidates go through cross-attention reranking before the final 10 are selected.
+The lexical path uses `websearch_to_tsquery('english', q)` for query matching and an actual BM25 formula with k1=1.2, b=0.75. Term frequency is counted from `tsvector` positions, document frequency uses GIN-backed term matches, and length normalization uses stored `search_length`. PostgreSQL's built-in `ts_rank` is not mislabeled as BM25. Both candidate paths return at most 30 rows. RRF adds `1/(60+rank)` for each list, and the top 12 fused candidates go through cross-attention reranking before the final 10 are selected (eight in AI mode so every returned article fits the synthesis context).
 
-The requested sub-80ms uncached reranking and sub-100ms uncached Instant Brief targets were not met on this CPU. Sample measurements with 128-token, 25-pair scoring were:
+The older CPU-only 25-pair implementation measured about 919 to 994 ms for uncached reranking. GPU scoring now avoids that CPU bottleneck. Actual hardware measurements for this revision are recorded in the verification section below. The 150 ms goal applies to warm-model, uncached GPU scoring, not cold loading, busy-GPU CPU fallback or the entire retrieval and generation request. Inspect response timings and cache state rather than treating a cached result as an uncached benchmark.
 
-| Request | Retrieval ms | Reranking ms | End-to-end HTTP ms |
-|---|---:|---:|---:|
-| NVIDIA GPU inference, first uncached | 222.97 | 918.70 | 1144.84 |
-| Pakistan government economy, uncached | 61.20 | 993.79 | 1060.46 |
-| NVIDIA GPU inference, cached | 15.55 | 0.35 | 18.91 |
-| Pakistan government economy, cached | 12.07 | 0.86 | 17.34 |
-
-These are samples, not percentile guarantees. The first request includes query-model initialization. The earlier 192-token scoring configuration took about 1.6 to 2.0 seconds for uncached reranking. Quantized scoring, bounded source snippets and cached pair scores reduce cost, but no ranking stage is bypassed to claim faster results. Inspect response timings for the actual query and cache state.
-
-A Media Framing Contrast banner appears when different sources include negative and neutral/positive language. It reports FinBERT tone across the result set, not proof of editorial bias, truth or agreement about the same event. Both summary badges and inline source tags use the same emerald, slate and rose perspective palette.
+Media Framing Contrast is an animated SVG ring with exact positive, neutral and negative proportions over the retrieved articles. Hover an arc for its count and percentage. Its center shows the dominant tone percentage, while adjacent outlet labels show each outlet's article counts by sentiment. Repeated articles from one outlet count separately, so this is not equal outlet weighting. The widget describes FinBERT language scores, not editorial bias, factual accuracy or proof that all results describe the same event. An outlet can appear under multiple tones.
 
 ### Local AI Synthesis
 
@@ -374,13 +367,19 @@ curl -N 'http://localhost:8000/synthesize?ticket=THE_RETURNED_TICKET'
 
 `Qwen/Qwen2.5-3B-Instruct` is lazily downloaded and quantized to NF4 using bitsandbytes 0.45.4 and Accelerate. It uses FP16 non-quantized weights and FP32 4-bit compute for Pascal compatibility. The bitsandbytes [0.45.4 compatibility documentation](https://huggingface.co/docs/bitsandbytes/v0.45.4/installation) covers the older GPU support used here. Canonical model downloads are several GB and persist in the worker model volume. `/health.synthesis` exposes cold, downloading, loading, ready, deferred or error state.
 
-The private worker service listens only inside the Compose network on port 8001. API calls require `SYNTHESIS_TOKEN`; no worker port is published. A successful AI search creates an unguessable, single-use 90-second ticket for up to six reranked source snippets. At most 16 tickets exist at once. The public SSE proxy does not accept arbitrary client-supplied article context.
+The private worker service listens only inside the Compose network on port 8001. API calls require `SYNTHESIS_TOKEN`; no worker port is published. A successful AI search creates an unguessable, single-use 90-second ticket for all returned snippets, up to eight in AI mode. At most 16 tickets exist at once. The public SSE proxy does not accept arbitrary client-supplied article context.
 
 Enrichment, GPU model placement and generation share an in-process CUDA lock. Keep one gpu-worker replica per physical GPU; this lock does not coordinate separate containers. Downloads occur outside that lock. An active batch, cold model, unavailable worker, changed admission state or inadequate VRAM yields Instant Brief with an explicit status note. Loading checks estimated headroom and measured device use; generation reserves additional headroom. The existing 4.8 GiB PyTorch allocator cap stays in place beneath the 5.2 GiB total VRAM target. Both CPU and GPU memory remain inside the original service limits.
 
-Generation is bounded to 1,536 input tokens, 192 new tokens and a 120-second generation budget. A runtime guard stops synthesis at 83 degrees C or the VRAM ceiling. Complete sentences are checked before streaming: citation IDs must refer to the supplied articles, numeric claims must occur in their cited text, and substantive words must have sufficient lexical support. Server-built links point only to exact retrieved URLs. These conservative checks are not a formal entailment test and cannot guarantee the absence of all factual errors. Invalid output or an interrupted stream is discarded in favor of Instant Brief. The UI renders text and citation anchors through DOM nodes, never generated HTML.
+Generation includes all returned articles, up to eight, as `[S1]` through `[S8]` passages with outlet, outlet region, title, exact database URL, sentiment and summary. A deterministic prompt puts the cross-outlet comparison first, then requests a short evidence bullet per numbered passage, and names the required outlet coverage and distinguishes geographic base from story location. It asks for shared facts, supported numbers, different emphases and explicit limits when stories cover separate events. Evidence is limited to RSS summaries, not full article text.
 
-SSE events include `status`, `sentence` (claim, citations and server-built Markdown), `done` or `fallback`. The UI shows color-coded sentiment splits in either mode. Cancelling a chat aborts the stream; the worker retains the GPU lock until bounded generation has finished.
+Qwen uses non-thinking, deterministic decoding (`enable_thinking=False`, `do_sample=False`, repetition penalty 1.08), up to 420 new tokens and a 120-second generation budget. Unfinished trailing fragments at the token limit are withheld. Context is capped at 4,096 tokens without silently truncating away later sources. An oversized context falls back explicitly. The runtime guard stops at 83 degrees C or the VRAM ceiling.
+
+The resolver accepts `[S1]`, legacy numeric markers, named references such as `[BBC World]` or `(Dawn)`, plain outlet names and sufficiently similar cited titles. It injects exact retrieved URLs into inline Markdown and structured DOM segments. Unknown numeric source IDs, empty answers and refusals trigger a content fallback; hardware failures retain their explicit safety fallback. Invented model URLs are never emitted as clickable links. A bare outlet reference resolves to its first ranked retrieved article; explicit numbered markers disambiguate multiple articles from the same outlet.
+
+This is source-link binding, not independent fact checking or an entailment guarantee. The previous lexical-overlap and numeric-equality gates were removed because they rejected valid paraphrases. If model prose omits an outlet, a clearly labeled extractive coverage supplement includes that outlet's retrieved title and snippet rather than pretending the model compared it. The final SSE event reports covered and supplemented outlets. Read linked original reporting to verify claims.
+
+SSE events include `status`, `sentence` (claim, inline text/citation segments, unique citations and server-built Markdown), `done` (coverage metadata) or `fallback`. Complete paragraphs are resolved before streaming to the UI, so an invented URL never briefly appears as a link. The UI progressively reveals text with color-coded inline perspectives. Cancelling a chat aborts the stream; the worker retains its CUDA lock until bounded generation finishes.
 
 ### Live sources
 
@@ -410,7 +409,7 @@ The UI displays three crisp prompts at a time and Reshuffle advances through the
 
 The header reads `Razer GTX 1060` without a status dot. Hover or keyboard focus reveals a minimal telemetry popover: GPU temperature/utilization/VRAM/power, Core i7-8750H CPU utilization, host RAM use, enriched/pending counts and inference throughput. The worker reads host `/proc/stat` and `/proc/meminfo` through a read-only `/proc:/host/proc` mount; CPU utilization is calculated from successive counter deltas. The first CPU sample is zero until a second reading exists. GPU readings use NVML. No privileged clock or power changes are made.
 
-The drawer has compact Gathered/Enriched badges, a scrollable source grid with All, Tech/AI, Pakistan, World and Sports filters, two 180px charts, and the top eight cleaned entities. Tech/AI includes market sources; World includes Middle East coverage. Charts sit side by side on desktop and stack on narrow screens. Charts use a 24-hour window, while source totals remain cumulative.
+The landing source strip contains non-clickable telemetry spans in a bounded 92px scroll area with edge fades, smooth scrolling and a thin scrollbar. It stays compact even with all 25 source groups. The drawer has compact Gathered/Enriched badges, a scrollable source grid with All, Tech/AI, Pakistan, World and Sports filters, two 180px charts, and the top eight cleaned entities. Tech/AI includes market sources; World includes Middle East coverage. Charts sit side by side on desktop and stack on narrow screens. Charts use a 24-hour window, while source totals remain cumulative.
 
 ### Trends
 
@@ -477,20 +476,32 @@ docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USE
 
 Protect backups as you would the database. Test restoration in an isolated environment; a backup file alone is not evidence of recoverability. `docker compose down` preserves volumes. `docker compose down -v` permanently deletes database, Redis and model volumes and should not be used for routine upgrades.
 
-Latest validation: **53 pytest tests passed**. Unit coverage includes RRF ordering, neural-score caching, mode validation and fallbacks, story metadata and duplicate suppression, framing contrast, citation allowlists, unsupported numbers, source parsers and host telemetry. The startup migration was rerun without changing article counts, and every article has a generated full-text vector and document length.
+Unit coverage includes RRF ordering, GPU dispatch and CPU fallback, real cache hits, timing accounting, eight-passage AI limits, named and numbered citation resolution, invented-URL replacement, exact ring proportions, source parsers and host telemetry. The opt-in latency test uses the actual service, requires seven uncached GPU-scored requests and asserts a median below 150 ms. CPU fallback and cold initialization are explicitly outside that benchmark. The startup migration was rerun without changing article counts, and every article has a generated full-text vector and document length.
 
-Both isolated and live Chromium checks passed. The live pass used actual hybrid retrieval and reranker logits, actual CUDA Qwen SSE sentences with clickable citations, all perspective colors, framing contrast, source counts, charts and mobile layout. Separate GPU requests verified two accepted cited sentences and a simultaneous request falling back to Instant Brief. One sampled complete AI request, including retrieval, took 3.158 seconds.
+This revision is verified with the parser/API unit suite, real multi-outlet Qwen streams, uncached reranking measurements, browser checks for inline links, proportional ring arcs and bounded source scrolling, and sampled NVIDIA telemetry. See the measurements below for the exact hardware observations. They are samples, not latency or thermal guarantees.
 
-Qwen stayed resident beside all three enrichment models during a 64-article replay of long source texts. All replayed articles returned to done, and original insights were preserved. Maximum sampled nvidia-smi memory during generation/replay was **3,981 MiB**, with **56 degrees C** maximum temperature. NVML health reported about 4.0 GiB including its driver accounting, below the **5.2 GiB** target. The worker used about 2.5 GiB host RAM and the API about 1.2 GiB during the check. These are measured samples, not universal peak guarantees.
 
-The uncached CPU reranker remains above the requested 80ms target. Cached end-to-end requests met the 100ms target in these samples. All five services were healthy, both response modes worked, and all 25 source groups had real enriched articles at verification. Publisher requests can still fail transiently.
+Run the optional real-service latency check after the stack has started:
 
-### Regional rollout verification
+```bash
+RUN_LIVE_RERANK_BENCHMARK=1 python -m pytest -q -s tests/test_reranker_latency.py
+```
 
-The first completed regional cycle ingested and enriched 341 new articles: Pakistan 104 (Dawn, Geo News and Express Tribune), World/Middle East 108 (BBC World, NPR World, New York Times World and Middle East Eye), and Sports 129 (ESPN, BBC Sport and Dawn Sport). Live semantic searches returned original articles from each of these categories and from the existing Tech sources. No inference rows failed during that pass.
+`LIVE_API_URL` defaults to `http://127.0.0.1:8000`. This test requires idle CUDA admission and will fail when it cannot collect seven actual GPU results. Response timings include `rerank_backend` (`gpu`, `cpu`, `cache` or `none`) and `rerank_inference_ms` for private GPU model scoring. The broader `rerank_ms` includes internal transport and dispatch. The 80-token GPU limit is a speed and context tradeoff: long questions or passages lose later text during pair tokenization; full source snippets remain available to synthesis. No cloud inference service is used.
 
-During the earlier regional rollout, Pakistan Today returned 404 and Times of Israel returned 403. Those sources are now replaced by The News International, Business Recorder and The Jerusalem Post, with Middle East Monitor added. All 25 current source groups have real enriched rows, including Al Jazeera. Individual fetches can still fail transiently; the latest observed rollout cycle had 26 successful endpoints out of 27. Container health is independent of publisher availability.
 
-FinBERT remains a finance-trained sentiment model. Political and sports labels are model outputs rather than editorial judgments or verified facts. Source links and topic context remain visible in each conversational reply.
+Measured on the reference Razer server for this revision:
 
-Two consecutive completed cycles were observed at `2026-12-14T16:21:17.744909Z` and `2026-12-14T16:26:17.522165Z`, a completion gap of **299.777256 seconds**. Cycle starts are scheduled 300 seconds apart; completion gaps can vary slightly with fetch duration. These UTC values were read from Redis, not generated by the browser clock.
+| Check | Observation |
+|---|---|
+| Full pytest suite, including opt-in live GPU latency test | 59 passed |
+| Seven uncached GPU reranks with Qwen resident | 156.03, 144.51, 143.54, 143.64, 142.92, 143.75, 144.42 ms |
+| Median uncached reranking, including internal dispatch | 143.75 ms |
+| Comparative AI stream | Eight passages, six distinct outlets, every article cited, no content fallback |
+| Complete richer AI answer, excluding cached retrieval | 25.91 seconds |
+| Long-article enrichment replay with Qwen and reranker resident | 64 articles returned to done, zero failures |
+| Sampled peak VRAM during replay | 4,463 MiB (4.36 GiB), below the 5.2 GiB ceiling |
+| Sampled GPU temperature during replay | At most 62 degrees C |
+| Browser validation | Inline AI links, exact ring arcs, non-clickable bounded source scrolling, charts, mobile, no JavaScript errors |
+
+The first measured rerank exceeded 150 ms even with models resident. The median met the target; this is not a promise that every uncached request stays below it. CPU fallback remains slower, and cold model loading is separate. Verified citation URLs do not establish that every generated factual interpretation is correct.

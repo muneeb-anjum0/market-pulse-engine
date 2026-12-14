@@ -56,7 +56,7 @@ def search(q:str=Query(...,min_length=1,max_length=1000),limit:int=Query(10,ge=1
         raise HTTPException(422,'Invalid perspective or response mode')
     if not q.strip(): raise HTTPException(422,'A question is required')
     if not retrieval.STATE['ready']: raise HTTPException(503,'The neural reranker is warming up. Please try again shortly.')
-    articles,timings=retrieval.retrieve(query,encode_query,q.strip(),sentiment,limit)
+    articles,timings=retrieval.retrieve(query,encode_query,q.strip(),sentiment,min(limit,8) if mode=='ai_brief' else limit)
     response={'articles':articles,'briefing':instant_brief(articles),'mode_requested':mode,'mode_used':'instant',
               'status_note':None,'timings':timings,'stream_url':None}
     if mode=='ai_brief' and articles:

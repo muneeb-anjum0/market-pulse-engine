@@ -12,6 +12,13 @@ STATE = {'ready': False, 'error': None}
 MODEL_LOCK = threading.Lock()
 SCORE_LOCK = threading.Lock()
 SCORE_CACHE = OrderedDict()
+SCORING_CONTEXT = threading.local()
+
+
+@lru_cache(maxsize=1)
+def worker_client():
+    import httpx
+    return httpx.Client(timeout=3)
 
 
 @lru_cache(maxsize=1)
@@ -20,7 +27,7 @@ def reranker():
     from sentence_transformers import CrossEncoder
     torch.set_num_threads(4)
     name=os.getenv('RERANKER_MODEL', 'BAAI/bge-reranker-base')
-    options={'device':'cpu','max_length':128,'default_activation_function':torch.nn.Identity(),
+    options={'device':'cpu','max_length':192,'default_activation_function':torch.nn.Identity(),
              'automodel_args':{'low_cpu_mem_usage':True}}
     try:
         encoder=CrossEncoder(name,local_files_only=True,**options)
@@ -95,10 +102,12 @@ def candidates(query, text, vector, sentiment):
         AND (%s::text IS NULL OR e.sentiment_label=%s)
       ORDER BY bm.score DESC NULLS LAST,a.id LIMIT 30''',
       (text, str(vector), text, sentiment, sentiment))
-    return fuse(vector_rows, lexical_rows)[:25]
+    return fuse(vector_rows, lexical_rows)[:12]
 
 
 def scores(text, pairs):
+    SCORING_CONTEXT.backend="cache"
+    SCORING_CONTEXT.inference_ms=None
     key=(text,pairs)
     with SCORE_LOCK:
         if key in SCORE_CACHE:
@@ -109,9 +118,23 @@ def scores(text, pairs):
             if key in SCORE_CACHE:
                 SCORE_CACHE.move_to_end(key)
                 return SCORE_CACHE[key],True
-        model=reranker()
-        prediction=model.predict([(text,passage) for _,passage in pairs],batch_size=25,
-                                 show_progress_bar=False,convert_to_numpy=True)
+        import httpx
+        try:
+            response=worker_client().post(os.getenv('WORKER_URL','http://gpu-worker:8001')+'/rerank',
+                headers={'x-worker-token':os.getenv('SYNTHESIS_TOKEN','')},
+                json={'query':text,'passages':[passage for _,passage in pairs]})
+            response.raise_for_status()
+            result=response.json()
+            prediction=result['scores']
+            SCORING_CONTEXT.backend='gpu'
+            SCORING_CONTEXT.inference_ms=result.get('inference_ms')
+        except (httpx.HTTPError,KeyError,ValueError):
+            SCORING_CONTEXT.backend='cpu'
+            model=reranker()
+            import torch
+            with torch.inference_mode():
+                prediction=model.predict([(text,passage) for _,passage in pairs],batch_size=12,
+                                     show_progress_bar=False,convert_to_numpy=True)
         values=tuple(float(score) for score in prediction)
         with SCORE_LOCK:
             SCORE_CACHE[key]=values
@@ -139,4 +162,6 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
         'retrieval_ms':round((retrieved-start)*1000,2),
         'rerank_ms':round((finished-retrieved)*1000,2),
         'total_ms':round((finished-start)*1000,2), 'rerank_cached':cached,
-        'candidate_count':len(rows)}
+        'candidate_count':len(rows),
+        'rerank_backend':getattr(SCORING_CONTEXT,'backend','unknown') if rows else 'none',
+        'rerank_inference_ms':getattr(SCORING_CONTEXT,'inference_ms',None) if rows else None}

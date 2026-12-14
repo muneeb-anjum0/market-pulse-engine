@@ -5,6 +5,7 @@ import secrets
 import threading
 import time
 import httpx
+from shared.feeds import FEEDS
 
 TICKETS = {}
 LOCK = threading.Lock()
@@ -29,7 +30,16 @@ def admission(text,articles):
         if len(TICKETS)>=16:
             return None,'The synthesis queue is full. Showing Instant Brief.'
         token=secrets.token_urlsafe(32)
-        TICKETS[token]={'query':text,'articles':[{key:row[key] for key in ('id','title','summary','url')} for row in articles[:6]],'expires':now+90}
+        catalog={feed['id']:feed for feed in FEEDS}
+        regions={'dawn':'Pakistan','dawn_sport':'Pakistan','geo_news':'Pakistan','express_tribune':'Pakistan','the_news':'Pakistan','business_recorder':'Pakistan','bbc_world':'United Kingdom','bbc_sport':'United Kingdom','npr_world':'United States','nyt_world':'United States','jerusalem_post':'Israel','al_jazeera':'Qatar / international','middle_east_eye':'United Kingdom / Middle East','middle_east_monitor':'United Kingdom / Middle East'}
+        contexts=[]
+        for row in articles[:8]:
+            feed=catalog.get(row['source'],{})
+            contexts.append({**{key:row[key] for key in ('id','title','summary','url','sentiment_label')},
+                             'source_name':feed.get('name',row['source']),
+                             'aliases':list({feed.get('name',row['source']),feed.get('short_name',row['source'])}),
+                             'region':regions.get(row['source'],'International / industry')})
+        TICKETS[token]={'query':text,'articles':contexts,'expires':now+90}
     return '/synthesize?ticket='+token,None
 
 

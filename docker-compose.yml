@@ -50,7 +50,7 @@ services:
       retries: 5
     mem_limit: 5632m
     memswap_limit: 5632m
-    volumes: ['models:/cache/huggingface', '/proc:/host/proc:ro']
+    volumes: ['models:/cache/huggingface', 'api_models:/cache/reranker:ro', '/proc:/host/proc:ro']
     deploy:
       resources:
         reservations:

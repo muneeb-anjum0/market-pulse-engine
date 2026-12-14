@@ -96,3 +96,13 @@ def test_health_preserves_refresh_timestamp(monkeypatch):
 
 def test_expired_synthesis_ticket():
     assert client.get('/synthesize?ticket='+'x'*32).status_code==410
+
+
+def test_ai_mode_supplies_every_returned_article_with_eight_passage_bound(monkeypatch):
+    limits=[]
+    def retrieve(*args):
+        limits.append(args[-1]);return [],{}
+    monkeypatch.setattr(main.retrieval,'retrieve',retrieve)
+    assert client.get('/search?q=Multi-source&mode=ai_brief&limit=10').status_code==200
+    assert client.get('/search?q=Multi-source&mode=instant&limit=10').status_code==200
+    assert limits==[8,10]
