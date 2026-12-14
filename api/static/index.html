@@ -1327,6 +1327,128 @@
         color: #e11d48;
         background: #fff1f2;
       }
+      .source-marquee {
+        width: 100%;
+        overflow: hidden;
+        display: grid;
+        gap: 7px;
+        mask-image: linear-gradient(
+          to right,
+          transparent 0%,
+          black 10%,
+          black 90%,
+          transparent 100%
+        );
+        -webkit-mask-image: linear-gradient(
+          to right,
+          transparent 0%,
+          black 10%,
+          black 90%,
+          transparent 100%
+        );
+      }
+      .marquee-row {
+        overflow: hidden;
+        min-width: 0;
+      }
+      .marquee-track {
+        display: flex;
+        width: max-content;
+        gap: 0;
+        will-change: transform;
+        animation-duration: 75s;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+      }
+      .marquee-left {
+        animation-name: marquee-left;
+      }
+      .marquee-right {
+        animation-name: marquee-right;
+      }
+      .marquee-group {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        padding-right: 8px;
+      }
+      .source-marquee .source-pill {
+        flex: none;
+        white-space: nowrap;
+        pointer-events: none;
+        animation: none;
+      }
+      .source-marquee .feed-count {
+        display: inline-block;
+        width: 8ch;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .source-marquee:hover .marquee-track {
+        animation-play-state: paused;
+      }
+      @keyframes marquee-left {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(-50%);
+        }
+      }
+      @keyframes marquee-right {
+        from {
+          transform: translateX(-50%);
+        }
+        to {
+          transform: translateX(0);
+        }
+      }
+      .hardware-card {
+        visibility: hidden;
+      }
+      .hardware-wrap:hover .hardware-card,
+      .hardware-wrap:focus-within .hardware-card {
+        visibility: visible;
+      }
+      .telemetry-action {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        margin-top: 15px;
+        padding: 12px 0 0;
+        border: 0;
+        border-top: 1px solid #eef1ef;
+        background: none;
+        color: #738279;
+        font: inherit;
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .telemetry-action:hover {
+        color: #283e31;
+      }
+      .telemetry-action kbd {
+        font: inherit;
+        color: #a0aaa5;
+        white-space: nowrap;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .source-marquee .marquee-track {
+          animation: none;
+          transform: none;
+          will-change: auto;
+        }
+        .source-marquee .marquee-row {
+          overflow-x: auto;
+          scrollbar-width: thin;
+        }
+        .marquee-group[aria-hidden="true"] {
+          display: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1353,15 +1475,17 @@
           <strong>Local compute, live</strong>
           <p>Core i7-8750H · Razer laptop</p>
           <dl id="telemetry-values"></dl>
+          <button
+            id="open-trends"
+            class="telemetry-action"
+            type="button"
+            aria-controls="trends-drawer"
+            aria-keyshortcuts="Shift+T"
+          >
+            Open Live Sources &amp; Trends <kbd>Shift + T</kbd>
+          </button>
         </section>
       </div>
-      <button
-        id="open-trends"
-        aria-label="Live Sources &amp; Trends"
-        class="quiet trends-button"
-      >
-        Live Sources &amp; Trends
-      </button>
     </header>
     <section class="landing">
       <div class="eyebrow">An old Razer. A new purpose.</div>
@@ -1484,7 +1608,24 @@
             ↻
           </button>
         </div>
-        <div id="landing-sources" class="source-row"></div>
+        <div
+          id="landing-sources"
+          class="source-marquee"
+          aria-label="Gathered source counts"
+        >
+          <div class="marquee-row">
+            <div class="marquee-track marquee-left">
+              <div class="marquee-group"></div>
+              <div class="marquee-group" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="marquee-row">
+            <div class="marquee-track marquee-right">
+              <div class="marquee-group"></div>
+              <div class="marquee-group" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
       </section>
       <p class="footnote">
         A second life for a spare laptop. No cloud inference bill.
@@ -1644,11 +1785,30 @@
         requestAnimationFrame(frame);
       }
       function paintFeeds(target) {
-        const parent = $(target);
+        if (target === "landing-sources") {
+          const middle = Math.ceil(feedList.length / 2);
+          const halves = [feedList.slice(0, middle), feedList.slice(middle)];
+          $(target)
+            .querySelectorAll(".marquee-row")
+            .forEach((row, index) => {
+              row
+                .querySelectorAll(".marquee-group")
+                .forEach((group) =>
+                  paintFeedGroup(group, halves[index], false),
+                );
+            });
+          return;
+        }
+        paintFeedGroup($(target), feedList, true);
+      }
+      function paintFeedGroup(parent, feeds, filterCategory) {
         const existing = new Map(
           [...parent.children].map((el) => [el.dataset.id, el]),
         );
-        feedList.forEach((feed, i) => {
+        const active = new Set(feeds.map((feed) => feed.id));
+        for (const pill of parent.children)
+          if (!active.has(pill.dataset.id)) pill.remove();
+        feeds.forEach((feed, i) => {
           let pill = existing.get(feed.id);
           if (!pill) {
             pill = node("span", "source-pill");
@@ -1660,8 +1820,7 @@
             );
             parent.append(pill);
           }
-          pill.hidden =
-            target === "drawer-sources" && !matchesCategory(feed.category);
+          pill.hidden = filterCategory && !matchesCategory(feed.category);
           pill.title = `${feed.name}: ${feed.articles} gathered, ${feed.enriched} enriched`;
           countUp(pill.querySelector(".feed-count"), feed.articles);
         });
@@ -2454,7 +2613,8 @@
           drawer.classList.remove("closing");
         }, 240);
       }
-      $("open-trends").onclick = () => {
+      function openTrends() {
+        if ($("trends-drawer").open) return;
         $("trends-drawer").classList.remove("closing");
         $("trends-drawer").showModal();
         for (const id of ["total-articles", "total-enriched"]) {
@@ -2471,7 +2631,27 @@
           feedList.reduce((sum, feed) => sum + feed.enriched, 0),
         );
         analytics();
-      };
+      }
+      $("open-trends").onclick = openTrends;
+      document.addEventListener("keydown", (event) => {
+        if (
+          !event.shiftKey ||
+          event.key.toLowerCase() !== "t" ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          event.repeat
+        )
+          return;
+        if (
+          event.target.closest(
+            "input,textarea,select,[contenteditable]:not([contenteditable='false'])",
+          )
+        )
+          return;
+        event.preventDefault();
+        openTrends();
+      });
       $("close-trends").onclick = closeDrawer;
       $("trends-drawer").addEventListener("cancel", (e) => {
         e.preventDefault();

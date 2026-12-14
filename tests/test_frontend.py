@@ -1,0 +1,35 @@
+"""Rendered UI structure for source telemetry and secondary analytics access."""
+from bs4 import BeautifulSoup
+from fastapi.testclient import TestClient
+from api.main import app
+
+
+def page():
+    return BeautifulSoup(TestClient(app).get('/').text,'html.parser')
+
+
+def test_marquee_has_two_opposing_tracks_and_hidden_duplicate_groups():
+    html=page()
+    rows=html.select('#landing-sources > .marquee-row')
+    assert len(rows)==2
+    assert rows[0].select_one('.marquee-left')
+    assert rows[1].select_one('.marquee-right')
+    for row in rows:
+        groups=row.select('.marquee-group')
+        assert len(groups)==2
+        assert not groups[0].has_attr('aria-hidden')
+        assert groups[1]['aria-hidden']=='true'
+    assert not html.select('#landing-sources a, #landing-sources button')
+    assert html.select_one('#refresh-sources')['aria-label']=='Refresh source counts'
+
+
+def test_analytics_action_is_inside_the_hardware_popover():
+    html=page()
+    trigger=html.select_one('#open-trends')
+    assert trigger.find_parent(id='hardware-card')
+    assert trigger['aria-controls']=='trends-drawer'
+    assert trigger['aria-keyshortcuts']=='Shift+T'
+    assert trigger.get_text(' ',strip=True).startswith('Open Live Sources & Trends')
+    assert not html.select('header > button')
+    assert html.select_one('header #updated-at')
+    assert html.select_one('header #hardware').get_text(strip=True)=='Razer GTX 1060'
