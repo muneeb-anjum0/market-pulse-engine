@@ -1,12 +1,14 @@
 # Market Pulse Engine
 
-A self-hosted market and technology intelligence system that turns public feeds into searchable, structured signals. Asynchronous scrapers ingest RSS/Atom articles; three local Transformer models produce embeddings, financial sentiment and named entities on a GTX 1060. PostgreSQL stores the durable queue and vector index, Redis publishes live telemetry, and DuckDB computes analytical views.
+An older spare Razer gaming laptop was too capable to spend its retirement in a drawer gathering dust. This project gives it a second life as a dedicated 24/7 local intelligence and GPU compute server: an Intel Core i7-8750H, 16 GB DDR4 RAM and NVIDIA GeForce GTX 1060 with 6 GB VRAM, running Ubuntu 24.04 headless.
 
-The white conversational interface starts with “Ask us anything.” and transitions into a scrolling research thread. Each answer summarizes retrieved articles with sentiment counts, relevance badges, entity tags and original source links. A separate analytics drawer keeps source charts and entity rankings available without crowding the conversation.
+My primary Fedora workstation is the client. It reaches the Razer over the home LAN or Tailscale, while the laptop gathers ten public feed sources, maintains a durable data pipeline, and runs three FP16 Transformer models locally. This is a zero-cloud-cost data engineering and inference node: no rented GPU, hosted database or paid inference endpoint. Electricity, hardware maintenance and internet access still have real costs.
 
-Conversation answers use retrieval and deterministic statistical summarization. Follow-up messages search independently; conversation history stays in the browser tab and resets with New chat. Financial sentiment describes article language.
+The web experience tells that same story. A pure white landing page invites you to “Ask us anything.” Beneath it, live feed counts show what the retired laptop has gathered. Questions become a conversational thread with progressively revealed prose, descriptive links to original reporting, and subtle source and sentiment labels. There are no article grids or result tiles. The Live Sources & Trends drawer exposes the local hardware context, source directory, charts and entity rankings.
 
-![White conversational interface](docs/interface.png)
+Conversation replies use retrieved summaries and deterministic statistics. Text is revealed word by word in the browser after the JSON search response arrives; this is presentation streaming, not model-generated token streaming. Follow-up queries search independently. The conversation stays in the current browser tab and resets with New chat. Financial sentiment describes the retrieved article language.
+
+![Local intelligence interface on the retired Razer server](docs/interface.png)
 
 ## Capabilities
 
@@ -24,19 +26,58 @@ Public feeds can change availability or rate-limit requests. All replacement fee
 
 ```mermaid
 flowchart LR
-    Sources[Public RSS / Atom feeds] --> Scraper[Async HTTP/2 scraper]
-    Scraper -->|URL TTL cache| Redis[(Redis 7)]
-    Scraper -->|ON CONFLICT deduplication| PG[(PostgreSQL 17 + pgvector)]
-    PG -->|SKIP LOCKED claims| Worker[CUDA worker: BGE / FinBERT / NER]
-    Worker -->|Entities, sentiment, vectors| PG
-    Worker -->|Hardware and queue snapshots| Redis
-    PG --> DuckDB[DuckDB PostgreSQL scanner]
-    DuckDB --> API[FastAPI]
-    PG -->|Cosine retrieval| API
-    CPU[BGE query encoder on CPU] --> API
-    Redis -->|Cached health metrics| API
-    API --> UI[White conversational UI + analytics drawer]
+    Fedora["Primary Fedora Workstation: browser client"]
+    Bridge["Tailscale / LAN bridge"]
+    Fedora <-->|"Port 8000"| Bridge
+    subgraph Feeds["Public ingestion feeds"]
+      HN["Hacker News: hnrss.org"]
+      TC["TechCrunch"]
+      Ars["Ars Technica"]
+      Verge["The Verge"]
+      CNBC["CNBC Tech & Markets"]
+      Lob["Lobsters: lobste.rs"]
+      HF["Hugging Face Blog"]
+      NV["NVIDIA Developer Blog"]
+      MW["MarketWatch Top Stories"]
+      Dev["Dev.to AI"]
+    end
+    subgraph Razer["Razer Laptop Server: Ubuntu 24.04 Headless Node - Core i7-8750H / GTX 1060 6GB"]
+      Scraper["Docker 1: scraper, async RSS/Atom"]
+      PG[("Docker 2: postgres, PostgreSQL 17 + pgvector")]
+      Redis[("Docker 3: redis, cache + telemetry")]
+      Worker["Docker 4: gpu-worker, BGE / FinBERT / NER FP16"]
+      API["Docker 5: api, FastAPI + CPU BGE + DuckDB"]
+      Scraper -->|"Deduplicated articles"| PG
+      Scraper <-->|"URL TTL cache"| Redis
+      PG -->|"FOR UPDATE SKIP LOCKED"| Worker
+      Worker -->|"Entities, sentiment, vectors"| PG
+      Worker -->|"GPU and queue telemetry"| Redis
+      PG <-->|"Vector search and read-only DuckDB scanner"| API
+      Redis -->|"Cached health snapshots"| API
+    end
+    HN & TC & Ars & Verge & CNBC & Lob & HF & NV & MW & Dev -->|"Poll every 90 seconds"| Scraper
+    Bridge <-->|"Conversational UI and JSON API"| API
 ```
+
+### Live feed directory
+
+All ten source groups are polled immediately at scraper startup and then on the shared `SCRAPE_INTERVAL_SECONDS=90` schedule. Hacker News and CNBC each contribute two endpoints, giving twelve HTTP endpoints in total. Per-domain concurrency is one. A slow sweep completes before the next sweep starts, so the interval is a target rather than an exact per-feed deadline. The user agent is `linux:market-pulse-engine:v1.0`.
+
+| Live source | Feed endpoints | Default polling interval |
+|---|---|---|
+| Hacker News (`hnrss.org`) | [Newest with 15 points](https://hnrss.org/newest?points=15), [Front page](https://hnrss.org/frontpage) | 90 seconds |
+| TechCrunch | [RSS](https://techcrunch.com/feed/) | 90 seconds |
+| Ars Technica | [Technology Lab RSS](https://feeds.arstechnica.com/arstechnica/technology-lab) | 90 seconds |
+| The Verge | [RSS](https://www.theverge.com/rss/index.xml) | 90 seconds |
+| CNBC Tech & Markets | [Technology](https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910), [Markets](https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664) | 90 seconds |
+| Lobsters (`lobste.rs`) | [RSS](https://lobste.rs/rss) | 90 seconds |
+| Hugging Face Blog | [Blog feed](https://huggingface.co/blog/feed.xml) | 90 seconds |
+| NVIDIA Developer Blog | [Blog feed](https://developer.nvidia.com/blog/feed/) | 90 seconds |
+| MarketWatch Top Stories | [Top Stories RSS](https://feeds.content.dowjones.io/public/rss/mw_topstories) | 90 seconds |
+| Dev.to AI | [AI tag feed](https://dev.to/feed/tag/ai) | 90 seconds |
+
+The shared registry is `shared/feeds.py`. `GET /sources` returns configured feed URLs, polling interval, total gathered articles, enriched articles and last ingestion timestamp for each group. The landing directory and drawer refresh these counts every 30 seconds. Counts are cumulative, not a promise that each endpoint responded on the last sweep; scraper telemetry separately reports successful and failed endpoint requests.
+
 
 PostgreSQL is authoritative. Redis holds disposable deduplication keys and telemetry; cache eviction cannot create duplicate database rows. `/health` reads cached queue counts and GPU/scraper metrics without querying PostgreSQL per request. Queue counts are sampled by the worker every five seconds; health marks telemetry stale after three minutes. Container checks verify process responsiveness/heartbeats, not external feed availability or complete model readiness.
 
@@ -54,7 +95,7 @@ All three models are concurrently resident on `cuda:0`. Forward passes execute s
 
 | GPU budget | Approximate allocation |
 |---|---:|
-| Three FP16 BERT-family weight sets | 0.6–0.7 GiB |
+| Three FP16 BERT-family weight sets | 0.6 to 0.7 GiB |
 | Context, workspaces and allocator reserve | workload-dependent |
 | Activations | depend on batch size and sequence lengths |
 | PyTorch allocator cap | 4.8 GiB (80% of 6 GiB) |
@@ -62,7 +103,7 @@ All three models are concurrently resident on `cuda:0`. Forward passes execute s
 
 The allocator cap leaves additional room for CUDA overhead, but is not a hard device-wide VRAM limit. NVML reports actual memory. Default batch size is 64; OOM halves future batch size and clears unused cache. Text is bounded to 8,000 characters for embedding/sentiment and 2,000 characters for NER; sentiment tokenization truncates at 256 tokens. GPU inference pauses at **83°C** until temperature falls. NVIDIA reports a **1670 MHz maximum graphics/SM clock** and **4004 MHz maximum memory clock** on this host. The application does not change GPU clocks, power limits or fan policy; these are hardware-reported ceilings, not software-enforced thermal settings.
 
-A short 64-article replay measured ~80.4% mean utilization across active 200 ms samples (100% peak), ~1007 MiB maximum sampled VRAM and 54°C maximum temperature. Rolling active-batch throughput reached ~32 documents/sec. Idle utilization and throughput return to zero. These observations are not a sustained thermal certification or a guarantee of 80–90% utilization for every feed mix. Warm end-to-end searches measured ~33 ms after a ~75 ms first sample; cold model loading takes longer.
+A short 64-article replay measured ~80.4% mean utilization across active 200 ms samples (100% peak), ~1007 MiB maximum sampled VRAM and 54°C maximum temperature. Rolling active-batch throughput reached ~32 documents/sec. Idle utilization and throughput return to zero. These observations are not a sustained thermal certification or a guarantee of 80 to 90% utilization for every feed mix. Warm end-to-end searches measured ~33 ms after a ~75 ms first sample; cold model loading takes longer.
 
 ### Host memory envelope
 
@@ -92,7 +133,8 @@ market-pulse-engine/
 │   └── clean_entities.py      # Transactional, idempotent cleanup of stored entities
 ├── docs/interface.png         # Screenshot from the deployed interface
 ├── shared/
-│   └── entities.py            # Entity normalization used by API, worker and cleanup
+│   ├── entities.py            # Entity normalization used by API, worker and cleanup
+│   └── feeds.py               # Single live-feed registry for scraper and API
 ├── scrapers/
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -110,10 +152,12 @@ market-pulse-engine/
 │   ├── db.py                  # Bounded PostgreSQL connection pool
 │   ├── analytics.py           # DuckDB trends and filtered entity aggregation
 │   ├── main.py                # FastAPI routes and CPU semantic encoder
+│   ├── narrative.py           # Clean, bounded, source-grounded summary snippets
 │   └── static/index.html      # Responsive interface; no Node build step
 └── tests/
     ├── requirements.txt
     ├── test_parsers.py
+    ├── test_narrative.py
     ├── test_entities.py
     └── test_api.py
 ```
@@ -152,7 +196,7 @@ The API binds to `0.0.0.0:8000`. On the reference host: [LAN dashboard](http://1
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected positive/negative/neutral label mapping |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
 
-Compose supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface`, `HF_HUB_DISABLE_XET=1` to API/worker and `TOKENIZERS_PARALLELISM=false` to the worker. The API encoder is explicitly CPU-only and serialized by a lock to prevent duplicate model loads and concurrent inference memory spikes. Feed URLs and User-Agent live in `scrapers/config.py`.
+Compose supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface`, `HF_HUB_DISABLE_XET=1` to API/worker and `TOKENIZERS_PARALLELISM=false` to the worker. The API encoder is explicitly CPU-only and serialized by a lock to prevent duplicate model loads and concurrent inference memory spikes. Feed URLs and names live in `shared/feeds.py`; polling configuration and User-Agent live in `scrapers/config.py`.
 
 ### Operator commands
 
@@ -212,11 +256,23 @@ curl -fsS --get http://localhost:8000/search \
   --data-urlencode 'q=NVIDIA GPU inference' --data 'limit=12' --data 'sentiment=positive'
 ```
 
-`q`: 1–1000 characters. `limit`: 1–100 (default 12). Optional `sentiment`: positive, negative or neutral. The CPU encoder prefixes queries with BGE's retrieval instruction. Results rank by cosine distance; similarity is a relevance score, not a probability.
+`q`: 1 to 1000 characters. `limit`: 1 to 100 (default 12). Optional `sentiment`: positive, negative or neutral. The CPU encoder prefixes queries with BGE's retrieval instruction. Results rank by cosine distance; similarity is a relevance score, not a probability.
 
 ```json
-[{"id": 42, "title": "Example GPU infrastructure headline", "url": "https://example.com/article", "source": "nvidia_developer", "sentiment_label": "positive", "similarity": 0.81, "entities": [{"text": "NVIDIA", "label": "ORG", "score": 0.99}]}]
+[{"id": 42, "title": "Example GPU infrastructure headline", "url": "https://example.com/article", "source": "nvidia_developer", "sentiment_label": "positive", "similarity": 0.81, "summary": "Source reporting on local GPU infrastructure and inference.", "entities": [{"text": "NVIDIA", "label": "ORG", "score": 0.99}]}]
 ```
+
+### Live sources
+
+```bash
+curl -fsS http://localhost:8000/sources
+```
+
+```json
+{"poll_interval_seconds":90,"sources":[{"id":"lobsters","name":"Lobsters","short_name":"Lobsters","urls":["https://lobste.rs/rss"],"articles":23,"enriched":23,"last_ingested_at":"2026-12-14T13:00:00Z"}]}
+```
+
+The actual response contains all ten configured sources, including groups with zero rows. Source counts query PostgreSQL independently of Redis health metrics. Search results include a `summary` of up to 240 characters, cleaned from feed text, with the headline as fallback. Snippets remove markup, normalize whitespace and normalize prohibited dash punctuation. They do not invent claims or fetch full article pages. Descriptive headline links open the original article in a new tab with `noopener noreferrer`.
 
 ### Trends
 
@@ -224,7 +280,7 @@ curl -fsS --get http://localhost:8000/search \
 curl -fsS 'http://localhost:8000/trends?hours=24'
 ```
 
-`hours`: 1–720 (default 24). DuckDB attaches PostgreSQL read-only through its HTTPS-installed scanner extension. Source distributions use enriched rows; hourly ingestion counts include pending rows, with average sentiment over available insights. Momentum is mean sentiment in the recent half-window minus the preceding half-window; it is null when one half has no data.
+`hours`: 1 to 720 (default 24). DuckDB attaches PostgreSQL read-only through its HTTPS-installed scanner extension. Source distributions use enriched rows; hourly ingestion counts include pending rows, with average sentiment over available insights. Momentum is mean sentiment in the recent half-window minus the preceding half-window; it is null when one half has no data.
 
 ```json
 {"sources":[{"source":"lobsters","sentiment_label":"neutral","count":23}],"hourly":[{"hour":"2026-12-14 13:00:00+00","count":23,"sentiment":0.04}],"momentum":[{"source":"lobsters","shift":null}]}
@@ -236,7 +292,7 @@ curl -fsS 'http://localhost:8000/trends?hours=24'
 curl -fsS 'http://localhost:8000/entities?limit=20&hours=168'
 ```
 
-`limit`: 1–100 (default 20); `hours`: 1–720 (default 24). Aggregates cleaned ORG/MISC names with article mention counts, signed mean sentiment, dominant label and latest headline. Leaderboard order is mention count, then name.
+`limit`: 1 to 100 (default 20); `hours`: 1 to 720 (default 24). Aggregates cleaned ORG/MISC names with article mention counts, signed mean sentiment, dominant label and latest headline. Leaderboard order is mention count, then name.
 
 ```json
 [{"entity":"NVIDIA","mentions":31,"sentiment_score":0.12,"dominant_sentiment":"neutral","latest_headline":"Example infrastructure headline"}]
@@ -283,4 +339,6 @@ docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USE
 
 Protect backups as you would the database. Test restoration in an isolated environment; a backup file alone is not evidence of recoverability. `docker compose down` preserves volumes. `docker compose down -v` permanently deletes database, Redis and model volumes and should not be used for routine upgrades.
 
-UI/entity redesign validation: **19 pytest tests passed**, all five services were healthy, and the live queue contained 1,307 enriched articles with zero failures at verification. Automated Chromium checks passed for desktop and mobile landing states, white background, prompt submission, follow-up searches, sentiment filtering, both chart instances, entities, New chat and error rendering. The cleanup initially updated 485 insight rows; a repeat run after ingestion settled updated zero, and database checks found no remaining short/WordPiece/Rev/Grad fragments.
+Current interface validation: **23 pytest tests passed**. Automated Chromium checks verified the white unbranded landing, ten live source counts, summary snippets, punctuation normalization, both thinking stages, streamed prose links, independent follow-ups, sentiment filtering, charts, drawer count-up rendering, New chat, mobile layout, stream cancellation and error handling. All five services were healthy, and the running API and scraper files matched the repository at verification.
+
+The entity cleanup previously updated 485 insight rows; a repeat run after ingestion settled updated zero. Database checks found no remaining short, WordPiece, Rev or Grad fragments. These measured results describe the deployment check, not a guarantee of future feed availability.

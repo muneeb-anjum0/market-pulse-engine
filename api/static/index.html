@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#ffffff" />
-    <title>Market Pulse — Ask us anything.</title>
+    <meta name="theme-color" content="#FFFFFF" />
+    <title>Ask us anything. | Local Razer Intelligence</title>
     <style>
       :root {
         color-scheme: light;
@@ -15,162 +15,184 @@
           BlinkMacSystemFont,
           "Segoe UI",
           sans-serif;
-        color: #202123;
-        background: #fff;
-        font-synthesis: none;
+        color: #252525;
+        background: #ffffff;
       }
       * {
         box-sizing: border-box;
       }
       body {
         margin: 0;
-        background: #fff;
+        background: #ffffff;
       }
       button,
-      textarea,
-      select {
+      select,
+      textarea {
         font: inherit;
       }
       button {
         cursor: pointer;
       }
       button:focus-visible,
-      a:focus-visible,
-      select:focus-visible {
-        outline: 3px solid #b5d8cf;
+      a:focus-visible {
+        outline: 3px solid #b9dacc;
         outline-offset: 4px;
       }
       header {
-        height: 80px;
-        padding: 0 36px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
         position: fixed;
-        inset: 0 0 auto;
-        background: #fffffff2;
-        backdrop-filter: blur(16px);
-        z-index: 3;
-        border-bottom: 1px solid transparent;
-      }
-      .brand {
-        font-weight: 650;
-        letter-spacing: -0.5px;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 78px;
+        padding: 0 32px;
         display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .mark {
-        width: 28px;
-        height: 28px;
-        display: grid;
-        place-items: center;
-        background: #202123;
-        color: white;
-        border-radius: 9px;
-      }
-      .actions {
-        display: flex;
+        justify-content: flex-end;
         align-items: center;
         gap: 12px;
+        background: #fffffff0;
+        backdrop-filter: blur(15px);
+        z-index: 4;
       }
       .quiet {
-        border: 1px solid #e9e9e9;
+        background: white;
+        border: 1px solid #ededed;
         border-radius: 24px;
-        background: #fff;
         padding: 10px 15px;
         font-size: 12px;
-        color: #666;
-        transition: background 0.2s;
+        color: #818181;
+        transition:
+          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 0.3s;
       }
       .quiet:hover {
-        background: #f5f5f5;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 18px #00000006;
+      }
+      .quiet:active {
+        transform: scale(0.96);
+      }
+      .hardware {
+        font-size: 11px;
+        white-space: nowrap;
       }
       .dot {
-        display: inline-block;
         width: 6px;
         height: 6px;
-        background: #29a780;
+        display: inline-block;
+        background: #3ca681;
         border-radius: 50%;
         margin-right: 7px;
-        box-shadow: 0 0 0 4px #29a7800d;
         animation: breathe 3s infinite;
+      }
+      .trends-button {
+        animation: arrive 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .trends-button:after {
+        content: "↗";
+        display: inline-block;
+        margin-left: 8px;
+        transition: transform 0.3s;
+      }
+      .trends-button:hover:after {
+        transform: translate(2px, -2px);
       }
       .landing {
         position: fixed;
-        top: 37%;
+        top: 33%;
         left: 50%;
-        transform: translate(-50%, -50%);
         width: min(900px, 90vw);
         text-align: center;
+        transform: translate(-50%, -50%);
         transition:
-          opacity 0.3s,
+          opacity 0.4s,
           transform 0.5s;
       }
       .eyebrow {
-        font-size: 11px;
-        letter-spacing: 2.6px;
-        color: #969696;
+        font-size: 10px;
+        letter-spacing: 2.3px;
         text-transform: uppercase;
-        margin-bottom: 20px;
+        color: #999;
+        margin-bottom: 22px;
       }
       h1 {
-        font-size: clamp(34px, 5vw, 52px);
-        letter-spacing: -2.2px;
-        line-height: 1.15;
+        font-size: clamp(34px, 5vw, 54px);
+        letter-spacing: -2.1px;
+        line-height: 1.2;
         margin: 0;
         font-weight: 620;
       }
-      .intro {
-        color: #999;
+      h1 span {
+        display: inline-block;
+        animation:
+          word-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both,
+          shimmer 8s 1s infinite;
+        background: linear-gradient(
+          100deg,
+          #252525 25%,
+          #7b938b 50%,
+          #252525 75%
+        );
+        background-size: 250%;
+        background-clip: text;
+        color: transparent;
+      }
+      h1 span:not(:last-child) {
+        margin-right: 0.2em;
+      }
+      h1 span:nth-child(2) {
+        animation-delay: 0.1s, 1s;
+      }
+      h1 span:nth-child(3) {
+        animation-delay: 0.2s, 1s;
+      }
+      .subtitle {
         font-size: 14px;
-        margin-top: 18px;
+        color: #909090;
+        line-height: 1.8;
+        animation:
+          arrive 1.2s 0.2s both,
+          subtle-breathe 7s 1s infinite;
       }
       .composer-wrap {
         position: fixed;
+        top: 45%;
         left: 50%;
-        top: 49%;
         transform: translateX(-50%);
         width: min(760px, calc(100vw - 40px));
         z-index: 2;
-        transition:
-          top 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-          bottom 0.6s,
-          transform 0.6s;
+        transition: top 0.65s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .composer {
         background: #fff;
-        border: 1px solid #e7e7e7;
-        border-radius: 26px;
+        border: 1px solid #e6e6e6;
+        border-radius: 25px;
         padding: 20px 21px 14px;
-        box-shadow:
-          0 4px 25px #00000006,
-          0 16px 60px #00000005;
+        box-shadow: 0 8px 40px #00000005;
+        animation: arrive 1s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
         transition:
-          box-shadow 0.3s,
-          border-color 0.3s;
+          border-color 0.3s,
+          box-shadow 0.4s;
       }
       .composer:focus-within {
-        border-color: #c1d9d1;
+        border-color: #b9d8ca;
         box-shadow:
-          0 0 0 4px #eaf5f080,
-          0 12px 45px #00000008;
+          0 0 0 5px #eaf4ef70,
+          0 12px 40px #00000007;
       }
       textarea {
+        width: 100%;
         border: 0;
         outline: 0;
         resize: none;
-        width: 100%;
-        padding: 2px 0;
         background: transparent;
-        color: #292929;
-        line-height: 1.6;
+        line-height: 1.65;
+        font-size: 15px;
         max-height: 160px;
         min-height: 48px;
-        font-size: 15px;
+        color: #303030;
       }
       textarea::placeholder {
-        color: #a2a2a2;
+        color: #aaa;
       }
       .composer-bottom {
         display: flex;
@@ -178,290 +200,260 @@
         align-items: center;
         margin-top: 7px;
       }
+      .composer-controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
       .filter {
-        border: 1px solid #ececec;
         background: #fafafa;
-        border-radius: 24px;
-        color: #777;
-        padding: 7px 12px;
-        font-size: 12px;
-        max-width: 180px;
+        border: 1px solid #eee;
+        color: #858585;
+        border-radius: 22px;
+        font-size: 11px;
+        padding: 8px 11px;
+        max-width: 170px;
+      }
+      .new-chat {
+        display: none;
+        padding: 7px 10px;
+        font-size: 11px;
       }
       .send {
+        background: #252525;
+        color: white;
+        border: 0;
+        border-radius: 50%;
         width: 37px;
         height: 37px;
+        font-size: 22px;
         display: grid;
         place-items: center;
-        border: 0;
-        background: #202123;
-        border-radius: 50%;
-        color: #fff;
-        font-size: 23px;
         transition:
-          transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
-          background 0.2s;
+          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 0.3s;
+        transform: translate(var(--mx, 0px), var(--my, 0px));
+      }
+      .send span {
+        display: block;
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
       }
       .send:hover {
-        transform: translateY(-3px) scale(1.07);
-        background: #353638;
+        box-shadow: 0 5px 15px #00000020;
+      }
+      .send:hover span {
+        transform: rotate(35deg);
       }
       .send:active {
-        transform: scale(0.9);
+        transform: scale(0.96);
       }
       .send:disabled {
         opacity: 0.4;
         cursor: wait;
       }
+      .send:disabled span {
+        animation: arrow-turn 2s infinite;
+      }
       .suggestions {
         display: flex;
         flex-wrap: wrap;
+        gap: 8px;
         justify-content: center;
-        gap: 9px;
-        margin: 25px -30px 0;
+        margin: 24px -25px 0;
       }
-      .suggestion {
-        font-size: 12px;
-        color: #7b7b7b;
-        background: white;
-        border: 1px solid #ededed;
+      .suggestion,
+      .source-pill {
+        background: #fff;
+        border: 1px solid #eee;
         border-radius: 24px;
-        padding: 11px 15px;
-        animation: rise 0.6s both;
+        padding: 10px 13px;
+        font-size: 11px;
+        color: #8a8a8a;
+        animation: arrive 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation-delay: var(--delay, 0s);
         transition:
-          transform 0.25s,
-          box-shadow 0.25s;
+          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 0.3s;
       }
-      .suggestion:nth-child(2) {
-        animation-delay: 0.08s;
-      }
-      .suggestion:nth-child(3) {
-        animation-delay: 0.16s;
-      }
-      .suggestion:nth-child(4) {
-        animation-delay: 0.24s;
-      }
-      .suggestion:hover {
-        color: #333;
+      .suggestion:hover,
+      .source-pill:hover {
         transform: translateY(-3px);
-        box-shadow: 0 6px 18px #00000007;
-        border-color: #d7d7d7;
+        border-color: #c9d8d0;
+      }
+      .suggestion:active {
+        transform: scale(0.96);
+      }
+      .feed-directory {
+        margin: 26px auto 0;
+        max-width: 740px;
+        text-align: center;
+      }
+      .directory-label {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 1.6px;
+        color: #b0b0b0;
+        margin-bottom: 12px;
+      }
+      .source-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+      .source-pill {
+        font-size: 9px;
+        text-decoration: none;
+        padding: 6px 9px;
+        color: #999;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .feed-count {
+        color: #637f70;
+        font-variant-numeric: tabular-nums;
       }
       .footnote {
         text-align: center;
         font-size: 10px;
         color: #aaa;
-        margin: 15px 0;
+        margin-top: 18px;
       }
       .thread {
-        max-width: 800px;
-        margin: 110px auto 230px;
-        padding: 0 20px;
         display: none;
+        max-width: 780px;
+        margin: 110px auto 240px;
+        padding: 0 22px;
       }
       .chat .landing {
         opacity: 0;
         transform: translate(-50%, -65%);
         pointer-events: none;
       }
-      .chat .composer-wrap {
-        top: calc(100% - 180px);
-        transform: translateX(-50%);
-      }
-      .chat .suggestions {
+      .chat .suggestions,
+      .chat .feed-directory {
         display: none;
       }
       .chat .thread {
         display: block;
       }
-      .chat header {
-        border-bottom-color: #f3f3f3;
+      .chat .new-chat {
+        display: block;
+      }
+      .chat .composer-wrap {
+        top: calc(100% - 180px);
       }
       .chat .composer-wrap:before {
         content: "";
         position: absolute;
         inset: -25px -20px -100px;
-        background: linear-gradient(#ffffff00, #fff 15%);
+        background: linear-gradient(#ffffff00, #fff 18%);
         z-index: -1;
       }
       .user {
         display: table;
         max-width: 85%;
-        margin: 32px 0 28px auto;
-        border-radius: 22px 22px 5px 22px;
-        background: #f4f4f4;
+        margin: 30px 0 30px auto;
+        background: #f5f5f5;
+        border-radius: 23px 23px 5px 23px;
         padding: 14px 20px;
         font-size: 14px;
-        line-height: 1.6;
+        line-height: 1.7;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-        animation: rise 0.35s both;
+        animation: arrive 0.4s both;
       }
       .answer {
-        margin: 24px 0 44px;
-        animation: rise 0.5s both;
+        margin: 26px 0 46px;
+        font-size: 15px;
+        line-height: 1.95;
+        color: #505050;
+        overflow-wrap: anywhere;
+        animation: arrive 0.5s both;
       }
-      .answer-heading {
+      .answer p {
+        margin: 0 0 19px;
+      }
+      .answer ul {
+        padding-left: 22px;
+        margin: 20px 0;
+      }
+      .answer li {
+        padding-left: 6px;
+        margin-bottom: 21px;
+      }
+      .answer a {
+        color: #333;
+        text-decoration-color: #bfcfc7;
+        text-underline-offset: 4px;
+        text-decoration-thickness: 1px;
+      }
+      .answer a:hover {
+        color: #34745c;
+        text-decoration-color: #34745c;
+      }
+      .inline-meta {
+        font-size: 11px;
+        color: #a1a1a1;
+        white-space: normal;
+        margin-left: 7px;
+      }
+      .positive {
+        color: #6e9a82;
+      }
+      .negative {
+        color: #b07d78;
+      }
+      .neutral {
+        color: #999;
+      }
+      .stream-line {
+        animation: arrive 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .thinking {
         font-size: 13px;
-        font-weight: 600;
+        color: #999;
         display: flex;
         gap: 10px;
         align-items: center;
-        margin-bottom: 18px;
       }
-      .answer .mark {
-        width: 24px;
-        height: 24px;
-        font-size: 13px;
+      .thinking-orbit {
+        width: 13px;
+        height: 13px;
+        border: 1px solid #e1e7e3;
+        border-top-color: #8ba596;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
       }
-      .thinking {
-        color: #929292;
-        font-size: 14px;
-        background: linear-gradient(100deg, #999 20%, #ddd 40%, #999 60%);
-        background-size: 200%;
-        background-clip: text;
-        -webkit-background-clip: text;
-        color: transparent;
-        animation: shimmer 1.8s linear infinite;
+      .thinking-copy {
+        animation: subtle-breathe 2s infinite;
       }
-      .summary {
-        font-size: 15px;
-        line-height: 1.75;
-        color: #505050;
-        margin-bottom: 16px;
-      }
-      .badges {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 18px;
-      }
-      .badge {
-        font-size: 10px;
-        border-radius: 20px;
-        padding: 5px 9px;
-        background: #f6f6f6;
-        color: #707070;
-        display: inline-block;
-      }
-      .positive {
-        background: #edf8f1;
-        color: #348160;
-      }
-      .negative {
-        background: #fff0ef;
-        color: #b16460;
-      }
-      .neutral {
-        background: #f3f4f6;
-        color: #6b7280;
-      }
-      .cards {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-      }
-      .card {
-        border: 1px solid #ececec;
-        border-radius: 16px;
-        padding: 18px;
-        animation: rise 0.4s both;
-        transition:
-          border-color 0.2s,
-          transform 0.2s;
-        min-width: 0;
-      }
-      .card:hover {
-        border-color: #c9d8d3;
-        transform: translateY(-2px);
-      }
-      .card-top {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        align-items: center;
-        margin-bottom: 12px;
-      }
-      .source {
-        text-transform: uppercase;
-        font-size: 9px;
-        letter-spacing: 1px;
-        color: #999;
-      }
-      .match {
-        font-size: 10px;
-        color: #729081;
-        white-space: nowrap;
-      }
-      .card a {
-        color: #333;
-        font-size: 13px;
-        text-decoration: none;
-        line-height: 1.6;
-        display: block;
-        font-weight: 550;
-      }
-      .card a:hover {
-        text-decoration: underline;
-      }
-      .tags {
-        display: flex;
-        gap: 5px;
-        flex-wrap: wrap;
-        margin-top: 13px;
-      }
-      .tag {
-        font-size: 9px;
-        padding: 4px 7px;
-        background: #fafafa;
-        color: #999;
-        border: 1px solid #f0f0f0;
-        border-radius: 5px;
-      }
-      .disclaimer {
+      .note {
         font-size: 11px;
-        line-height: 1.6;
         color: #aaa;
-        margin-top: 16px;
-      }
-      .error {
-        color: #a65e52;
-        font-size: 14px;
         line-height: 1.7;
       }
-      dialog {
-        margin: 0 0 0 auto;
-        width: min(780px, 100vw);
-        height: 100dvh;
-        max-height: 100dvh;
-        border: 0;
-        border-left: 1px solid #eee;
-        padding: 32px;
-        background: #fff;
-        color: #333;
-        box-shadow: -20px 0 80px #00000009;
-        animation: slide 0.35s ease-out;
-      }
-      dialog::backdrop {
-        background: #00000020;
-        backdrop-filter: blur(3px);
+      .error {
+        color: #a47167;
+        font-size: 14px;
       }
       .drawer-heading {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 10px;
       }
       .drawer-heading h2 {
         font-size: 22px;
-        letter-spacing: -0.7px;
-      }
-      .chartbox {
-        height: 240px;
-        margin: 28px 0 38px;
+        letter-spacing: -0.8px;
       }
       .drawer-sub {
         font-size: 12px;
         color: #999;
+      }
+      .chartbox {
+        height: 240px;
+        margin: 28px 0 38px;
       }
       .table-wrap {
         overflow: auto;
@@ -469,41 +461,64 @@
       table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 12px;
         text-align: left;
-      }
-      th {
-        font-size: 10px;
-        letter-spacing: 1px;
-        color: #aaa;
-        text-transform: uppercase;
+        font-size: 12px;
       }
       td,
       th {
+        border-bottom: 1px solid #f2f2f2;
         padding: 14px 8px;
-        border-bottom: 1px solid #f1f1f1;
+      }
+      th {
+        font-size: 10px;
+        color: #aaa;
       }
       td:last-child {
         color: #999;
         font-size: 11px;
       }
-      .empty {
+      dialog {
+        margin: 0 0 0 auto;
+        width: min(780px, 100vw);
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border: 0;
+        padding: 32px;
+        background: #fff;
+        color: #333;
+        box-shadow: -20px 0 80px #0000000a;
+        animation: slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      dialog.closing {
+        animation: slide-out 0.25s ease-in forwards;
+      }
+      dialog::backdrop {
+        background: #00000016;
+        backdrop-filter: blur(3px);
+      }
+      dialog .feed-directory {
+        max-width: none;
+        margin-bottom: 28px;
+      }
+      .drawer-stats {
+        display: flex;
+        gap: 30px;
+        padding: 20px 0 10px;
+      }
+      .stat-number {
+        display: block;
+        font-size: 27px;
+        letter-spacing: -1px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-label {
+        font-size: 10px;
         color: #999;
-        font-size: 13px;
-        padding: 20px 0;
+        text-transform: uppercase;
+        letter-spacing: 1px;
       }
-      .new-chat {
-        display: none;
-      }
-      .chat .new-chat {
-        display: inline-block;
-      }
-      @keyframes breathe {
-        50% {
-          box-shadow: 0 0 0 5px #29a78015;
-        }
-      }
-      @keyframes rise {
+      @keyframes arrive {
         from {
           opacity: 0;
           transform: translateY(12px);
@@ -513,12 +528,47 @@
           transform: translateY(0);
         }
       }
-      @keyframes shimmer {
+      @keyframes word-in {
+        from {
+          opacity: 0;
+          transform: translateY(15px);
+          filter: blur(4px);
+        }
         to {
-          background-position: -200%;
+          opacity: 1;
+          transform: translateY(0);
+          filter: blur(0);
         }
       }
-      @keyframes slide {
+      @keyframes shimmer {
+        50% {
+          background-position: 100%;
+        }
+      }
+      @keyframes subtle-breathe {
+        50% {
+          opacity: 0.65;
+        }
+      }
+      @keyframes breathe {
+        50% {
+          box-shadow: 0 0 0 4px #3ca68110;
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes arrow-turn {
+        50% {
+          transform: rotate(90deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes slide-in {
         from {
           transform: translateX(100%);
         }
@@ -526,98 +576,125 @@
           transform: translateX(0);
         }
       }
+      @keyframes slide-out {
+        to {
+          transform: translateX(100%);
+        }
+      }
       @media (max-width: 640px) {
         header {
-          padding: 0 18px;
-          height: 68px;
-        }
-        .brand {
-          font-size: 14px;
-        }
-        .actions {
-          gap: 6px;
+          height: 66px;
+          padding: 0 16px;
+          gap: 7px;
         }
         .quiet {
           font-size: 10px;
-          padding: 9px;
+          padding: 9px 11px;
         }
         .hardware {
-          max-width: 140px;
+          max-width: 175px;
           overflow: hidden;
           text-overflow: ellipsis;
-          white-space: nowrap;
         }
         .landing {
-          top: 32%;
+          top: 28%;
+        }
+        .subtitle {
+          font-size: 12px;
         }
         .composer-wrap {
-          top: 44%;
+          top: 39%;
         }
         .suggestions {
-          margin: 22px 0 0;
-          gap: 8px;
+          margin: 20px 0 0;
         }
         .suggestion {
           font-size: 10px;
-          padding: 10px;
+          padding: 9px 11px;
         }
-        .cards {
-          grid-template-columns: 1fr;
+        .feed-directory {
+          margin-top: 20px;
         }
-        .chat .composer-wrap {
-          top: calc(100% - 190px);
+        .source-pill {
+          font-size: 8px;
+          padding: 5px 7px;
         }
-        .intro {
-          font-size: 12px;
+        .directory-label {
+          font-size: 8px;
         }
-        dialog {
-          padding: 22px;
+        .footnote {
+          font-size: 9px;
         }
         .thread {
           margin-top: 90px;
         }
-        .brand-label {
-          display: none;
+        .answer {
+          font-size: 14px;
+        }
+        dialog {
+          padding: 23px;
+        }
+        .composer-controls {
+          gap: 5px;
+        }
+        .filter {
+          max-width: 145px;
+        }
+      }
+      @media (max-height: 700px) and (min-width: 641px) {
+        .landing {
+          top: 27%;
+        }
+        .composer-wrap {
+          top: 39%;
+        }
+        .feed-directory {
+          margin-top: 15px;
+        }
+        .suggestions {
+          margin-top: 15px;
         }
       }
       @media (prefers-reduced-motion: reduce) {
         *,
-        *:before {
+        *:before,
+        *:after {
           animation: none !important;
           transition: none !important;
         }
-        html {
-          scroll-behavior: auto;
+        h1 span {
+          color: #252525;
+          background: none;
         }
       }
     </style>
   </head>
   <body>
     <header>
-      <div class="brand">
-        <span class="mark" aria-hidden="true">↗</span
-        ><span class="brand-label">Market Pulse</span>
-      </div>
-      <div class="actions">
-        <span id="hardware" class="quiet hardware" role="status"
-          ><span class="dot"></span>Connecting to GTX 1060</span
-        ><button id="open-trends" class="quiet">
-          Live Trends &amp; Entities</button
-        ><button id="new-chat" class="quiet new-chat">New chat</button>
-      </div>
+      <span id="hardware" class="quiet hardware" role="status"
+        ><span class="dot"></span>Connecting to Razer GTX 1060</span
+      ><button
+        id="open-trends"
+        aria-label="Live Sources &amp; Trends"
+        class="quiet trends-button"
+      >
+        Live Sources &amp; Trends
+      </button>
     </header>
     <section class="landing">
-      <div class="eyebrow">A clearer signal in the noise</div>
-      <h1>Ask us anything.</h1>
-      <p class="intro">
-        Explore the ideas, companies, and shifts moving technology forward.
+      <div class="eyebrow">An old Razer. A new purpose.</div>
+      <h1><span>Ask </span><span>us </span><span>anything.</span></h1>
+      <p class="subtitle">
+        Ten live feeds. Local AI. A retired gaming laptop, working around the
+        clock.<br />Built on Ubuntu. Reached from Fedora, over LAN and
+        Tailscale.
       </p>
     </section>
     <main
       id="thread"
       class="thread"
-      aria-label="Conversation"
       aria-live="polite"
+      aria-label="Conversation"
     ></main>
     <section class="composer-wrap">
       <form id="composer" class="composer">
@@ -629,44 +706,74 @@
           placeholder="What would you like to explore?"
         ></textarea>
         <div class="composer-bottom">
-          <select id="sentiment" class="filter" aria-label="Filter sentiment">
-            <option value="">◌ All perspectives</option>
-            <option value="positive">Positive sentiment</option>
-            <option value="neutral">Neutral sentiment</option>
-            <option value="negative">Negative sentiment</option></select
-          ><button
+          <div class="composer-controls">
+            <select id="sentiment" class="filter" aria-label="Filter sentiment">
+              <option value="">All perspectives</option>
+              <option value="positive">Positive sentiment</option>
+              <option value="neutral">Neutral sentiment</option>
+              <option value="negative">Negative sentiment</option></select
+            ><button id="new-chat" type="button" class="quiet new-chat">
+              New chat
+            </button>
+          </div>
+          <button
             id="send"
             class="send"
-            aria-label="Send message"
             type="submit"
+            aria-label="Send message"
           >
-            ↑
+            <span>↑</span>
           </button>
         </div>
       </form>
-      <div id="suggestions" class="suggestions">
-        <button class="suggestion">
+      <div class="suggestions">
+        <button class="suggestion" style="--delay: 0.1s">
           What's trending in open-source AI today?</button
-        ><button class="suggestion">
+        ><button class="suggestion" style="--delay: 0.18s">
           NVIDIA &amp; GPU infrastructure sentiment</button
-        ><button class="suggestion">Latest market &amp; tech headwinds</button
-        ><button class="suggestion">
+        ><button class="suggestion" style="--delay: 0.26s">
+          Latest market &amp; tech headwinds</button
+        ><button class="suggestion" style="--delay: 0.34s">
           Top organizations mentioned this week
         </button>
       </div>
+      <section class="feed-directory" aria-label="Live feed directory">
+        <div class="directory-label">Gathered locally, every 90 seconds</div>
+        <div id="landing-sources" class="source-row"></div>
+      </section>
       <p class="footnote">
-        Live sources. Local intelligence. A little more perspective.
+        A second life for a spare laptop. No cloud inference bill.
       </p>
     </section>
     <dialog id="trends-drawer" aria-labelledby="drawer-title">
       <div class="drawer-heading">
-        <h2 id="drawer-title">Live Trends &amp; Entities</h2>
+        <h2 id="drawer-title">Live Sources &amp; Trends</h2>
         <button id="close-trends" class="quiet" aria-label="Close analytics">
           ✕
         </button>
       </div>
       <p class="drawer-sub">
-        Last 24 hours · DuckDB analytics · refreshes every minute
+        Razer laptop server · Core i7-8750H · 16 GB DDR4 · GTX 1060 6 GB
+      </p>
+      <p class="drawer-sub">
+        Ubuntu 24.04 headless · PostgreSQL · Redis · Scraper · GPU worker ·
+        FastAPI
+      </p>
+      <div class="drawer-stats">
+        <div>
+          <span id="total-articles" class="stat-number">0</span
+          ><span class="stat-label">Articles gathered</span>
+        </div>
+        <div>
+          <span id="total-enriched" class="stat-number">0</span
+          ><span class="stat-label">Locally enriched</span>
+        </div>
+      </div>
+      <section class="feed-directory" aria-label="Source counts">
+        <div id="drawer-sources" class="source-row"></div>
+      </section>
+      <p class="drawer-sub">
+        Charts cover the last 24 hours. Feed counts cover all gathered articles.
       </p>
       <p id="analytics-status" class="drawer-sub" role="status"></p>
       <h3>Sentiment by source</h3>
@@ -703,31 +810,32 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
-      let controller = null,
+      let charts = [],
+        busy = false,
         session = 0,
-        charts = [],
-        busy = false;
-      function node(tag, className, text) {
+        controller = null,
+        feedList = [];
+      const reduced = () =>
+        matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function node(tag, cls, text) {
         const el = document.createElement(tag);
-        if (className) el.className = className;
+        if (cls) el.className = cls;
         if (text !== undefined) el.textContent = text;
         return el;
       }
       async function get(url, signal) {
-        const res = await fetch(url, { signal });
-        if (!res.ok)
+        const r = await fetch(url, { signal });
+        if (!r.ok)
           throw Error(
-            `The intelligence service returned ${res.status}. Please try again.`,
+            `The intelligence service returned ${r.status}. Please try again.`,
           );
-        return res.json();
+        return r.json();
       }
       function scrollThread() {
         requestAnimationFrame(() =>
           window.scrollTo({
             top: document.body.scrollHeight,
-            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-              ? "auto"
-              : "smooth",
+            behavior: reduced() ? "auto" : "smooth",
           }),
         );
       }
@@ -736,173 +844,254 @@
         q.style.height = "auto";
         q.style.height = Math.min(q.scrollHeight, 160) + "px";
         if (document.body.classList.contains("chat")) {
-          $("thread").style.marginBottom =
-            $("composer").offsetHeight + 95 + "px";
-          $("question").closest(".composer-wrap").style.top =
-            `calc(100% - ${$("composer").offsetHeight + 52}px)`;
+          const height = $("composer").offsetHeight;
+          $("thread").style.marginBottom = height + 95 + "px";
+          q.closest(".composer-wrap").style.top =
+            `calc(100% - ${height + 52}px)`;
         }
       }
-      function heading(answer) {
-        const h = node("div", "answer-heading");
-        h.append(node("span", "mark", "↗"), node("span", "", "Market Pulse"));
-        answer.append(h);
-      }
-      function safeLink(url) {
+      function safeLink(value) {
         try {
-          const u = new URL(url);
-          return ["https:", "http:"].includes(u.protocol) ? u.href : null;
+          const u = new URL(value);
+          return ["http:", "https:"].includes(u.protocol) ? u.href : null;
         } catch {
           return null;
         }
       }
-      function render(answer, rows, entities, question) {
+      function countUp(el, value) {
+        const previous = Number(el.dataset.value || 0);
+        el.dataset.value = value;
+        if (reduced()) {
+          el.textContent = Number(value).toLocaleString();
+          return;
+        }
+        const start = performance.now();
+        function frame(now) {
+          if (Number(el.dataset.value) !== value) return;
+          const progress = Math.min((now - start) / 700, 1);
+          el.textContent = Math.round(
+            previous + (value - previous) * (1 - (1 - progress) ** 3),
+          ).toLocaleString();
+          if (progress < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      function paintFeeds(target) {
+        const parent = $(target);
+        const existing = new Map(
+          [...parent.children].map((el) => [el.dataset.id, el]),
+        );
+        feedList.forEach((feed, i) => {
+          let pill = existing.get(feed.id);
+          if (!pill) {
+            pill = node("a", "source-pill");
+            pill.dataset.id = feed.id;
+            pill.style.setProperty("--delay", Math.min(i * 0.045, 0.4) + "s");
+            pill.href = feed.urls[0];
+            pill.target = "_blank";
+            pill.rel = "noopener noreferrer";
+            pill.append(
+              node("span", "", feed.short_name),
+              node("span", "feed-count", "0"),
+            );
+            parent.append(pill);
+          }
+          pill.title = `${feed.name}: ${feed.articles} gathered, ${feed.enriched} enriched`;
+          countUp(pill.querySelector(".feed-count"), feed.articles);
+        });
+      }
+      async function sources() {
+        try {
+          const payload = await get("/sources");
+          feedList = payload.sources;
+          paintFeeds("landing-sources");
+          paintFeeds("drawer-sources");
+          document.querySelector(".directory-label").textContent =
+            `Gathered locally, every ${payload.poll_interval_seconds} seconds`;
+          countUp(
+            $("total-articles"),
+            feedList.reduce((s, f) => s + f.articles, 0),
+          );
+          countUp(
+            $("total-enriched"),
+            feedList.reduce((s, f) => s + f.enriched, 0),
+          );
+        } catch {
+          document.querySelector(".directory-label").textContent =
+            "Source counts temporarily unavailable";
+        }
+      }
+      async function streamText(el, text, current) {
+        if (current !== session) return;
+        const chunks = text.match(/\S+\s*/g) || [];
+        if (reduced()) {
+          el.textContent = text;
+          return;
+        }
+        for (let i = 0; i < chunks.length; i += 3) {
+          if (current !== session) return;
+          el.append(document.createTextNode(chunks.slice(i, i + 3).join("")));
+          if (i % 18 === 0) scrollThread();
+          await new Promise((resolve) => setTimeout(resolve, 18));
+        }
+      }
+      async function renderNarrative(answer, rows, entities, current) {
         answer.replaceChildren();
-        heading(answer);
         if (!rows.length) {
-          answer.append(
-            node(
-              "p",
-              "summary",
-              "No matching articles for this perspective yet. Try a broader question or a different sentiment.",
-            ),
+          const p = node("p", "stream-line");
+          answer.append(p);
+          await streamText(
+            p,
+            "No relevant stories matched this perspective yet. Try a broader question or another sentiment.",
+            current,
           );
           return;
         }
         const counts = { positive: 0, neutral: 0, negative: 0 };
         rows.forEach((r) => counts[r.sentiment_label]++);
-        const sources = new Set(rows.map((r) => r.source));
-        const avg = rows.reduce((s, r) => s + r.similarity, 0) / rows.length;
-        const dominant = Object.keys(counts).sort(
-          (a, b) => counts[b] - counts[a],
-        )[0];
-        answer.append(
-          node(
-            "p",
-            "summary",
-            `Here are ${rows.length} relevant articles across ${sources.size} sources. ${dominant[0].toUpperCase() + dominant.slice(1)} sentiment leads this result set, with an average semantic match of ${(avg * 100).toFixed(0)}%.`,
-          ),
+        const sourceCount = new Set(rows.map((r) => r.source)).size;
+        const intro = node("p", "stream-line");
+        answer.append(intro);
+        await streamText(
+          intro,
+          `I found ${rows.length} relevant stories across ${sourceCount} sources in the Razer server's local index. The sentiment split is ${counts.positive} positive, ${counts.neutral} neutral and ${counts.negative} negative. Here's what the reporting covers:`,
+          current,
         );
-        const badges = node("div", "badges");
-        Object.entries(counts).forEach(([label, count]) =>
-          badges.append(node("span", "badge " + label, `${count} ${label}`)),
-        );
-        answer.append(badges);
-        if (
-          /organizations|mentioned this week/i.test(question) &&
-          entities.length
-        ) {
-          answer.append(
+        if (current !== session) return;
+        const list = node("ul", "narrative-stories");
+        answer.append(list);
+        for (const row of rows) {
+          if (current !== session) return;
+          const li = node("li", "stream-line"),
+            url = safeLink(row.url),
+            link = node(url ? "a" : "span", "");
+          if (url) {
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+          }
+          li.append(link);
+          list.append(li);
+          await streamText(link, row.title, current);
+          if (current !== session) return;
+          if (row.summary && row.summary !== row.title) {
+            const description = node("span", "");
+            li.append(
+              document.createTextNode(/[.!?]$/.test(row.title) ? " " : ". "),
+              description,
+            );
+            await streamText(description, row.summary, current);
+          }
+          const feed = feedList.find((f) => f.id === row.source);
+          li.append(
             node(
-              "p",
-              "summary",
-              "Most-mentioned organizations over the past week: " +
-                entities
-                  .slice(0, 6)
-                  .map((e) => `${e.entity} (${e.mentions})`)
-                  .join(" · "),
+              "span",
+              "inline-meta " + row.sentiment_label,
+              `${feed?.name || row.source.replaceAll("_", " ")} · ${row.sentiment_label}`,
             ),
           );
         }
-        const cards = node("div", "cards");
-        rows.forEach((r, i) => {
-          const card = node("article", "card");
-          card.style.animationDelay = Math.min(i * 0.04, 0.35) + "s";
-          const top = node("div", "card-top");
-          top.append(
-            node("span", "source", r.source.replaceAll("_", " ")),
-            node("span", "match", `${(r.similarity * 100).toFixed(0)}% match`),
+        if (entities.length && current === session) {
+          const p = node("p", "stream-line");
+          answer.append(p);
+          await streamText(
+            p,
+            "The most-mentioned organizations this week include " +
+              entities
+                .slice(0, 6)
+                .map((e) => `${e.entity} (${e.mentions} mentions)`)
+                .join(", ") +
+              ".",
+            current,
           );
-          card.append(top);
-          const url = safeLink(r.url);
-          const title = node(url ? "a" : "p", "", r.title);
-          if (url) {
-            title.href = url;
-            title.target = "_blank";
-            title.rel = "noopener noreferrer";
-          }
-          card.append(title);
-          const tags = node("div", "tags");
-          tags.append(
-            node("span", "badge " + r.sentiment_label, r.sentiment_label),
+        }
+        if (current === session) {
+          answer.append(
+            node(
+              "p",
+              "note",
+              "This reply summarizes retrieved feed text. Follow-up questions search independently. The models and database run locally on the retired Razer laptop.",
+            ),
           );
-          (r.entities || []).slice(0, 5).forEach((e) => {
-            if (e.text.length >= 3 && !e.text.includes("##"))
-              tags.append(node("span", "tag", e.text));
-          });
-          card.append(tags);
-          cards.append(card);
-        });
-        answer.append(
-          cards,
-          node(
-            "p",
-            "disclaimer",
-            "Summary computed from retrieved articles. Similarity measures relevance; sentiment describes article language. Follow-up questions search the live index independently.",
-          ),
-        );
+          scrollThread();
+        }
       }
-      $("composer").addEventListener("submit", async (event) => {
+      $("composer").onsubmit = async (event) => {
         event.preventDefault();
         const q = $("question").value.trim();
         if (!q || busy) return;
-        busy = true;
         const current = session;
+        busy = true;
         controller = new AbortController();
         document.body.classList.add("chat");
         $("thread").append(node("div", "user", q));
         const answer = node("section", "answer");
-        heading(answer);
-        answer.append(
-          node("div", "thinking", "Analyzing market intelligence..."),
+        const thinking = node("div", "thinking");
+        const status = node(
+          "span",
+          "thinking-copy",
+          "Searching vector index...",
         );
+        thinking.append(node("span", "thinking-orbit"), status);
+        answer.append(thinking);
         $("thread").append(answer);
         $("question").value = "";
-        resize();
         $("send").disabled = true;
+        resize();
         scrollThread();
-        const filter = $("sentiment").value;
+        const started = performance.now();
+        const timer = setTimeout(() => {
+          status.textContent = `Synthesizing across ${feedList.length || 10} live feeds...`;
+        }, 550);
         try {
+          const sentiment = $("sentiment").value;
           const [rows, entities] = await Promise.all([
             get(
               "/search?q=" +
                 encodeURIComponent(q) +
-                (filter ? "&sentiment=" + filter : ""),
+                (sentiment ? "&sentiment=" + sentiment : ""),
               controller.signal,
             ),
             /organizations|mentioned this week/i.test(q)
               ? get("/entities?hours=168", controller.signal).catch(() => [])
               : Promise.resolve([]),
           ]);
+          await new Promise((resolve) =>
+            setTimeout(
+              resolve,
+              Math.max(0, 1050 - (performance.now() - started)),
+            ),
+          );
           if (current !== session) return;
-          render(answer, rows, entities, q);
-          scrollThread();
+          clearTimeout(timer);
+          await renderNarrative(answer, rows, entities, current);
         } catch (error) {
-          if (error.name !== "AbortError" && current === session) {
-            answer.replaceChildren();
-            heading(answer);
-            answer.append(node("p", "error", error.message));
+          if (current === session && error.name !== "AbortError") {
+            answer.replaceChildren(node("p", "error", error.message));
           }
         } finally {
+          clearTimeout(timer);
           if (current === session) {
             busy = false;
-            $("send").disabled = false;
             controller = null;
+            $("send").disabled = false;
             $("question").focus();
           }
         }
-      });
-      $("question").addEventListener("input", resize);
-      $("question").addEventListener("keydown", (e) => {
+      };
+      $("question").oninput = resize;
+      $("question").onkeydown = (e) => {
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           $("composer").requestSubmit();
         }
-      });
-      document.querySelectorAll(".suggestion").forEach((chip) =>
-        chip.addEventListener("click", () => {
-          $("question").value = chip.textContent;
-          $("composer").requestSubmit();
-        }),
+      };
+      document.querySelectorAll(".suggestion").forEach(
+        (b) =>
+          (b.onclick = () => {
+            $("question").value = b.textContent;
+            $("composer").requestSubmit();
+          }),
       );
       $("new-chat").onclick = () => {
         session++;
@@ -910,14 +1099,30 @@
         controller = null;
         busy = false;
         $("send").disabled = false;
-        $("thread").replaceChildren();
-        document.body.classList.remove("chat");
         $("question").value = "";
         $("sentiment").value = "";
+        $("thread").replaceChildren();
+        document.body.classList.remove("chat");
         $("question").closest(".composer-wrap").style.top = "";
         $("question").style.height = "";
         window.scrollTo(0, 0);
         $("question").focus();
+      };
+      $("send").onpointermove = (e) => {
+        if (reduced()) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty(
+          "--mx",
+          (e.clientX - r.left - r.width / 2) * 0.16 + "px",
+        );
+        e.currentTarget.style.setProperty(
+          "--my",
+          (e.clientY - r.top - r.height / 2) * 0.16 + "px",
+        );
+      };
+      $("send").onpointerleave = (e) => {
+        e.currentTarget.style.setProperty("--mx", "0px");
+        e.currentTarget.style.setProperty("--my", "0px");
       };
       async function health() {
         try {
@@ -926,15 +1131,15 @@
           $("hardware").replaceChildren(
             node("span", "dot"),
             document.createTextNode(
-              `GTX 1060 • ${Math.round(g.temp_c || 0)}°C • ${Number(h.queue.done).toLocaleString()} Enriched`,
+              `Razer GTX 1060 • ${Math.round(g.temp_c || 0)}°C • ${Number(h.queue.done).toLocaleString()} Enriched`,
             ),
           );
           $("hardware").title =
-            `GPU ${g.gpu_util_pct || 0}% · ${Math.round(g.vram_used_mb || 0)} / ${Math.round(g.vram_total_mb || 6144)} MB · ${Number(g.docs_per_sec || 0).toFixed(1)} docs/s · ${h.queue.pending} pending`;
+            `GPU ${g.gpu_util_pct || 0}% · ${Math.round(g.vram_used_mb || 0)} / ${Math.round(g.vram_total_mb || 6144)} MB · ${Number(g.docs_per_sec || 0).toFixed(1)} docs/s`;
           if (h.stale.gpu_worker)
             $("hardware").append(document.createTextNode(" · stale"));
         } catch {
-          $("hardware").textContent = "Telemetry unavailable";
+          $("hardware").textContent = "Razer telemetry unavailable";
         }
       }
       async function analytics() {
@@ -1041,20 +1246,37 @@
           $("analytics-status").textContent = error.message;
         }
       }
+      function closeDrawer() {
+        const drawer = $("trends-drawer");
+        if (reduced()) {
+          drawer.close();
+          return;
+        }
+        drawer.classList.add("closing");
+        setTimeout(() => {
+          drawer.close();
+          drawer.classList.remove("closing");
+        }, 240);
+      }
       $("open-trends").onclick = () => {
+        $("trends-drawer").classList.remove("closing");
         $("trends-drawer").showModal();
+        for (const id of ["total-articles", "total-enriched"]) {
+          $(id).dataset.value = "0";
+          $(id).textContent = "0";
+        }
+        sources();
         analytics();
       };
-      $("close-trends").onclick = () => $("trends-drawer").close();
-      $("trends-drawer").addEventListener("click", (e) => {
-        if (
-          e.target === $("trends-drawer") &&
-          e.clientX < $("trends-drawer").getBoundingClientRect().left
-        )
-          $("trends-drawer").close();
+      $("close-trends").onclick = closeDrawer;
+      $("trends-drawer").addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeDrawer();
       });
       health();
+      sources();
       setInterval(health, 5000);
+      setInterval(sources, 30000);
       setInterval(analytics, 60000);
       window.addEventListener("resize", resize);
     </script>

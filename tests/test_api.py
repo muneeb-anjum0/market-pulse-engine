@@ -31,3 +31,11 @@ def test_search(monkeypatch):
         return [{'title':'GPU news','similarity':.9}]
     monkeypatch.setattr(main,'query',query)
     assert client.get('/search?q=GPU&sentiment=positive').json()[0]['similarity']==.9
+
+def test_sources_include_zero_count_feeds(monkeypatch):
+    monkeypatch.setattr(main,'query',lambda *args:[{'source':'lobsters','articles':23,'enriched':20,'last_ingested_at':None}])
+    payload=client.get('/sources').json()
+    assert len(payload['sources'])==10
+    assert next(s for s in payload['sources'] if s['id']=='lobsters')['articles']==23
+    assert next(s for s in payload['sources'] if s['id']=='techcrunch')['articles']==0
+    assert payload['poll_interval_seconds']==90
