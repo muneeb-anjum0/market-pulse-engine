@@ -1,0 +1,9 @@
+transformers==4.48.3
+sentence-transformers==3.4.1
+psycopg[binary]==3.2.6
+pgvector==0.3.6
+redis==5.2.1
+nvidia-ml-py==12.570.86
+numpy==1.26.4
+huggingface-hub==0.28.1
+tokenizers==0.21.0

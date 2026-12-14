@@ -1,0 +1,5 @@
+httpx[http2]==0.28.1
+feedparser==6.0.11
+beautifulsoup4==4.13.3
+redis==5.2.1
+psycopg[binary]==3.2.6

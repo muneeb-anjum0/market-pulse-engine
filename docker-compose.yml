@@ -1,0 +1,78 @@
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: '3'}
+services:
+  postgres:
+    <<: *common
+    image: pgvector/pgvector:pg17
+    env_file: .env
+    mem_limit: 3g
+    memswap_limit: 3g
+    volumes: ['pgdata:/var/lib/postgresql/data', './sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 10s
+      retries: 10
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    mem_limit: 512m
+    memswap_limit: 512m
+    command: ['redis-server', '--maxmemory', '384mb', '--maxmemory-policy', 'allkeys-lru', '--appendonly', 'yes']
+    volumes: ['redisdata:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      retries: 5
+  scraper:
+    <<: *common
+    build: {context: ., dockerfile: scrapers/Dockerfile}
+    env_file: .env
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:scraper','timestamp'); assert t and time.time()-float(t)<600"]
+      interval: 30s
+      start_period: 180s
+      retries: 5
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
+  gpu-worker:
+    <<: *common
+    build: {context: ., dockerfile: worker/Dockerfile}
+    env_file: .env
+    environment: {OMP_NUM_THREADS: '4', TOKENIZERS_PARALLELISM: 'false', HF_HOME: /cache/huggingface, HF_HUB_DISABLE_XET: '1'}
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:gpu_worker','timestamp'); assert t and time.time()-float(t)<60"]
+      interval: 30s
+      start_period: 180s
+      retries: 5
+    mem_limit: 5632m
+    memswap_limit: 5632m
+    volumes: ['models:/cache/huggingface']
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
+  api:
+    <<: *common
+    build: {context: ., dockerfile: api/Dockerfile}
+    env_file: .env
+    environment: {OMP_NUM_THREADS: '4', HF_HOME: /cache/huggingface, HF_HUB_DISABLE_XET: '1'}
+    mem_limit: 2g
+    memswap_limit: 2g
+    ports: ['0.0.0.0:8000:8000']
+    volumes: ['api_models:/cache/huggingface']
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      start_period: 60s
+      retries: 5
+volumes:
+  pgdata:
+  redisdata:
+  models:
+  api_models:
