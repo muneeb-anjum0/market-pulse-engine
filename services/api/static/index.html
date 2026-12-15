@@ -1059,80 +1059,6 @@
       .sentiment-pill {
         font-size: 10px;
       }
-      .framing-contrast {
-        display: flex;
-        gap: 20px;
-        align-items: center;
-        margin: 22px 0;
-        animation: arrive 0.6s both;
-      }
-      .framing-ring {
-        width: 116px;
-        min-width: 116px;
-        position: relative;
-      }
-      .framing-ring svg {
-        width: 116px;
-        height: 116px;
-        overflow: visible;
-      }
-      .framing-ring circle {
-        transition: stroke-dashoffset 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .framing-center {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        pointer-events: none;
-      }
-      .framing-center strong {
-        font-size: 23px;
-        line-height: 1.1;
-        letter-spacing: -1px;
-      }
-      .framing-center small {
-        font-size: 9px;
-        color: #64748b;
-      }
-      .framing-detail {
-        flex: 1;
-        min-width: 0;
-      }
-      .framing-detail > strong {
-        font-size: 12px;
-      }
-      .framing-detail p {
-        font-size: 10px;
-        line-height: 1.6;
-        color: #64748b;
-        margin: 5px 0 !important;
-      }
-      .framing-outlets {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-        margin-top: 8px;
-      }
-      .framing-outlets .inline-meta {
-        margin: 0;
-        font-size: 10px;
-      }
-      @media (max-width: 500px) {
-        .framing-contrast {
-          gap: 12px;
-        }
-        .framing-ring {
-          width: 96px;
-          min-width: 96px;
-        }
-        .framing-ring svg {
-          width: 96px;
-          height: 96px;
-        }
-      }
       .briefing-heading,
       .answer-sources h3 {
         font-size: 14px;
@@ -1631,85 +1557,6 @@
           transform: translateY(0);
         }
       }
-      .answer-summary {
-        display: flex;
-        align-items: center;
-        gap: 17px;
-        margin: 18px 0 24px;
-        padding: 13px 15px;
-        background: #f1f6f3;
-        border: 1px solid #e3ebe7;
-        border-radius: 16px;
-      }
-      .answer-summary .sentiment-breakdown {
-        flex: none;
-        flex-direction: column;
-        gap: 4px;
-        margin: 0;
-      }
-      .answer-summary .sentiment-pill {
-        font-size: 9px;
-        padding: 3px 7px;
-        text-align: center;
-      }
-      .answer-summary .framing-contrast {
-        flex: 1;
-        margin: 0;
-        gap: 12px;
-        min-width: 0;
-      }
-      .answer-summary .framing-ring {
-        width: 70px;
-        min-width: 70px;
-      }
-      .answer-summary .framing-ring svg {
-        width: 70px;
-        height: 70px;
-      }
-      .answer-summary .framing-center strong {
-        font-size: 17px;
-      }
-      .answer-summary .framing-center small {
-        display: none;
-      }
-      .answer-summary .framing-detail > strong {
-        font-size: 10px;
-        color: #475569;
-      }
-      .answer-summary .framing-detail > p {
-        font-size: 9px;
-        line-height: 1.4;
-      }
-      .answer-summary .framing-outlets {
-        gap: 4px;
-        margin-top: 5px;
-      }
-      .answer-summary .outlet-chip {
-        font: inherit;
-        font-size: 9px;
-        margin: 0;
-        border: 1px solid transparent;
-        border-radius: 20px;
-        padding: 3px 7px;
-        line-height: 1.5;
-        transition:
-          transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-          box-shadow 0.25s;
-        cursor: pointer;
-      }
-      .answer-summary .outlet-chip:hover:enabled {
-        transform: translateY(-1px);
-        border-color: #b8dacb;
-        box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
-      }
-      .outlet-chip:disabled {
-        cursor: default;
-        opacity: 0.7;
-      }
-      .summary-caption {
-        margin: 0 !important;
-        font-size: 11px;
-      }
       .answer-sources {
         border-color: var(--line);
         padding-top: 10px;
@@ -1889,15 +1736,6 @@
         .composer-bottom {
           align-items: flex-end;
         }
-        .answer-summary {
-          padding: 11px;
-          gap: 10px;
-          flex-direction: column;
-          align-items: stretch;
-        }
-        .answer-summary .sentiment-breakdown {
-          flex-direction: row;
-        }
         .overview-callout {
           padding: 0 0 20px;
         }
@@ -1928,14 +1766,6 @@
 
       .answer { background: #FFFFFF; }
       .answer-summary { background: transparent; border: 0; border-top: 1px solid #E5E7EB; border-bottom: 1px solid #E5E7EB; border-radius: 0; padding: 16px 0; max-width: 70ch; }
-      .answer-summary .framing-contrast { background: transparent; border: 0; padding: 0; display: flex; align-items: center; }
-      .framing-metrics { display: flex; align-items: center; gap: 10px; flex: 1; }
-      .framing-counts { font-size: 11px; color: #64748B; }
-      .answer-summary .framing-ring, .answer-summary .framing-ring svg { width: 48px; height: 48px; min-width: 48px; }
-      .answer-summary .framing-center strong { font-size: 12px; }
-      .answer-summary .framing-detail { flex: 1; }
-      .answer-summary .outlet-chip { background: transparent; color: #475569; border: 0; border-bottom: 1px solid #cbd5e1; border-radius: 0; padding: 2px 0; font-size: 11px; box-shadow: none; }
-      .answer-summary .framing-outlets { gap: 6px 12px; }
       .overview-callout { border-bottom: 0; padding-bottom: 0; margin-bottom: 28px; }
       .in-depth { max-width: 70ch; margin: 28px 0; }
       .overview-callout .briefing-heading, .in-depth .briefing-heading { color: #64748B; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -1946,17 +1776,6 @@
 
       .chat .answer { background: transparent; border: 0; box-shadow: none; }
       .response-meta { display: flex; gap: 9px; align-items: center; color: #64748B; font-size: 11px; font-variant-numeric: tabular-nums; }
-      .response-mode-pill { padding: 3px 8px; border-radius: 20px; background: #ecfdf5; color: #047857; }
-      .answer-summary:has(.framing-contrast) { border: 0; padding: 0; max-width: none; }
-      .answer-summary .framing-contrast { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: center; background: linear-gradient(135deg, #F4FAF7 0%, #FFFFFF 65%); border: 1px solid #D1FAE5; border-radius: 16px; padding: 20px 24px; box-shadow: 0 8px 24px #0596690a; }
-      .answer-summary .framing-ring, .answer-summary .framing-ring svg { width: 68px; height: 68px; min-width: 68px; }
-      .answer-summary .framing-center strong { font-size: 17px; font-variant-numeric: tabular-nums; }
-      .answer-summary .framing-center small { display: block; font-size: 6px; text-transform: uppercase; }
-      .framing-distribution { flex: 1; min-width: 0; }
-      .framing-spectrum { display: flex; overflow: hidden; height: 8px; border-radius: 8px; margin-bottom: 6px; }
-      .framing-counts { font-variant-numeric: tabular-nums; }
-      .answer-summary .framing-detail > strong { font-size: 14px; color: #0F172A; }
-      .answer-summary .outlet-chip { padding: 3px 7px; border: 1px solid #D1FAE5; border-left: 3px solid var(--tone); border-radius: 5px; background: #ffffffcc; }
       .answer-sources .source-rail { display: flex; gap: 12px; overflow-x: auto; padding: 8px 12px 12px; scroll-snap-type: x proximity; mask-image: linear-gradient(90deg, transparent, black 12px, black calc(100% - 12px), transparent); }
       .answer-sources .source-row-entry { flex: 0 0 min(280px, 85%); box-sizing: border-box; min-width: 0; align-items: start; border: 1px solid #E2E8F0; border-radius: 12px; padding: 10px; margin: 0; scroll-snap-align: center; background: #fff; }
       .source-content a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -1968,11 +1787,86 @@
       .visual-row svg { flex: 1; height: 8px; background: #ecfdf5; border-radius: 8px; }
       .timeline .visual-body { display: flex; overflow-x: auto; gap: 12px; }
       .timeline .visual-row { display: grid; align-content: start; flex: 0 0 160px; border-top: 2px solid #10B981; }
-      @media (max-width: 620px) { .answer-summary .framing-contrast { grid-template-columns: 1fr; gap: 12px; padding: 16px; } }
       .answer-sources h3 { text-transform: uppercase; color: #64748B; font-size: 11px; letter-spacing: .08em; }
       .answer-sources .source-links { font-size: 13px; line-height: 1.65; }
       .answer-sources .source-links a { color: #059669; text-underline-offset: 3px; }
       .send:hover:enabled { background-color: #263244; }
+
+      .response-mode-pill {
+        padding: 4px 10px;
+        border: 1px solid #A7F3D0;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%);
+        box-shadow: inset 0 1px 0 #ffffffb3;
+        color: #065F46;
+        font-weight: 600;
+        font-size: 12px;
+        letter-spacing: 0.01em;
+      }
+      .coverage-tone { margin-top: 10px; max-width: 360px; }
+      .tone-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        background: #F8FAFC;
+        color: #334155;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 240ms ease;
+      }
+      .tone-trigger:hover { background: #F3FAF7; }
+      .tone-icon { width: 12px; height: 12px; border: 2px solid #059669; border-right-color: #a7f3d0; border-radius: 50%; }
+      .tone-chevron {
+        width: 7px;
+        height: 7px;
+        margin-left: 4px;
+        border-right: 1.5px solid #64748B;
+        border-bottom: 1.5px solid #64748B;
+        transform: translateY(-2px) rotate(45deg);
+        transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .expanded .tone-chevron { transform: translateY(2px) rotate(225deg); }
+      .tone-panel {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        transform: translateY(-4px);
+        transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 240ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .expanded .tone-panel { grid-template-rows: 1fr; opacity: 1; transform: none; }
+      .tone-clip { min-height: 0; overflow: hidden; }
+      .tone-content {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 6px;
+        padding: 8px 12px;
+        background: #F6FBF8;
+        border: 1px solid #D1FAE5;
+        border-radius: 10px;
+      }
+      .tone-ring { display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px; }
+      .tone-ring > * { grid-area: 1 / 1; }
+      .tone-ring svg { display: block; width: 56px; height: 56px; }
+      .tone-ring strong { font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums; color: #0f172a; }
+      .tone-distribution { flex: 1; min-width: 0; }
+      .tone-spectrum { display: flex; height: 7px; overflow: hidden; border-radius: 99px; }
+      .tone-counts { display: flex; gap: 4px 8px; flex-wrap: wrap; font-size: 11px; color: #475569; margin-top: 6px; font-variant-numeric: tabular-nums; }
+      .tone-counts span + span::before { content: "·"; margin-right: 8px; }
+      .answer-sources .source-links .source-tone-positive { color: #059669; }
+      .answer-sources .source-links .source-tone-negative { color: #DC2626; }
+      .answer-sources .source-links .source-tone-neutral { color: #4B5563; }
+      .answer-sources .source-links a { text-decoration: none; }
+      .answer-sources .source-links a:hover, .answer-sources .source-links a:focus-visible { text-decoration: underline currentColor; }
+      @media (prefers-reduced-motion: reduce) {
+        .tone-trigger, .tone-chevron, .tone-panel { transition: none; }
+      }
     </style>
   </head>
   <body>
@@ -2415,156 +2309,76 @@
           await new Promise((resolve) => setTimeout(resolve, 18));
         }
       }
-      function framingRing(data) {
-        const panel = node("aside", "framing-contrast"),
-          ring = node("div", "framing-ring");
-        panel.setAttribute("aria-label", data.title + ": " + data.basis);
-        const ns = "http://www.w3.org/2000/svg",
-          svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "0 0 120 120");
-        const colors = {
-          positive: "#059669",
-          neutral: "#94A3B8",
-          negative: "#E11D48",
+      let toneDrawerCount = 0;
+      function coverageTone(briefing) {
+        const colors = { positive: "#059669", neutral: "#94A3B8", negative: "#E11D48" };
+        const labels = Object.keys(colors);
+        const counts = briefing.sentiments || {};
+        const total = labels.reduce((sum, label) => sum + (counts[label] || 0), 0);
+        if (!total) return null;
+        const leaders = labels.filter(label => counts[label] === Math.max(...labels.map(key => counts[key] || 0)));
+        const percentage = Math.round(100 * counts[leaders[0]] / total);
+        const titleCase = label => label[0].toUpperCase() + label.slice(1);
+        const summary = leaders.length > 1 ? `Mixed · ${percentage}% each` : `${percentage}% ${titleCase(leaders[0])}`;
+
+        const drawer = node("section", "coverage-tone");
+        const trigger = node("button", "tone-trigger");
+        trigger.type = "button";
+        trigger.setAttribute("aria-expanded", "false");
+        const panel = node("div", "tone-panel");
+        panel.id = "coverage-tone-" + ++toneDrawerCount;
+        panel.inert = true;
+        trigger.setAttribute("aria-controls", panel.id);
+        const icon = node("span", "tone-icon");
+        const chevron = node("span", "tone-chevron");
+        icon.setAttribute("aria-hidden", "true");
+        chevron.setAttribute("aria-hidden", "true");
+        trigger.append(icon, node("span", "", "Coverage Tone · " + summary), chevron);
+        trigger.onclick = () => {
+          const expanded = trigger.getAttribute("aria-expanded") === "false";
+          trigger.setAttribute("aria-expanded", String(expanded));
+          panel.inert = !expanded;
+          drawer.classList.toggle("expanded", expanded);
         };
+
+        const ns = "http://www.w3.org/2000/svg";
+        const gauge = document.createElementNS(ns, "svg");
+        gauge.setAttribute("viewBox", "0 0 56 56");
+        gauge.setAttribute("aria-hidden", "true");
+        const ring = node("div", "tone-ring");
+        const spectrum = node("div", "tone-spectrum");
+        const breakdown = node("div", "tone-counts");
         let offset = 0;
-        for (const item of data.ring || []) {
-          if (!item.count) continue;
-          const arc = document.createElementNS(ns, "circle"),
-            title = document.createElementNS(ns, "title");
+        for (const label of labels) {
+          const count = counts[label] || 0;
+          const share = 100 * count / total;
+          breakdown.append(node("span", "", `${count} ${titleCase(label)}`));
+          if (!count) continue;
+          const arc = document.createElementNS(ns, "circle");
           for (const [key, value] of Object.entries({
-            cx: 60,
-            cy: 60,
-            r: 46,
-            fill: "none",
-            stroke: colors[item.label],
-            "stroke-width": 9,
-            pathLength: 100,
-            "stroke-dasharray": `${item.percentage} ${100 - item.percentage}`,
-            "stroke-dashoffset": 100 - offset,
-            transform: "rotate(-90 60 60)",
-          }))
-            arc.setAttribute(key, value);
-          title.textContent = `${item.label}: ${item.count} of ${data.total} retrieved articles (${item.percentage.toFixed(1)}%)`;
-          arc.append(title);
-          svg.append(arc);
-          const finalOffset = -offset;
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-              arc.setAttribute("stroke-dashoffset", finalOffset),
-            ),
-          );
-          offset += item.percentage;
-        }
-        const center = node("div", "framing-center");
-        center.append(
-          node("strong", "", data.dominant_percent + "%"),
-          node("small", "", "dominant tone"),
-        );
-        ring.append(svg, center);
-        const detail = node("div", "framing-detail"),
-          outlets = node("div", "framing-outlets");
-        detail.append(
-          node("strong", "", data.title),
-          node("p", "", "Coverage tone across retrieved outlets"),
-        );
-        for (const outlet of data.outlets || []) {
-          const total = Object.values(outlet.counts).reduce((sum, n) => sum + n, 0);
-          const chip = node("button", "outlet-chip", `${outlet.name} · ${total}`);
-          chip.type = "button";
-          chip.disabled = true;
-          chip.dataset.publisher = publisherIdentity(outlet.source).id;
-          const tone = Object.entries(outlet.counts).sort((a, b) => b[1] - a[1])[0]?.[0];
-          chip.style.setProperty("--tone", tone === "neutral" ? "#64748B" : colors[tone]);
-          outlets.append(chip);
-        }
-        detail.append(outlets);
-        const left = node("div", "framing-metrics");
-        const distribution = node("div", "framing-distribution");
-        const spectrum = node("div", "framing-spectrum");
-        for (const item of data.ring) {
+            cx: 28, cy: 28, r: 23, fill: "none", stroke: colors[label],
+            "stroke-width": 5, pathLength: 100, "stroke-dasharray": `${share} ${100 - share}`,
+            "stroke-dashoffset": -offset, transform: "rotate(-90 28 28)",
+          })) arc.setAttribute(key, value);
+          gauge.append(arc);
           const segment = node("span", "");
-          segment.style.width = item.percentage + "%";
-          segment.style.background = colors[item.label];
+          segment.style.width = share + "%";
+          segment.style.backgroundColor = colors[label];
           spectrum.append(segment);
+          offset += share;
         }
-        distribution.append(spectrum, node("span", "framing-counts", data.ring.map(item => `${item.count} ${item.label}`).join(" · ")));
-        left.append(ring, distribution);
-        panel.append(left, detail);
-        return panel;
+        ring.append(gauge, node("strong", "", percentage + "%"));
+        const content = node("div", "tone-content");
+        const distribution = node("div", "tone-distribution");
+        distribution.append(spectrum, breakdown);
+        content.append(ring, distribution);
+        const clip = node("div", "tone-clip");
+        clip.append(content);
+        panel.append(clip);
+        drawer.append(trigger, panel);
+        return drawer;
       }
-      let sourceDirectoryCounter = 0;
-      function publisherIdentity(value) {
-        const feed = feedList.find(
-          (feed) =>
-            feed.id === value ||
-            feed.name.toLowerCase() === String(value).toLowerCase(),
-        );
-        const id =
-          feed?.id ||
-          String(value)
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "_");
-        const brands = {
-          bbc_world: ["BBC", "#334155", "#F1F5F9"],
-          bbc_sport: ["BBC", "#334155", "#F1F5F9"],
-          dawn: ["DW", "#1E40AF", "#EFF6FF"],
-          dawn_sport: ["DW", "#1E40AF", "#EFF6FF"],
-          al_jazeera: ["AJ", "#92400E", "#FFFBEB"],
-          hackernews: ["HN", "#C2410C", "#FFF7ED"],
-          nvidia_developer: ["NV", "#166534", "#F0FDF4"],
-          nyt_world: ["NYT", "#334155", "#F1F5F9"],
-          techcrunch: ["TC", "#059669", "#ECFDF5"],
-          middle_east_eye: ["MEE", "#0F766E", "#F0FDFA"],
-          middle_east_monitor: ["MEM", "#0F766E", "#F0FDFA"],
-        };
-        const name = feed?.name || String(value).replaceAll("_", " ");
-        const palettes = [
-          ["#047857", "#ECFDF5"],
-          ["#0369A1", "#F0F9FF"],
-          ["#6D28D9", "#F5F3FF"],
-          ["#9A3412", "#FFF7ED"],
-        ];
-        let hash = 0;
-        for (const char of id)
-          hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-        const fallback = palettes[hash % palettes.length],
-          brand = brands[id] || [
-            name
-              .split(/\s+/)
-              .map((word) => word[0])
-              .slice(0, 3)
-              .join("")
-              .toUpperCase(),
-            ...fallback,
-          ];
-        return { id, name, code: brand[0], ink: brand[1], tint: brand[2] };
-      }
-      function briefingSummary(briefing) {
-        const bar = node("section", "answer-summary"),
-          badges = node("div", "sentiment-breakdown");
-        bar.setAttribute("aria-label", "Retrieved coverage summary");
-        for (const label of ["positive", "neutral", "negative"])
-          badges.append(
-            node(
-              "span",
-              "sentiment-pill " + label,
-              `${briefing.sentiments[label]} ${label}`,
-            ),
-          );
-        if (!briefing.framing_contrast) bar.append(badges);
-        if (briefing.framing_contrast)
-          bar.append(framingRing(briefing.framing_contrast));
-        else
-          bar.append(
-            node(
-              "p",
-              "summary-caption",
-              `${briefing.source_count} outlet${briefing.source_count === 1 ? "" : "s"} in the retrieved reporting.`,
-            ),
-          );
-        return bar;
-      }
+
       function renderVisuals(answer, visuals) {
         const section = answer.querySelector(".in-depth");
         if (!section) return;
@@ -2600,37 +2414,28 @@
       function renderSources(answer, rows) {
         answer.querySelector(".answer-sources")?.remove();
         const section = node("section", "answer-sources");
-        section.id = "answer-sources-" + ++sourceDirectoryCounter;
         const list = node("p", "source-links");
         const seen = new Set();
-        const outlets = new Map();
+        const outlets = new Set();
         for (const row of rows) {
           const href = safeLink(row.url);
           if (!href || seen.has(href)) continue;
           seen.add(href);
-          const publisher = publisherIdentity(row.source);
+          const publisher = feedList.find(feed => feed.id === row.source)?.name || row.source;
+          const tone = ["positive", "negative", "neutral"].includes(row.sentiment_label) ? row.sentiment_label : "neutral";
           if (list.childNodes.length) list.append(document.createTextNode(", "));
-          const link = node("a", "", publisher.name);
+          const link = node("a", "source-tone-" + tone, publisher);
           link.href = href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.title = row.title;
-          if (outlets.has(publisher.id)) link.textContent = row.title;
-          else outlets.set(publisher.id, link);
+          link.title = `${publisher} (${tone})
+${row.title}`;
+          if (outlets.has(publisher)) link.textContent = row.title;
+          outlets.add(publisher);
           list.append(link);
         }
         section.append(node("h3", "", "Sources"), list);
         answer.append(section);
-        for (const chip of answer.querySelectorAll(".outlet-chip")) {
-          const link = outlets.get(chip.dataset.publisher);
-          if (!link) continue;
-          chip.disabled = false;
-          chip.setAttribute("aria-controls", section.id);
-          chip.onclick = () => {
-            link.scrollIntoView({block: "nearest", behavior: reduced() ? "instant" : "smooth"});
-            link.focus({preventScroll: true});
-          };
-        }
       }
       async function renderSynthesis(answer, payload, entities, current) {
         answer.replaceChildren(
@@ -2640,7 +2445,6 @@
             "AI Synthesis: checking shared facts in retrieved reporting.",
           ),
         );
-        answer.append(briefingSummary(payload.briefing));
         let sectionTarget = answer;
         let completed = false,
           fellBack = false;
@@ -2763,7 +2567,6 @@
           );
           return;
         }
-        answer.append(briefingSummary(briefing));
         for (const [title, points] of [["Overview", [{paragraphs: briefing.overview || []}]], ["In-Depth", briefing.in_depth || []]]) {
           const section = node("section", title === "Overview" ? "overview-callout" : "in-depth");
           section.append(node("h3", "briefing-heading", title));
@@ -2853,6 +2656,8 @@
             const mode = answer.dataset.synthesized === "true" ? "AI Synthesis" : "Instant Brief";
             metadata.append(node("span", "response-mode-pill", mode),
               node("span", "", `${((performance.now() - started) / 1000).toFixed(1)} s · ${payload.articles.length} articles`));
+            const drawer = coverageTone(payload.briefing);
+            if (drawer) answer.prepend(drawer);
             answer.prepend(metadata);
             if (answer.dataset.synthesized !== "true") renderVisuals(answer, payload.briefing.visuals || []);
           }

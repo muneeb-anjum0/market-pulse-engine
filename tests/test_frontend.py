@@ -77,15 +77,24 @@ def test_overview_uses_editorial_type_and_a_hairline_divider():
     assert 'border-left: 3px solid var(--emerald)' not in css
 
 
-def test_editorial_framing_has_compact_gauge_and_deduplicated_outlet_counts():
-    source=TestClient(app).get('/').text
-    assert 'width: 68px; height: 68px' in source
-    assert '`${outlet.name} · ${total}`' in source
-    assert 'briefing.in_depth || []' in source
-    assert '.overview-callout { border-bottom: 0;' in source
+def test_coverage_tone_has_collapsed_accessible_trigger_and_compact_ring():
+    source = TestClient(app).get('/').text
+    assert 'width: 56px; height: 56px' in source
+    assert 'trigger.setAttribute("aria-expanded", "false")' in source
+    assert 'panel.inert = true' in source
+    assert 'grid-template-rows: 0fr' in source
+    assert 'grid-template-rows: 1fr' in source
+    assert 'outlet-chip' not in source
 
 
 def test_sources_use_links_and_send_has_no_magnetic_pointer_handler():
     source = TestClient(app).get('/').text
     assert 'node("p", "source-links")' in source
     assert '$("send").onpointermove' not in source
+
+
+def test_source_links_have_readable_sentiment_colors():
+    css = page().style.get_text()
+    assert '.source-tone-positive { color: #059669; }' in css
+    assert '.source-tone-negative { color: #DC2626; }' in css
+    assert '.source-tone-neutral { color: #4B5563; }' in css
