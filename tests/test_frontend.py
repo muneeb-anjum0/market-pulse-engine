@@ -83,3 +83,9 @@ def test_editorial_framing_has_compact_gauge_and_deduplicated_outlet_counts():
     assert '`${outlet.name} · ${total}`' in source
     assert 'briefing.in_depth || []' in source
     assert '.overview-callout { border-bottom: 0;' in source
+
+
+def test_sources_use_links_and_send_has_no_magnetic_pointer_handler():
+    source = TestClient(app).get('/').text
+    assert 'node("p", "source-links")' in source
+    assert '$("send").onpointermove' not in source

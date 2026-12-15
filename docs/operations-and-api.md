@@ -250,7 +250,7 @@ check preserved matching article IDs across modes and introduced no database row
 - **Positive or negative is empty:** check relevance cutoffs and the query. Sparse
   results can be correct; the app intentionally avoids filling with unrelated stories.
 - **The worker is warm or out of memory:** reduce `GPU_BATCH_SIZE`, inspect NVML
-  and host RAM, and check cooling. Batches shrink after OOM; enrichment pauses at 65 C.
+  and host RAM, and check cooling. Batches shrink after OOM; enrichment pauses at 95 C.
 - **AI falls back:** inspect `/health.synthesis`, the note and worker logs. An active
   batch or another answer can legitimately occupy the shared CUDA lock.
 - **A feed fails:** inspect scraper logs and endpoint counts. Feeds commit separately;

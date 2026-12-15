@@ -40,7 +40,7 @@ GPU into the worker:
 The worker uses FP16 for article enrichment, query embeddings and reranking. It
 loads Qwen 2.5 3B in 4-bit mode only when AI Synthesis is requested. The governor
 reduces batch size as free VRAM or thermal headroom gets low. It caps model use
-at 5.2 GiB and pauses GPU batches at 65 C.
+at 5.2 GiB and pauses GPU batches at 95 C.
 
 Docker Compose has no host-aware GPU device auto-detection. The separate overlay
 keeps the same quickstart reliable on machines without NVIDIA Container Toolkit.

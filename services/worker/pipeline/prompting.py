@@ -9,7 +9,7 @@ Write a substantive cohesive briefing with these sections:
 Overview
 Use all the relevant passages to explain the shared event or topic as a unified narrative,
 not an outlet-by-outlet list. Include who, what, when, where, supported key numbers and
-significance when the excerpts establish it. Write one concise paragraph of 3 to 4 sentences for this section.
+significance when the excerpts establish it. Cover each key development across the relevant articles in cohesive executive prose.
 Merge corroborating facts even when outlets paraphrase them. Lexical agreement hints are
 optional aids, not a whitelist or a reason to refuse synthesis. Do not output a canned
 no-consensus disclaimer when multiple passages cover the event. With sparse evidence,
@@ -20,11 +20,11 @@ Cite specific facts with [S1] through [S10], using only the supplied passage IDs
 Use citations from several distinct outlets throughout the Overview. Include differing
 figures with their respective citations rather than falsely merging them into consensus.
 In-Depth
-Write four substantive subsections of 3 to 5 sentences each, using all relevant passages, each with a heading on its own line:
-Core Developments & Timeline
-Regional & Outlet Framing Split
-Key Figures, Stakeholders & Reactions
-Broader Implications & What to Watch
+Start with Core Developments & Timeline. Add two or three story-specific headings
+only if the passages support them, such as Official Statements & Investigation,
+Casualties & Emergency Response, or Market & Policy Impact. Put each heading on
+its own line, prefixed with ###. Cite chronological facts inline. Omit generic
+implication sections and lists of named entities.
 Use specific supported details and citations in every subsection. Compare actual
 coverage, not sentiment labels as evidence of bias. Identify unresolved questions
 only when supported by excerpts. Do not repeat the Overview or invent impacts.
@@ -33,7 +33,7 @@ Only include this section if one outlet contributes a distinct relevant detail a
 from the others. Attribute it using "According to [S3], ...". Do not repeat the Overview.
 Do not force unrelated tail topics into the core event. Do not infer editorial bias.
 After the prose, optionally write a single JSON line with this schema:
-{"visuals":["comparison_bar","outlet_matrix","timeline"]}
+{"visuals":["comparison_bar","outlet_matrix"]}
 Only list types that materially support the analysis. Use an empty array when none
 would help. The application checks available data and supplies exact chart values.
 No URLs or Sources section. The application resolves citations and appends all source links.'''

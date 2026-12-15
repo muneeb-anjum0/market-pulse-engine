@@ -230,9 +230,7 @@
         display: grid;
         place-items: center;
         transition:
-          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-          box-shadow 0.3s;
-        transform: translate(var(--mx, 0px), var(--my, 0px));
+          background-color 0.2s, opacity 0.2s, box-shadow 0.3s;
       }
       .send-icon {
         display: block;
@@ -244,7 +242,7 @@
         box-shadow: 0 5px 15px #00000020;
       }
       .send:active {
-        transform: scale(0.96);
+        opacity: 0.8;
       }
       .send:disabled {
         opacity: 0.4;
@@ -1971,6 +1969,10 @@
       .timeline .visual-body { display: flex; overflow-x: auto; gap: 12px; }
       .timeline .visual-row { display: grid; align-content: start; flex: 0 0 160px; border-top: 2px solid #10B981; }
       @media (max-width: 620px) { .answer-summary .framing-contrast { grid-template-columns: 1fr; gap: 12px; padding: 16px; } }
+      .answer-sources h3 { text-transform: uppercase; color: #64748B; font-size: 11px; letter-spacing: .08em; }
+      .answer-sources .source-links { font-size: 13px; line-height: 1.65; }
+      .answer-sources .source-links a { color: #059669; text-underline-offset: 3px; }
+      .send:hover:enabled { background-color: #263244; }
     </style>
   </head>
   <body>
@@ -2474,8 +2476,6 @@
           chip.dataset.publisher = publisherIdentity(outlet.source).id;
           const tone = Object.entries(outlet.counts).sort((a, b) => b[1] - a[1])[0]?.[0];
           chip.style.setProperty("--tone", tone === "neutral" ? "#64748B" : colors[tone]);
-          chip.onclick = () => highlightOutlet(panel.closest(".answer"), chip.dataset.publisher);
-          chip.onmouseenter = () => highlightOutlet(panel.closest(".answer"), chip.dataset.publisher);
           outlets.append(chip);
         }
         detail.append(outlets);
@@ -2540,26 +2540,6 @@
           ];
         return { id, name, code: brand[0], ink: brand[1], tint: brand[2] };
       }
-      function highlightOutlet(answer, publisher, sentiment) {
-        if (!answer) return;
-        const matches = [
-          ...answer.querySelectorAll(".source-row-entry"),
-        ].filter(
-          (row) =>
-            row.dataset.publisher === publisher &&
-            (!sentiment || row.dataset.sentiment === sentiment),
-        );
-        if (!matches.length) return;
-        for (const row of matches) {
-          row.classList.remove("source-highlight");
-          void row.offsetWidth;
-          row.classList.add("source-highlight");
-          setTimeout(() => row.classList.remove("source-highlight"), 2000);
-        }
-        scrollSourceCard(matches[0]);
-        answer.querySelector(".source-status").textContent =
-          `${matches.length} matching ${sentiment || "source"} article${matches.length === 1 ? "" : "s"} highlighted.`;
-      }
       function briefingSummary(briefing) {
         const bar = node("section", "answer-summary"),
           badges = node("div", "sentiment-breakdown");
@@ -2584,26 +2564,6 @@
             ),
           );
         return bar;
-      }
-      function scrollSourceCard(card) {
-        const rail = card.closest(".source-rail");
-        rail.scrollTo({
-          left: rail.scrollLeft + card.getBoundingClientRect().left - rail.getBoundingClientRect().left - 12,
-          behavior: reduced() ? "instant" : "smooth",
-        });
-      }
-      function bindCitation(link, answer, segment) {
-        link.addEventListener("click", (event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-          const card = [...answer.querySelectorAll(".source-row-entry")].find(
-            row => row.dataset.articleId === String(segment.article_id),
-          );
-          if (!card) return;
-          event.preventDefault();
-          scrollSourceCard(card);
-          card.classList.add("source-highlight");
-          setTimeout(() => card.classList.remove("source-highlight"), 2000);
-        });
       }
       function renderVisuals(answer, visuals) {
         const section = answer.querySelector(".in-depth");
@@ -2639,72 +2599,37 @@
       }
       function renderSources(answer, rows) {
         answer.querySelector(".answer-sources")?.remove();
-        const section = node("section", "answer-sources"),
-          list = node("ul", "narrative-stories source-rail");
-        list.tabIndex = 0;
-        list.setAttribute("aria-label", "Retrieved articles");
+        const section = node("section", "answer-sources");
         section.id = "answer-sources-" + ++sourceDirectoryCounter;
-        section.append(node("h3", "", "Sources"));
-        const ids = new Set(),
-          urls = new Set();
+        const list = node("p", "source-links");
+        const seen = new Set();
+        const outlets = new Map();
         for (const row of rows) {
           const href = safeLink(row.url);
-          if (!href) continue;
-          const canonical = new URL(href);
-          canonical.hash = "";
-          for (const key of [...canonical.searchParams.keys()])
-            if (key.startsWith("utm_") || ["fbclid", "gclid"].includes(key))
-              canonical.searchParams.delete(key);
-          const key = canonical.href.replace(/\/$/, ""),
-            id = row.article_id ?? row.id;
-          if (ids.has(id) || urls.has(key)) continue;
-          ids.add(id);
-          urls.add(key);
-          const item = node("li", "source-row-entry"),
-            link = node("a", "", row.title);
+          if (!href || seen.has(href)) continue;
+          seen.add(href);
+          const publisher = publisherIdentity(row.source);
+          if (list.childNodes.length) list.append(document.createTextNode(", "));
+          const link = node("a", "", publisher.name);
           link.href = href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          const publisher = publisherIdentity(row.source),
-            monogram = node("span", "publisher-monogram", publisher.code),
-            content = node("div", "source-content");
-          item.dataset.publisher = publisher.id;
-          item.dataset.sentiment = row.sentiment_label;
-          item.dataset.articleId = id;
-          item.dataset.url = href;
-          item.tabIndex = -1;
-          item.style.setProperty(
-            "--reveal-delay",
-            `${Math.min(list.children.length * 0.045, 0.35)}s`,
-          );
-          monogram.setAttribute("aria-hidden", "true");
-          monogram.style.setProperty("--brand-ink", publisher.ink);
-          monogram.style.setProperty("--brand-tint", publisher.tint);
-          const published = Date.parse(row.published_at);
-          const days = Math.floor((Date.now() - published) / 86400000);
-          const hours = Math.floor((Date.now() - published) / 3600000);
-          const relative = Number.isFinite(published) && hours >= 0
-            ? new Intl.RelativeTimeFormat(undefined, {numeric: "auto"}).format(days ? -days : -hours, days ? "day" : "hour")
-            : "";
-          content.append(
-            link,
-            node(
-              "span",
-              "source-caption inline-meta " + row.sentiment_label,
-              `${publisher.name} · ${row.sentiment_label}${relative ? " · " + relative : ""}`,
-            ),
-          );
-          item.append(monogram, content);
-          list.append(item);
+          link.title = row.title;
+          if (outlets.has(publisher.id)) link.textContent = row.title;
+          else outlets.set(publisher.id, link);
+          list.append(link);
         }
-        const status = node("p", "source-status visually-hidden");
-        status.setAttribute("role", "status");
-        section.append(list, status);
+        section.append(node("h3", "", "Sources"), list);
         answer.append(section);
         for (const chip of answer.querySelectorAll(".outlet-chip")) {
+          const link = outlets.get(chip.dataset.publisher);
+          if (!link) continue;
           chip.disabled = false;
           chip.setAttribute("aria-controls", section.id);
-          chip.title = "Show matching articles in Sources";
+          chip.onclick = () => {
+            link.scrollIntoView({block: "nearest", behavior: reduced() ? "instant" : "smooth"});
+            link.focus({preventScroll: true});
+          };
         }
       }
       async function renderSynthesis(answer, payload, entities, current) {
@@ -2789,7 +2714,6 @@
                     link.target = "_blank";
                     link.rel = "noopener noreferrer";
                     link.title = segment.title;
-                    bindCitation(link, answer, segment);
                     p.append(
                       document.createTextNode(" "),
                       link,
@@ -2856,7 +2780,6 @@
                   const url = safeLink(segment.url); if (!url) continue;
                   const link = node("a", "inline-citation", segment.source);
                   link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
-                  bindCitation(link, answer, segment);
                   p.append(document.createTextNode(" "), link, document.createTextNode(" "));
                 }
               }
@@ -2981,22 +2904,6 @@
         $("question").style.height = "";
         window.scrollTo(0, 0);
         $("question").focus();
-      };
-      $("send").onpointermove = (e) => {
-        if (reduced()) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty(
-          "--mx",
-          (e.clientX - r.left - r.width / 2) * 0.16 + "px",
-        );
-        e.currentTarget.style.setProperty(
-          "--my",
-          (e.clientY - r.top - r.height / 2) * 0.16 + "px",
-        );
-      };
-      $("send").onpointerleave = (e) => {
-        e.currentTarget.style.setProperty("--mx", "0px");
-        e.currentTarget.style.setProperty("--my", "0px");
       };
       function matchesCategory(category) {
         return (

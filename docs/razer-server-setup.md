@@ -68,7 +68,7 @@ That keeps the host available when the lid closes. It does not improve cooling b
 itself. Review changes with local access available; this repository does not
 install or change your logind configuration.
 
-The application pauses enrichment at 65 C. Generation also has thermal and memory
+The application pauses enrichment at 95 C. Generation also has thermal and memory
 guards. Its target is below 5.2 GiB total VRAM, with a 4.8 GiB PyTorch allocator cap.
 Default batches are 64 and shrink after an OOM. These are the controls implemented
 by the application, independent of optional host tuning.

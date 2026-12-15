@@ -1,3 +1,4 @@
+import re
 """Deterministic perspective contrasts with exact supporting article references."""
 from services.shared.visuals import plan_visuals
 from collections import Counter, defaultdict
@@ -44,30 +45,31 @@ def editorial_sections(articles):
         return {'overview': [], 'in_depth': []}
     names = {feed['id']: feed['name'] for feed in get_feeds()}
     articles = [dict(row, source_name=row.get('source_name') or names.get(row['source'], row['source'])) for row in articles]
-    overview = [resolve_passage(' '.join(row['title'].rstrip('.!?') + ' [S' + str(index + 1) + '].' for index, row in enumerate(articles[:3])), articles, link_names=False)]
-    context=[]
-    for index,row in enumerate(articles):
-        detail=row.get('summary') or row['title']
-        if detail.strip().rstrip('.!?') == row['title'].strip().rstrip('.!?'):
-            continue
-        context.append(resolve_passage(detail + ' [S' + str(index + 1) + ']',articles,link_names=False))
-
-    framing=[]
-    for label in ('positive','neutral','negative'):
-        matches=[(i,row) for i,row in enumerate(articles) if row['sentiment_label']==label]
-        if not matches:continue
-        index,row=matches[0]
-        text=(names.get(row['source'],row['source']) + ' covers ' + row['title'].rstrip('.!?') +
-              '. Its excerpt is classified as ' + label + ' by the local sentiment model [S' + str(index+1) + '].')
-        framing.append(resolve_passage(text,articles,link_names=False))
-    limits=resolve_passage('The retrieved excerpts establish the reported developments above, but do not independently verify the reporting or establish downstream outcomes. Read the original coverage before treating a projected impact as confirmed. '+''.join('[S'+str(i+1)+']' for i in range(min(2,len(articles)))),articles,link_names=False)
-    stakeholders = []
+    reported = []
+    seen = set()
     for index, row in enumerate(articles):
-        names = ', '.join(entity['text'] for entity in row.get('entities', [])[:4] if entity.get('text'))
-        if names:
-            stakeholders.append(resolve_passage('Named in the retrieved excerpt: ' + names + ' [S' + str(index+1) + '].', articles, link_names=False))
-    points=[{'title':'Core Developments & Timeline','paragraphs':context or overview},
-            {'title':'Coverage & Framing','paragraphs':framing},
-            {'title':'Key Figures, Stakeholders & Reactions','paragraphs':stakeholders or [limits]},
-            {'title':'Broader Implications & What to Watch','paragraphs':[limits]}]
-    return {'overview':overview,'in_depth':points}
+        detail = (row.get('summary') or row['title']).strip().rstrip('.!?')
+        if detail.casefold() in seen:
+            continue
+        seen.add(detail.casefold())
+        reported.append((index, detail))
+    def cite(index, detail):
+        return resolve_passage(f'{detail} [S{index + 1}].', articles, link_names=False)
+
+    overview = [resolve_passage(' '.join(f'{detail} [S{index + 1}].' for index, detail in reported[:4]), articles, link_names=False)]
+    chronological = sorted(reported, key=lambda item: articles[item[0]].get('published_at') or '9999')
+    points = [{'title': 'Core Developments & Timeline',
+               'paragraphs': [cite(index, detail) for index, detail in chronological]}]
+    topics = (
+        ('Official Statements & Investigation', r'\b(?:police|investigation|inquiry|officials?|arrested|statement)\b'),
+        ('Casualties & Emergency Response', r'\b(?:killed|injured|casualties|hospital|rescue|evacuated|wounded)\b'),
+        ('Market & Policy Impact', r'\b(?:market|prices?|rates?|tariffs?|policy|shares|investment)\b'),
+        ('Legal & Institutional Response', r'\b(?:court|charges?|hearing|lawsuit|committee|tribunal)\b'),
+    )
+    for title, pattern in topics:
+        paragraphs = [cite(index, detail) for index, detail in reported if re.search(pattern, detail, re.I)]
+        if paragraphs:
+            points.append({'title': title, 'paragraphs': paragraphs[:3]})
+        if len(points) == 4:
+            break
+    return {'overview': overview, 'in_depth': points}

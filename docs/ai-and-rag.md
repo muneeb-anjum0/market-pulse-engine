@@ -137,7 +137,7 @@ Generation is deterministic and non-thinking, with repetition penalty 1.08, at m
 420 new tokens, a 4,096-token input budget and a 120-second generation guard.
 Article batching starts at 64 and scales from 16 to 64 with measured VRAM and
 temperature. Enrichment tokenizes the next batch on a CPU thread while CUDA handles
-the current batch. At 65 C the governor pauses GPU work.
+the current batch. At 95 C the governor pauses GPU work.
 
 The worker's private embedding, scoring and synthesis service listens on port
 8001 inside Compose, not on a published host port. Requests use `SYNTHESIS_TOKEN`. Public

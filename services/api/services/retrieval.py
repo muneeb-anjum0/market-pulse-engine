@@ -1,3 +1,4 @@
+import re
 """Hybrid BM25/vector retrieval, reciprocal rank fusion and neural reranking."""
 import os
 import math
@@ -87,6 +88,19 @@ def scores(text, pairs):
     return values, False
 
 
+def event_matches(question, row):
+    words = re.findall(r"[^\W_]+", question)
+    ignored = {'what', 'when', 'where', 'which', 'who', 'how', 'latest', 'any', 'tell', 'show', 'news', 'police', 'update', 'updates', 'station'}
+    anchors = {word.casefold() for word in words
+               if len(word) > 2 and word[0].isupper() and not word.isupper()
+               and word.casefold() not in ignored}
+    place = re.search(r"\b([a-z]+) police station\b", question, re.I)
+    if place and place[1].casefold() not in ignored | {'the', 'a', 'local', 'at'}:
+        anchors.add(place[1].casefold())
+    corpus = set(re.findall(r"[^\W_]+", (row['title'] + ' ' + (row.get('body') or '')).casefold()))
+    return not anchors or anchors <= corpus
+
+
 def retrieve(query, encoder, text, sentiment=None, limit=10):
     start = time.perf_counter()
     vector = encoder(text)
@@ -105,6 +119,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
     semantic_floor=float(os.getenv('SEARCH_MIN_SIMILARITY','0.35'))
     rows=[row for row in rows if math.isfinite(row['rerank_score'])
           and row['rerank_score']>=score_floor and float(row.get('similarity') or 0)>=semantic_floor]
+    rows = [row for row in rows if event_matches(text, row)]
     eligible_count=len(rows)
     if sentiment is not None:
         rows=[row for row in rows if row['sentiment_label']==sentiment]

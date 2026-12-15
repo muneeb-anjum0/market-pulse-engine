@@ -168,3 +168,11 @@ def test_visuals_require_comparable_evidence_and_honor_model_selection():
     assert [item['value'] for item in chart['items']] == [20, 35]
     answer = format_answer('Overview\nCabinet approves an inquiry [S1].\n{"visuals":[]}', rows)
     assert answer['visuals'] == []
+
+
+def test_event_relevance_requires_the_named_location():
+    from services.api.services.retrieval import event_matches
+
+    query = 'What happened at the Khairpur police station?'
+    assert event_matches(query, {'title': 'Police station attacked in Khairpur', 'body': ''})
+    assert not event_matches(query, {'title': 'Police station attacked in Karachi', 'body': ''})

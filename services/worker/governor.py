@@ -1,5 +1,7 @@
+import os
+
 MAX_VRAM_MB = 5.2 * 1024
-MAX_TEMP_C = 65
+MAX_TEMP_C = min(95, int(os.getenv('GPU_MAX_TEMP_C', '95')))
 
 
 def batch_size(configured, cuda_active, metrics, override=None):

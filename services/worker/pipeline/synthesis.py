@@ -94,6 +94,9 @@ def prepare(x_worker_token:str=Header(default='')):
     return status()
 
 
+from services.worker.governor import MAX_TEMP_C
+
+
 class Article(BaseModel):
     published_at: str | None = None
     sentiment_score: float | None = None
@@ -154,7 +157,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                     if time.monotonic()-self.at>.5:
                         self.at=time.monotonic();metrics=snapshot()
                         if metrics.get('vram_used_mb', 0)>CEILING_MB:self.reason='VRAM ceiling reached'
-                        if metrics['temp_c']>=65:self.reason='GPU temperature limit reached'
+                        if metrics['temp_c']>=MAX_TEMP_C:self.reason='GPU temperature limit reached'
                     return self.reason is not None
             guard=HardwareGuard()
             def forward():

@@ -45,6 +45,7 @@ def format_answer(text,rows):
             except (ValueError, KeyError):
                 pass
             continue
+        is_heading = line.lstrip().startswith('### ')
         line=plain(line).strip(' #*-')
         if not line:continue
         if re.match(r'^overview\s*:?',line,re.I):
@@ -54,6 +55,8 @@ def format_answer(text,rows):
         elif re.match(r'^(?:additional|distinct|single.source)',line,re.I):
             section='additional';continue
         elif re.match(r'^sources\s*:',line,re.I):break
+        if section == 'depth' and is_heading:
+            line = '### ' + line
         if line:sections[section].append(line)
     overview=[]
     for line in sections['overview']:
@@ -107,8 +110,11 @@ def format_answer(text,rows):
     depth=[]
     lead=None
     for line in sections['depth']:
-        if re.match(r'^(Core Developments|Regional & Outlet|Key Figures|Broader Implications|Key Developments|Diverging Perspectives|What Stands Out)',line,re.I):
-            lead=line;continue
+        if line.startswith('### ') or re.match(r'^(Core Developments|Key Developments|Diverging Perspectives)', line, re.I):
+            lead = line.removeprefix('### ')
+            continue
+        if lead in {'Key Figures, Stakeholders & Reactions', 'Broader Implications & What to Watch'}:
+            continue
         grounded=grounded_prose(line,rows)
         if grounded:
             paragraph=resolve_passage(grounded,rows,link_names=False)
@@ -117,12 +123,12 @@ def format_answer(text,rows):
             depth.append(paragraph)
     from services.api.services.briefing import editorial_sections
     fallback_points = editorial_sections(rows)['in_depth']
-    headings = ('Core Developments', 'Regional & Outlet', 'Key Figures', 'Broader Implications')
-    for heading, point in zip(headings, fallback_points):
-        if any(paragraph['lead'].startswith(heading) for paragraph in depth):
-            continue
-        for paragraph in point['paragraphs']:
-            depth.append({**paragraph, 'lead': point['title']})
+    if not any(paragraph['lead'].startswith(('Core Developments', 'Key Developments')) for paragraph in depth):
+        core = fallback_points[0]
+        depth[:0] = [{**paragraph, 'lead': core['title']} for paragraph in core['paragraphs']]
+    if len({paragraph['lead'] for paragraph in depth}) < 2:
+        for point in fallback_points[1:]:
+            depth.extend({**paragraph, 'lead': point['title']} for paragraph in point['paragraphs'])
     result.insert(1, {'title': 'In-Depth', 'paragraphs': depth})
     visuals = [item for item in plan_visuals(rows) if visual_types is None or item['type'] in visual_types]
     return {'visuals':visuals,'sections':result,'overview':result[0]['paragraphs'],'in_depth':depth,'sources':sources(rows),'consensus':evidence}
