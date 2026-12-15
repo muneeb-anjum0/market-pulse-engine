@@ -51,6 +51,7 @@ def test_search_rename_pin_delete_and_hydration(monkeypatch):
     client=TestClient(app)
     assert client.get('/api/threads?q=needle').status_code==200
     assert calls[-1][1]==('needle','%needle%','%needle%')
+    assert "AND m.role='user' ORDER BY m.created_at DESC" in calls[-1][0]
     result=client.get('/api/threads/'+str(identifier)).json()
     assert result['messages'][0]['payload']['mode']=='summary'
     assert client.patch('/api/threads/'+str(identifier),json={'title':'Renamed','pinned':True}).status_code==200

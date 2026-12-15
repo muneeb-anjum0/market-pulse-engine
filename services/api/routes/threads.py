@@ -31,7 +31,7 @@ def list_threads(q: str = Query('', max_length=1000)):
               (SELECT m.payload->>'mode' FROM chat_messages m WHERE m.thread_id=t.id
                AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_mode,
               (SELECT left(m.content,160) FROM chat_messages m WHERE m.thread_id=t.id
-               ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS preview,
+               AND m.role='user' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS preview,
               (SELECT m.payload->>'tone' FROM chat_messages m WHERE m.thread_id=t.id
                AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS tone
             FROM chat_threads t WHERE %s='' OR t.title ILIKE %s OR EXISTS (

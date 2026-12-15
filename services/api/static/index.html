@@ -1950,26 +1950,53 @@
         h1 span:not(:last-child) { margin-right: .09em; }
         .answer, .in-depth p { font-size: 15px; }
       }
-      #thread-vault { width: min(620px, calc(100vw - 24px)); max-height: 78dvh; padding: 22px; border: 1px solid #D1FAE5; border-radius: 22px; background: rgba(255,255,255,.94); backdrop-filter: blur(18px); box-shadow: 0 24px 90px #0f172a24; color: #0f172a; }
+      #thread-vault {
+        width: min(620px, calc(100vw - 24px)); height: fit-content; max-height: min(76dvh, 720px); margin: auto; padding: 20px;
+        overflow: hidden; border: 1px solid rgba(167,243,208,.72); border-radius: 24px;
+        background: rgba(250,253,251,.78); backdrop-filter: blur(26px) saturate(155%);
+        -webkit-backdrop-filter: blur(26px) saturate(155%);
+        box-shadow: 0 28px 100px rgba(15,23,42,.18), inset 0 1px 0 rgba(255,255,255,.9);
+        color: #0f172a;
+      }
       #thread-vault[open] { animation: vault-in 220ms cubic-bezier(.22,1,.36,1); }
-      #thread-vault::backdrop { background: #0f172a20; backdrop-filter: blur(4px); }
-      @keyframes vault-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-      .vault-heading { display: flex; align-items: center; justify-content: space-between; }
-      .vault-heading h2 { font-family: var(--font-editorial); margin: 0; }
-      #vault-search { width: 100%; padding: 13px; margin: 16px 0 10px; border: 1px solid #d1fae5; border-radius: 12px; font: inherit; }
-      .vault-filters { display: flex; gap: 7px; }
-      .vault-filters button { border: 1px solid #e2e8f0; background: white; border-radius: 999px; padding: 5px 10px; color: #475569; }
-      .vault-filters button[aria-pressed="true"] { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-      .vault-group { font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: .08em; margin: 22px 0 8px; }
-      .vault-row { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; align-items: center; }
-      .vault-open { display: grid; gap: 5px; flex: 1; min-width: 0; background: transparent; border: 0; text-align: left; color: inherit; }
-      .vault-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .vault-preview { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #64748b; }
-      .vault-details { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 10px; color: #64748b; }
-      .vault-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-      .vault-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 140ms; }
+      #thread-vault::backdrop { background: rgba(15,23,42,.17); backdrop-filter: blur(7px); }
+      @keyframes vault-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+      .vault-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .vault-heading-copy { display: grid; gap: 2px; }
+      .vault-kicker { color: #059669; font: 500 9px/1.3 var(--font-data); letter-spacing: .16em; text-transform: uppercase; }
+      .vault-heading h2 { font: 600 27px/1.1 var(--font-editorial); letter-spacing: -.045em; margin: 0; }
+      .vault-subtitle { color: #64748b; font-size: 11px; }
+      #vault-close { width: 30px; height: 30px; padding: 0; border: 1px solid rgba(226,232,240,.85); border-radius: 50%; background: rgba(255,255,255,.7); color: #64748b; }
+      #vault-search { box-sizing: border-box; width: 100%; height: 40px; padding: 0 13px; margin: 14px 0 10px; border: 1px solid rgba(203,213,225,.82); border-radius: 12px; background: rgba(255,255,255,.72); color: #0f172a; font: 500 12px var(--font-reading); box-shadow: inset 0 1px 2px rgba(15,23,42,.025); }
+      #vault-search::placeholder { color: #94a3b8; }
+      #vault-search:focus { outline: none; border-color: #6ee7b7; background: rgba(255,255,255,.96); box-shadow: 0 0 0 3px rgba(16,185,129,.1); }
+      .vault-filters { display: flex; gap: 5px; padding: 3px; width: max-content; max-width: 100%; border: 1px solid rgba(226,232,240,.75); border-radius: 999px; background: rgba(241,245,249,.55); }
+      .vault-filters button { border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 5px 10px; color: #64748b; font: 600 10px var(--font-reading); transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+      .vault-filters button:hover { color: #065f46; }
+      .vault-filters button[aria-pressed="true"] { background: rgba(255,255,255,.94); color: #047857; border-color: rgba(167,243,208,.72); box-shadow: 0 1px 4px rgba(15,23,42,.07); }
+      #vault-list { max-height: min(48dvh, 440px); overflow: auto; margin: 10px -5px 0; padding: 0 5px 4px; scrollbar-width: thin; scrollbar-color: #a7f3d0 transparent; }
+      .vault-group { display: flex; align-items: center; gap: 8px; font: 500 9px/1.4 var(--font-data); text-transform: uppercase; color: #829187; letter-spacing: .13em; margin: 12px 2px 5px; }
+      .vault-group::after { content: ""; height: 1px; flex: 1; background: rgba(203,213,225,.62); }
+      .vault-row { display: flex; gap: 8px; min-height: 54px; padding: 5px 8px 5px 10px; margin: 3px 0; border: 1px solid rgba(226,232,240,.52); border-radius: 12px; background: rgba(255,255,255,.48); align-items: center; transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+      .vault-row:hover, .vault-row:focus-within { border-color: rgba(110,231,183,.68); background: rgba(255,255,255,.9); box-shadow: 0 4px 14px rgba(15,23,42,.055); }
+      .vault-row[data-active="true"] { border-color: rgba(16,185,129,.4); background: rgba(236,253,245,.72); }
+      .vault-open { display: grid; gap: 3px; flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: left; color: inherit; cursor: pointer; }
+      .vault-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 11.5px/1.35 var(--font-reading); letter-spacing: -.012em; color: #1e293b; }
+      .vault-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #748176; font: 400 10px/1.35 var(--font-reading); }
+      .vault-details { display: flex; align-items: center; flex-wrap: nowrap; gap: 7px; font: 400 9px/1 var(--font-data); color: #829187; white-space: nowrap; }
+      .vault-mode { padding: 3px 6px; border: 1px solid rgba(226,232,240,.82); border-radius: 999px; background: rgba(248,250,252,.75); color: #64748b; font: 500 8px/1 var(--font-reading); }
+      .vault-mode.summary { border-color: rgba(167,243,208,.72); background: rgba(236,253,245,.78); color: #047857; }
+      .vault-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #94a3b8; box-shadow: 0 0 0 2px rgba(148,163,184,.12); }
+      .vault-dot.positive { background: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,.12); }
+      .vault-dot.negative { background: #e11d48; box-shadow: 0 0 0 2px rgba(225,29,72,.1); }
+      .vault-actions { display: flex; flex: 0 0 auto; gap: 3px; opacity: 0; transition: opacity 140ms; }
       .vault-row:hover .vault-actions, .vault-row:focus-within .vault-actions { opacity: 1; }
-      .vault-actions button { font-size: 10px; padding: 4px 6px; }
+      .vault-actions button { border: 1px solid transparent; border-radius: 7px; color: #64748b; font: 550 9px var(--font-reading); padding: 5px 6px; }
+      .vault-actions button:hover { border-color: #d1fae5; background: #ecfdf5; color: #047857; }
+      .vault-actions button:last-child:hover { border-color: #fecdd3; background: #fff1f2; color: #be123c; }
+      .vault-rename { min-width: 0; width: 100%; padding: 4px 7px; border: 1px solid #6ee7b7; border-radius: 7px; background: white; font: 600 11px var(--font-reading); }
+      #vault-status { min-height: 14px; margin: 7px 2px 0; color: #64748b; font-size: 10px; }
+      .vault-footer { display: flex; justify-content: space-between; margin-top: 2px; padding-top: 8px; border-top: 1px solid rgba(226,232,240,.58); color: #94a3b8; font: 400 9px var(--font-data); }
       header kbd { margin-left: 5px; font-size: 9px; color: #64748b; }
       #history-trigger { border-color: #d1fae5; color: #065f46; }
       @media (hover: none) { .vault-actions { opacity: 1; } }
@@ -1977,8 +2004,13 @@
         header { padding-inline: 10px; gap: 6px; }
         header .updated-at { display: none; }
         header > button { padding: 7px 9px; font-size: 10px; }
-        .vault-row { flex-wrap: wrap; }
-        .vault-actions { width: 100%; }
+        #thread-vault { padding: 16px 13px 12px; border-radius: 19px; }
+        .vault-heading h2 { font-size: 24px; }
+        #vault-list { max-height: min(54dvh, 480px); }
+        .vault-row { gap: 5px; padding: 7px 6px 7px 8px; }
+        .vault-details { gap: 5px; }
+        .vault-actions { opacity: 1; gap: 1px; }
+        .vault-actions button { padding-inline: 5px; }
       }
       @media (prefers-reduced-motion: reduce) { #thread-vault[open] { animation: none; } }
       .composer-controls { flex-wrap: nowrap; align-items: center; overflow-x: auto; }
@@ -2270,7 +2302,10 @@
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
     <dialog id="thread-vault" aria-labelledby="vault-title">
-      <div class="vault-heading"><h2 id="vault-title">Thread Vault</h2><button id="vault-close" class="quiet" aria-label="Close history">Close</button></div>
+      <div class="vault-heading">
+        <div class="vault-heading-copy"><span class="vault-kicker">Vantage archive</span><h2 id="vault-title">History</h2><span class="vault-subtitle">Pick up where you left off.</span></div>
+        <button id="vault-close" class="quiet" aria-label="Close history">Esc</button>
+      </div>
       <input id="vault-search" type="search" placeholder="Find a conversation" aria-label="Search conversations" />
       <div class="vault-filters" role="group" aria-label="Filter history">
         <button data-filter="All" aria-pressed="true">All</button>
@@ -2279,6 +2314,7 @@
       </div>
       <div id="vault-list"></div>
       <p id="vault-status" role="status"></p>
+      <div class="vault-footer"><span>Your conversations, saved here</span><span>ESC TO CLOSE</span></div>
     </dialog>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -3346,15 +3382,23 @@ ${row.title}`;
             ? "Today" : updated.toDateString() === yesterday.toDateString() ? "Yesterday" : "Earlier";
           if (label !== group) { list.append(node("h3", "vault-group", label)); group = label; }
           const row = node("div", "vault-row"), open = node("button", "vault-open");
+          row.dataset.active = String(thread.id === activeThread);
           const title = node("strong", "", thread.title);
           let openTimer;
           title.ondblclick = event => { event.preventDefault(); clearTimeout(openTimer); rename(); };
           open.append(title, node("span", "vault-preview", thread.preview || "Empty conversation"));
           const details = node("span", "vault-details");
           const mode = thread.last_mode === "summary" ? "AI Summary" : "Instant Brief";
-          details.append(node("span", "vault-dot " + (thread.tone || "neutral")),
-            node("span", "", mode), node("span", "", thread.message_count + " messages"),
-            node("time", "", new Intl.RelativeTimeFormat(undefined, {numeric:"auto"}).format(-Math.max(0, Math.floor((Date.now()-updated.getTime())/60000)), "minute")));
+          const toneDot = node("span", "vault-dot " + (thread.tone || "neutral"));
+          toneDot.title = (thread.tone || "neutral") + " coverage";
+          const modeBadge = node("span", "vault-mode " + (thread.last_mode === "summary" ? "summary" : ""), mode);
+          const ageMinutes = Math.max(0, Math.floor((Date.now()-updated.getTime())/60000));
+          const age = ageMinutes < 60
+            ? new Intl.RelativeTimeFormat(undefined, {numeric:"auto"}).format(-ageMinutes, "minute")
+            : ageMinutes < 1440
+              ? new Intl.RelativeTimeFormat(undefined, {numeric:"auto"}).format(-Math.floor(ageMinutes/60), "hour")
+              : new Intl.RelativeTimeFormat(undefined, {numeric:"auto"}).format(-Math.floor(ageMinutes/1440), "day");
+          details.append(toneDot, modeBadge, node("span", "", thread.message_count + (thread.message_count === 1 ? " message" : " messages")), node("time", "", age));
           open.append(details);
           open.onclick = () => { clearTimeout(openTimer); openTimer = setTimeout(() => loadThread(thread.id).catch(showVaultError), 230); };
           const actions = node("div", "vault-actions");
@@ -3389,7 +3433,12 @@ ${row.title}`;
           action("Delete", () => mutate("DELETE"));
           row.append(open,actions); list.append(row);
         }
-        $("vault-status").textContent = list.children.length ? "" : "No saved conversations yet.";
+        const hasRows = list.querySelector(".vault-row");
+        $("vault-status").textContent = hasRows ? "" : $("vault-search").value
+          ? "No conversations match that search."
+          : vaultFilter === "Pinned" ? "No pinned conversations yet."
+            : vaultFilter === "AI Summary" ? "No AI Summary conversations yet."
+              : "No saved conversations yet.";
       }
       function showVaultError(error) { $("vault-status").textContent = error.message; }
       async function openVault() {

@@ -35,6 +35,20 @@ def test_analytics_action_is_inside_the_hardware_popover():
     assert html.select_one('header #hardware').get_text(strip=True)=='Razer GTX 1060'
 
 
+def test_history_uses_a_compact_frosted_daylight_vault():
+    html = page()
+    dialog = html.select_one('#thread-vault[aria-labelledby="vault-title"]')
+    css = html.style.get_text()
+    assert dialog.select_one('#vault-title').get_text(strip=True) == 'History'
+    assert 'Thread Vault' not in dialog.get_text()
+    assert 'backdrop-filter: blur(26px) saturate(155%)' in css
+    assert 'background: rgba(250,253,251,.78)' in css
+    assert 'height: fit-content; max-height: min(76dvh, 720px)' in css
+    assert '.vault-row { display: flex; gap: 8px; min-height: 54px' in css
+    assert '.vault-mode.summary' in css
+    assert 'No conversations match that search.' in TestClient(app).get('/').text
+
+
 def test_send_button_uses_an_upright_decorative_svg():
     html=page()
     icon=html.select_one('#send > svg.send-icon')
