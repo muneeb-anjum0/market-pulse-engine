@@ -1,0 +1,3303 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#FAFAFA" />
+    <title>Vantage | Local Razer Intelligence</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        color: #252525;
+        background: #ffffff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #ffffff;
+      }
+      button,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #b9dacc;
+        outline-offset: 4px;
+      }
+      header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 78px;
+        padding: 0 32px;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+        background: #fffffff0;
+        backdrop-filter: blur(15px);
+        z-index: 4;
+      }
+      .quiet {
+        background: white;
+        border: 1px solid #ededed;
+        border-radius: 24px;
+        padding: 10px 15px;
+        font-size: 12px;
+        color: #818181;
+        transition:
+          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 0.3s;
+      }
+      .quiet:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 18px #00000006;
+      }
+      .quiet:active {
+        transform: scale(0.96);
+      }
+      .hardware {
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        display: inline-block;
+        background: #3ca681;
+        border-radius: 50%;
+        margin-right: 7px;
+        animation: breathe 3s infinite;
+      }
+      .trends-button {
+        animation: arrive 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .trends-button:after {
+        content: "↗";
+        display: inline-block;
+        margin-left: 8px;
+        transition: transform 0.3s;
+      }
+      .trends-button:hover:after {
+        transform: translate(2px, -2px);
+      }
+      .landing {
+        position: fixed;
+        top: 33%;
+        left: 50%;
+        width: min(900px, 90vw);
+        text-align: center;
+        transform: translate(-50%, -50%);
+        transition:
+          opacity 0.4s,
+          transform 0.5s;
+      }
+      .eyebrow {
+        font-size: 10px;
+        letter-spacing: 2.3px;
+        text-transform: uppercase;
+        color: #999;
+        margin-bottom: 22px;
+      }
+      h1 {
+        font-size: clamp(34px, 5vw, 54px);
+        letter-spacing: -2.1px;
+        line-height: 1.2;
+        margin: 0;
+        font-weight: 620;
+      }
+      h1 span {
+        display: inline-block;
+        animation:
+          word-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both,
+          shimmer 8s 1s infinite;
+        background: linear-gradient(
+          100deg,
+          #252525 25%,
+          #7b938b 50%,
+          #252525 75%
+        );
+        background-size: 250%;
+        background-clip: text;
+        color: transparent;
+      }
+      h1 span:not(:last-child) {
+        margin-right: 0.2em;
+      }
+      h1 span:nth-child(2) {
+        animation-delay: 0.1s, 1s;
+      }
+      h1 span:nth-child(3) {
+        animation-delay: 0.2s, 1s;
+      }
+      .subtitle {
+        font-size: 14px;
+        color: #909090;
+        line-height: 1.8;
+        animation:
+          arrive 1.2s 0.2s both,
+          subtle-breathe 7s 1s infinite;
+      }
+      .composer-wrap {
+        position: fixed;
+        top: 45%;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(760px, calc(100vw - 40px));
+        z-index: 2;
+        transition: top 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .composer {
+        background: #fff;
+        border: 1px solid #e6e6e6;
+        border-radius: 25px;
+        padding: 20px 21px 14px;
+        box-shadow: 0 8px 40px #00000005;
+        animation: arrive 1s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+        transition:
+          border-color 0.3s,
+          box-shadow 0.4s;
+      }
+      .composer:focus-within {
+        border-color: #b9d8ca;
+        box-shadow:
+          0 0 0 5px #eaf4ef70,
+          0 12px 40px #00000007;
+      }
+      textarea {
+        width: 100%;
+        border: 0;
+        outline: 0;
+        resize: none;
+        background: transparent;
+        line-height: 1.65;
+        font-size: 15px;
+        max-height: 160px;
+        min-height: 48px;
+        color: #303030;
+      }
+      textarea::placeholder {
+        color: #aaa;
+      }
+      .composer-bottom {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 7px;
+      }
+      .composer-controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .filter {
+        background: #fafafa;
+        border: 1px solid #eee;
+        color: #858585;
+        border-radius: 22px;
+        font-size: 11px;
+        padding: 8px 11px;
+        max-width: 170px;
+      }
+      .new-chat {
+        display: none;
+        padding: 7px 10px;
+        font-size: 11px;
+      }
+      .send {
+        background: #252525;
+        color: white;
+        border: 0;
+        border-radius: 50%;
+        width: 37px;
+        height: 37px;
+        font-size: 22px;
+        display: grid;
+        place-items: center;
+        transition:
+          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 0.3s;
+        transform: translate(var(--mx, 0px), var(--my, 0px));
+      }
+      .send-icon {
+        display: block;
+        width: 20px;
+        height: 20px;
+        transform: none;
+      }
+      .send:hover {
+        box-shadow: 0 5px 15px #00000020;
+      }
+      .send:active {
+        transform: scale(0.96);
+      }
+      .send:disabled {
+        opacity: 0.4;
+        cursor: wait;
+      }
+      .suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+        margin: 24px -25px 0;
+      }
+      .suggestion,
+      .source-pill {
+        background: #fff;
+        border: 1px solid #eee;
+        border-radius: 24px;
+        padding: 10px 13px;
+        font-size: 11px;
+        color: #8a8a8a;
+        animation: arrive 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation-delay: var(--delay, 0s);
+        transition:
+          transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 0.3s;
+      }
+      .suggestion:hover,
+      .source-pill:hover {
+        transform: translateY(-3px);
+        border-color: #c9d8d0;
+      }
+      .suggestion:active {
+        transform: scale(0.96);
+      }
+      .feed-directory .source-row::-webkit-scrollbar {
+        width: 4px;
+      }
+      .feed-directory .source-row::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 8px;
+      }
+      .feed-directory {
+        margin: 26px auto 0;
+        max-width: 740px;
+        text-align: center;
+      }
+      .directory-label {
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 1.6px;
+        color: #b0b0b0;
+        margin-bottom: 12px;
+      }
+      .source-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+      .source-pill {
+        font-size: 9px;
+        text-decoration: none;
+        padding: 6px 9px;
+        color: #999;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .feed-count {
+        color: #637f70;
+        font-variant-numeric: tabular-nums;
+      }
+      .footnote {
+        text-align: center;
+        font-size: 10px;
+        color: #aaa;
+        margin-top: 18px;
+      }
+      .thread {
+        display: none;
+        max-width: 780px;
+        margin: 110px auto 240px;
+        padding: 0 22px;
+      }
+      .chat .landing {
+        opacity: 0;
+        transform: translate(-50%, -65%);
+        pointer-events: none;
+      }
+      .chat .suggestion-controls,
+      .chat .suggestions,
+      .chat .composer-wrap .feed-directory {
+        display: none;
+      }
+      .chat .thread {
+        display: block;
+      }
+      .chat .new-chat {
+        display: block;
+      }
+      .chat .composer-wrap {
+        top: calc(100% - 180px);
+      }
+      .chat .composer-wrap:before {
+        content: "";
+        position: absolute;
+        inset: -25px -20px -100px;
+        background: linear-gradient(#ffffff00, #fff 18%);
+        z-index: -1;
+      }
+      .user {
+        display: table;
+        max-width: 85%;
+        margin: 30px 0 30px auto;
+        background: #f5f5f5;
+        border-radius: 23px 23px 5px 23px;
+        padding: 14px 20px;
+        font-size: 14px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        animation: arrive 0.4s both;
+      }
+      .answer {
+        margin: 26px 0 46px;
+        font-size: 15px;
+        line-height: 1.95;
+        color: #505050;
+        overflow-wrap: anywhere;
+        animation: arrive 0.5s both;
+      }
+      .answer p {
+        margin: 0 0 19px;
+      }
+      .answer ul {
+        padding-left: 22px;
+        margin: 20px 0;
+      }
+      .answer li {
+        padding-left: 6px;
+        margin-bottom: 21px;
+      }
+      .answer a {
+        color: #333;
+        text-decoration-color: #bfcfc7;
+        text-underline-offset: 4px;
+        text-decoration-thickness: 1px;
+      }
+      .answer a:hover {
+        color: #34745c;
+        text-decoration-color: #34745c;
+      }
+      .inline-meta {
+        font-size: 11px;
+        color: #a1a1a1;
+        white-space: normal;
+        margin-left: 7px;
+      }
+      .positive {
+        color: #6e9a82;
+      }
+      .negative {
+        color: #b07d78;
+      }
+      .neutral {
+        color: #999;
+      }
+      .stream-line {
+        animation: arrive 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .thinking {
+        font-size: 13px;
+        color: #999;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .thinking-orbit {
+        width: 13px;
+        height: 13px;
+        border: 1px solid #e1e7e3;
+        border-top-color: #8ba596;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      .thinking-copy {
+        animation: subtle-breathe 2s infinite;
+      }
+      .note {
+        font-size: 11px;
+        color: #aaa;
+        line-height: 1.7;
+      }
+      .error {
+        color: #a47167;
+        font-size: 14px;
+      }
+      .drawer-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .drawer-heading h2 {
+        font-size: 22px;
+        letter-spacing: -0.8px;
+      }
+      .drawer-sub {
+        font-size: 12px;
+        color: #999;
+      }
+      .chartbox {
+        height: 240px;
+        margin: 28px 0 38px;
+      }
+      .table-wrap {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 12px;
+      }
+      td,
+      th {
+        border-bottom: 1px solid #f2f2f2;
+        padding: 14px 8px;
+      }
+      th {
+        font-size: 10px;
+        color: #aaa;
+      }
+      td:last-child {
+        color: #999;
+        font-size: 11px;
+      }
+      dialog {
+        margin: 0 0 0 auto;
+        width: min(780px, 100vw);
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border: 0;
+        padding: 32px;
+        background: #fff;
+        color: #333;
+        box-shadow: -20px 0 80px #0000000a;
+        animation: slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      dialog.closing {
+        animation: slide-out 0.25s ease-in forwards;
+      }
+      dialog::backdrop {
+        background: #00000016;
+        backdrop-filter: blur(3px);
+      }
+      dialog .feed-directory {
+        max-width: none;
+        margin-bottom: 28px;
+      }
+      .drawer-stats {
+        display: flex;
+        gap: 30px;
+        padding: 20px 0 10px;
+      }
+      .stat-number {
+        display: block;
+        font-size: 27px;
+        letter-spacing: -1px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-label {
+        font-size: 10px;
+        color: #999;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      @keyframes arrive {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes word-in {
+        from {
+          opacity: 0;
+          transform: translateY(15px);
+          filter: blur(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+          filter: blur(0);
+        }
+      }
+      @keyframes shimmer {
+        50% {
+          background-position: 100%;
+        }
+      }
+      @keyframes subtle-breathe {
+        50% {
+          opacity: 0.65;
+        }
+      }
+      @keyframes breathe {
+        50% {
+          box-shadow: 0 0 0 4px #3ca68110;
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes slide-in {
+        from {
+          transform: translateX(100%);
+        }
+        to {
+          transform: translateX(0);
+        }
+      }
+      @keyframes slide-out {
+        to {
+          transform: translateX(100%);
+        }
+      }
+      @media (max-width: 640px) {
+        header {
+          height: 66px;
+          padding: 0 16px;
+          gap: 7px;
+        }
+        .quiet {
+          font-size: 10px;
+          padding: 9px 11px;
+        }
+        .hardware {
+          max-width: 175px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .landing {
+          top: 28%;
+        }
+        .subtitle {
+          font-size: 12px;
+        }
+        .composer-wrap {
+          top: 39%;
+        }
+        .suggestions {
+          margin: 20px 0 0;
+        }
+        .suggestion {
+          font-size: 10px;
+          padding: 9px 11px;
+        }
+        .feed-directory .source-row::-webkit-scrollbar {
+          width: 4px;
+        }
+        .feed-directory .source-row::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 8px;
+        }
+        .feed-directory {
+          margin-top: 20px;
+        }
+        .source-pill {
+          font-size: 8px;
+          padding: 5px 7px;
+        }
+        .directory-label {
+          font-size: 8px;
+        }
+        .footnote {
+          font-size: 9px;
+        }
+        .thread {
+          margin-top: 90px;
+        }
+        .answer {
+          font-size: 14px;
+        }
+        dialog {
+          padding: 23px;
+        }
+        .composer-controls {
+          gap: 5px;
+        }
+        .filter {
+          max-width: 145px;
+        }
+      }
+      @media (max-height: 700px) and (min-width: 641px) {
+        .landing {
+          top: 27%;
+        }
+        .composer-wrap {
+          top: 39%;
+        }
+        .feed-directory .source-row::-webkit-scrollbar {
+          width: 4px;
+        }
+        .feed-directory .source-row::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 8px;
+        }
+        .feed-directory {
+          margin-top: 15px;
+        }
+        .suggestions {
+          margin-top: 15px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          transition: none !important;
+        }
+        h1 span {
+          color: #252525;
+          background: none;
+        }
+      }
+
+      .updated-at {
+        font-size: 10px;
+        color: #aaa;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .hardware-wrap {
+        position: relative;
+      }
+      .hardware {
+        color: #777;
+      }
+      .hardware-card {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 10px);
+        width: 295px;
+        padding: 19px 21px;
+        background: #fffffff2;
+        backdrop-filter: blur(20px);
+        border: 1px solid #e9eeeb;
+        border-radius: 18px;
+        box-shadow: 0 15px 55px #0000000d;
+        opacity: 0;
+        transform: translateY(-7px) scale(0.98);
+        pointer-events: none;
+        transition:
+          opacity 0.22s,
+          transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        text-align: left;
+      }
+      .hardware-card:before {
+        content: "";
+        position: absolute;
+        top: -15px;
+        left: 0;
+        width: 100%;
+        height: 15px;
+      }
+      .hardware-wrap:hover .hardware-card,
+      .hardware-wrap:focus-within .hardware-card {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+      .hardware-card strong {
+        font-size: 12px;
+        font-weight: 550;
+      }
+      .hardware-card p {
+        font-size: 10px;
+        color: #aaa;
+        margin: 5px 0 16px;
+      }
+      .hardware-card dl {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 9px;
+        margin: 0;
+        font-size: 11px;
+      }
+      .hardware-card dt {
+        color: #999;
+      }
+      .hardware-card dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+        color: #555;
+      }
+      .hardware-card.stale:after {
+        content: "Worker telemetry is stale";
+        display: block;
+        color: #aa8175;
+        font-size: 10px;
+        margin-top: 12px;
+      }
+      .suggestion-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .suggestions {
+        flex: 1;
+        margin: 0;
+        justify-content: center;
+        transition:
+          opacity 0.15s,
+          transform 0.15s;
+      }
+      .suggestion {
+        max-width: 100%;
+        text-align: left;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .suggestions.leaving {
+        opacity: 0;
+        transform: translateY(-5px);
+      }
+      .reshuffle {
+        font-size: 10px;
+        white-space: nowrap;
+        padding: 8px 11px;
+      }
+      .reshuffle span {
+        display: inline-block;
+        font-size: 15px;
+        vertical-align: middle;
+      }
+      .reshuffle.spinning span {
+        animation: spin 0.5s linear infinite;
+      }
+      .reshuffle:active {
+        transform: scale(0.96);
+      }
+      .feed-directory .source-row {
+        max-height: 92px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scroll-behavior: smooth;
+        padding: 8px 12px 12px;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+        mask-image: linear-gradient(
+          to bottom,
+          transparent,
+          black 8px,
+          black calc(100% - 8px),
+          transparent
+        );
+      }
+      .feed-directory .source-row::-webkit-scrollbar {
+        width: 4px;
+      }
+      .feed-directory .source-row::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 8px;
+      }
+      .feed-directory {
+        margin-top: 18px;
+      }
+      .source-pill[hidden] {
+        display: none;
+      }
+      dialog {
+        width: min(880px, 100vw);
+        padding: 18px 23px;
+        overflow-y: auto;
+      }
+      .drawer-heading h2 {
+        font-size: 20px;
+        margin: 5px 0 12px;
+      }
+      .compact-summary {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 15px;
+        align-items: center;
+      }
+      .drawer-sub {
+        font-size: 10px;
+        line-height: 1.6;
+        margin: 4px 0;
+      }
+      .inline-stats {
+        display: flex;
+        gap: 8px;
+        font-size: 10px;
+        color: #888;
+      }
+      .inline-stats span {
+        border: 1px solid #eee;
+        border-radius: 15px;
+        padding: 7px 10px;
+      }
+      .inline-stats b {
+        font-size: 12px;
+        color: #555;
+        font-weight: 550;
+        font-variant-numeric: tabular-nums;
+      }
+      .source-filters {
+        display: flex;
+        gap: 6px;
+        margin: 12px 0 8px;
+        flex-wrap: wrap;
+      }
+      .source-filters button {
+        background: white;
+        border: 1px solid #eee;
+        border-radius: 14px;
+        padding: 5px 10px;
+        font-size: 10px;
+        color: #999;
+        transition: transform 0.25s;
+      }
+      .source-filters button:hover {
+        transform: translateY(-2px);
+      }
+      .source-filters .active {
+        background: #f1f6f3;
+        color: #587263;
+        border-color: #dce9e2;
+      }
+      dialog .feed-directory {
+        margin: 8px 0 10px;
+      }
+      dialog .source-row {
+        justify-content: flex-start;
+        max-height: 100px;
+      }
+      .compact-charts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 10px;
+      }
+      dialog h3 {
+        font-size: 11px;
+        font-weight: 550;
+        margin: 9px 0;
+      }
+      .chartbox {
+        height: 180px;
+        margin: 8px 0 15px;
+      }
+      td,
+      th {
+        padding: 6px 7px;
+        font-size: 10px;
+      }
+      th {
+        font-size: 9px;
+      }
+      td:last-child {
+        font-size: 10px;
+        max-width: 290px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .table-wrap {
+        max-height: 280px;
+        overflow: auto;
+      }
+      @media (max-width: 640px) {
+        header {
+          padding: 0 12px;
+          gap: 6px;
+        }
+        .updated-at {
+          font-size: 8px;
+        }
+        .hardware {
+          font-size: 9px;
+          padding: 8px;
+        }
+        .trends-button {
+          font-size: 9px;
+          padding: 8px;
+        }
+        .hardware-card {
+          right: -75px;
+          width: 280px;
+        }
+        .suggestion-controls {
+          align-items: flex-start;
+          gap: 6px;
+          margin-top: 15px;
+        }
+        .suggestion {
+          font-size: 9px;
+          padding: 7px 9px;
+        }
+        .reshuffle {
+          font-size: 9px;
+          padding: 7px;
+        }
+        .directory-label {
+          font-size: 7px;
+        }
+        .feed-directory .source-row::-webkit-scrollbar {
+          width: 4px;
+        }
+        .feed-directory .source-row::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 8px;
+        }
+        .feed-directory {
+          margin-top: 14px;
+        }
+        .feed-directory .source-row {
+          max-height: 95px;
+        }
+        .compact-charts {
+          grid-template-columns: 1fr;
+          gap: 0;
+        }
+        .compact-summary {
+          gap: 5px;
+        }
+        .inline-stats {
+          gap: 4px;
+          font-size: 8px;
+        }
+        .inline-stats span {
+          padding: 5px 6px;
+        }
+        dialog {
+          padding: 17px;
+        }
+        .landing {
+          top: 25%;
+        }
+        .composer-wrap {
+          top: 37%;
+        }
+      }
+
+      .suggestion {
+        flex: 1 1 180px;
+        max-width: calc(50% - 4px);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      @media (max-width: 640px) {
+        .suggestion {
+          max-width: 100%;
+          flex-basis: 100%;
+        }
+      }
+      @media (min-width: 641px) and (max-height: 850px) {
+        .landing {
+          top: 27%;
+        }
+        .composer-wrap {
+          top: 41%;
+        }
+        .feed-directory .source-row {
+          max-height: 80px;
+        }
+      }
+      .suggestion {
+        display: block;
+      }
+      .suggestion-label {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .positive {
+        color: #059669;
+        background: #ecfdf5;
+      }
+      .neutral {
+        color: #475569;
+        background: #f1f5f9;
+      }
+      .negative {
+        color: #e11d48;
+        background: #fff1f2;
+      }
+      .inline-meta,
+      .sentiment-pill {
+        display: inline-block;
+        border-radius: 12px;
+        padding: 2px 8px;
+        line-height: 1.7;
+      }
+      .sentiment-breakdown {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin: 12px 0 20px;
+      }
+      .sentiment-pill {
+        font-size: 10px;
+      }
+      .framing-contrast {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        margin: 22px 0;
+        animation: arrive 0.6s both;
+      }
+      .framing-ring {
+        width: 116px;
+        min-width: 116px;
+        position: relative;
+      }
+      .framing-ring svg {
+        width: 116px;
+        height: 116px;
+        overflow: visible;
+      }
+      .framing-ring circle {
+        transition: stroke-dashoffset 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .framing-center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        pointer-events: none;
+      }
+      .framing-center strong {
+        font-size: 23px;
+        line-height: 1.1;
+        letter-spacing: -1px;
+      }
+      .framing-center small {
+        font-size: 9px;
+        color: #64748b;
+      }
+      .framing-detail {
+        flex: 1;
+        min-width: 0;
+      }
+      .framing-detail > strong {
+        font-size: 12px;
+      }
+      .framing-detail p {
+        font-size: 10px;
+        line-height: 1.6;
+        color: #64748b;
+        margin: 5px 0 !important;
+      }
+      .framing-outlets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 8px;
+      }
+      .framing-outlets .inline-meta {
+        margin: 0;
+        font-size: 10px;
+      }
+      @media (max-width: 500px) {
+        .framing-contrast {
+          gap: 12px;
+        }
+        .framing-ring {
+          width: 96px;
+          min-width: 96px;
+        }
+        .framing-ring svg {
+          width: 96px;
+          height: 96px;
+        }
+      }
+      .briefing-heading,
+      .answer-sources h3 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 22px 0 10px;
+      }
+      .citation-marker {
+        font-size: 10px;
+        color: #64748b;
+        margin-left: 3px;
+      }
+      .answer-sources {
+        border-top: 1px solid #f1f5f9;
+        margin-top: 24px;
+        padding-top: 4px;
+      }
+      .answer-sources li {
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+      .mode-note {
+        font-size: 12px !important;
+        color: #7c8b82;
+        padding: 9px 0;
+      }
+      .source-pill {
+        cursor: default;
+      }
+      .source-pill:hover {
+        transform: none;
+      }
+      .directory-heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-bottom: 10px;
+      }
+      .directory-heading .directory-label {
+        margin-bottom: 0;
+      }
+      .source-refresh {
+        border: 0;
+        background: transparent;
+        font-size: 14px;
+        color: #aaa;
+        cursor: pointer;
+        transition: transform 0.3s;
+      }
+      .source-refresh:hover {
+        transform: rotate(90deg);
+      }
+      .source-refresh:disabled {
+        animation: spin 0.6s infinite;
+      }
+      .perspective-wrap {
+        position: relative;
+      }
+      .perspective-button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .perspective-button span:first-child {
+        border-radius: 9px;
+        padding: 1px 3px;
+      }
+      .perspective-menu {
+        position: absolute;
+        bottom: calc(100% + 10px);
+        left: 0;
+        width: 190px;
+        padding: 6px;
+        background: white;
+        border: 1px solid #e9eeeb;
+        border-radius: 15px;
+        box-shadow: 0 12px 45px #0000000d;
+        animation: menu-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 10;
+      }
+      .perspective-menu[hidden] {
+        display: none;
+      }
+      .perspective-menu button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        border: 0;
+        border-radius: 9px;
+        padding: 10px;
+        font-size: 11px;
+        background: white;
+        text-align: left;
+      }
+      .perspective-menu button:hover {
+        background: #f7f9f8;
+      }
+      .perspective-menu button[aria-checked="true"] {
+        background: #f4f7f5;
+      }
+      .perspective-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .perspective-dot.all {
+        background: #a0aaa5;
+      }
+      .mode-toggle {
+        font-size: 10px;
+        border: 1px solid #e9eeeb;
+        background: #fff;
+        color: #87948b;
+        border-radius: 20px;
+        padding: 8px 10px;
+        transition:
+          transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+          background 0.3s;
+        cursor: pointer;
+      }
+      .mode-toggle:hover {
+        transform: translateY(-2px);
+      }
+      .mode-toggle:active {
+        transform: scale(0.96);
+      }
+      .mode-toggle[aria-pressed="true"] {
+        background: #edf6f1;
+        color: #54826b;
+        border-color: #d3e5d9;
+      }
+      @keyframes menu-in {
+        from {
+          opacity: 0;
+          transform: scale(0.96) translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (max-width: 640px) {
+        .composer-controls {
+          gap: 4px;
+          flex-wrap: wrap;
+        }
+        .mode-toggle {
+          font-size: 8px;
+          padding: 7px;
+        }
+        .perspective-button {
+          font-size: 9px;
+          padding: 6px 8px;
+        }
+        .new-chat {
+          font-size: 9px;
+        }
+        .composer-bottom {
+          gap: 5px;
+        }
+        .inline-meta {
+          font-size: 9px;
+        }
+      }
+
+      .perspective-menu button.positive[aria-checked="true"] {
+        color: #059669;
+        background: #ecfdf5;
+      }
+      .perspective-menu button.neutral[aria-checked="true"] {
+        color: #475569;
+        background: #f1f5f9;
+      }
+      .perspective-menu button.negative[aria-checked="true"] {
+        color: #e11d48;
+        background: #fff1f2;
+      }
+      .source-marquee {
+        width: 100%;
+        overflow: hidden;
+        display: grid;
+        gap: 7px;
+        mask-image: linear-gradient(
+          to right,
+          transparent 0%,
+          black 10%,
+          black 90%,
+          transparent 100%
+        );
+        -webkit-mask-image: linear-gradient(
+          to right,
+          transparent 0%,
+          black 10%,
+          black 90%,
+          transparent 100%
+        );
+      }
+      .marquee-row {
+        overflow: hidden;
+        min-width: 0;
+      }
+      .marquee-track {
+        display: flex;
+        width: max-content;
+        gap: 0;
+        will-change: transform;
+        animation-duration: 75s;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+      }
+      .marquee-left {
+        animation-name: marquee-left;
+      }
+      .marquee-right {
+        animation-name: marquee-right;
+      }
+      .marquee-group {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 8px;
+        padding-right: 8px;
+      }
+      .source-marquee .source-pill {
+        flex: none;
+        white-space: nowrap;
+        pointer-events: none;
+        animation: none;
+      }
+      .source-marquee .feed-count {
+        display: inline-block;
+        width: 8ch;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .source-marquee:hover .marquee-track {
+        animation-play-state: paused;
+      }
+      @keyframes marquee-left {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(-50%);
+        }
+      }
+      @keyframes marquee-right {
+        from {
+          transform: translateX(-50%);
+        }
+        to {
+          transform: translateX(0);
+        }
+      }
+      .hardware-card {
+        visibility: hidden;
+      }
+      .hardware-wrap:hover .hardware-card,
+      .hardware-wrap:focus-within .hardware-card {
+        visibility: visible;
+      }
+      .telemetry-action {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        margin-top: 15px;
+        padding: 12px 0 0;
+        border: 0;
+        border-top: 1px solid #eef1ef;
+        background: none;
+        color: #738279;
+        font: inherit;
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .telemetry-action:hover {
+        color: #283e31;
+      }
+      .telemetry-action kbd {
+        font: inherit;
+        color: #a0aaa5;
+        white-space: nowrap;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .source-marquee .marquee-track {
+          animation: none;
+          transform: none;
+          will-change: auto;
+        }
+        .source-marquee .marquee-row {
+          overflow-x: auto;
+          scrollbar-width: thin;
+        }
+        .marquee-group[aria-hidden="true"] {
+          display: none;
+        }
+      }
+      :root {
+        --canvas: #fafafa;
+        --surface: #ffffff;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --emerald: #10b981;
+        --emerald-deep: #059669;
+        --line: #e2e8f0;
+        --lift:
+          0 8px 30px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.025);
+        color: var(--ink);
+        background: var(--canvas);
+      }
+      body {
+        background: var(--canvas);
+        color: var(--ink);
+      }
+      body::before {
+        content: "";
+        position: fixed;
+        width: min(1100px, 100vw);
+        height: 520px;
+        top: 6%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: radial-gradient(
+          ellipse,
+          rgba(16, 185, 129, 0.06),
+          transparent 70%
+        );
+        opacity: 1;
+        pointer-events: none;
+        transition: opacity 0.8s;
+      }
+      body.chat::before {
+        opacity: 0;
+      }
+      header {
+        background: rgba(250, 250, 250, 0.82);
+        border-bottom: 1px solid rgba(226, 232, 240, 0.25);
+      }
+      h1 span {
+        background-image: linear-gradient(
+          100deg,
+          #0f172a 25%,
+          #416c60 50%,
+          #0f172a 75%
+        );
+      }
+      .subtitle,
+      .hardware-card dt,
+      .summary-caption {
+        color: var(--muted);
+      }
+      .eyebrow,
+      .directory-label {
+        color: #7d9189;
+      }
+      .quiet,
+      .composer,
+      .hardware-card,
+      .perspective-menu,
+      dialog {
+        background: var(--surface);
+        border-color: var(--line);
+        box-shadow: var(--lift);
+      }
+      .quiet {
+        color: #64748b;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
+      }
+      .composer {
+        box-shadow: var(--lift);
+      }
+      .composer:focus-within {
+        border-color: var(--emerald);
+        box-shadow:
+          0 0 0 4px rgba(16, 185, 129, 0.09),
+          0 12px 35px rgba(15, 23, 42, 0.06);
+      }
+      textarea,
+      .hardware-card dd {
+        color: var(--ink);
+      }
+      textarea::placeholder {
+        color: #94a3b8;
+      }
+      .send {
+        background: var(--ink);
+        box-shadow: 0 3px 9px rgba(15, 23, 42, 0.1);
+      }
+      .send:hover {
+        box-shadow:
+          0 6px 18px rgba(15, 23, 42, 0.16),
+          0 0 0 3px rgba(16, 185, 129, 0.1);
+      }
+      .send-icon {
+        transform: none;
+      }
+      .hardware-card strong {
+        color: var(--emerald-deep);
+      }
+      .feed-count {
+        color: var(--emerald-deep);
+      }
+      .source-pill {
+        background: rgba(255, 255, 255, 0.8);
+        border-color: #e8eeeb;
+      }
+      .composer-wrap {
+        isolation: isolate;
+      }
+      .chat .composer-wrap::before {
+        inset: auto;
+        top: -34px;
+        bottom: -110px;
+        left: calc(50% - 50vw);
+        right: calc(50% - 50vw);
+        background: rgba(250, 250, 250, 0.85);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        mask-image: linear-gradient(
+          to top,
+          #fafafa 72%,
+          rgba(250, 250, 250, 0)
+        );
+        -webkit-mask-image: linear-gradient(
+          to top,
+          #fafafa 72%,
+          rgba(250, 250, 250, 0)
+        );
+      }
+      .user {
+        color: var(--ink);
+        background: #edf3f0;
+        border: 1px solid #e5ede8;
+      }
+      .answer {
+        color: #334155;
+      }
+      .answer a {
+        color: var(--ink);
+        text-decoration-color: #cbddd4;
+        transition:
+          color 0.2s,
+          text-decoration-color 0.2s;
+      }
+      .answer a:hover {
+        color: var(--emerald-deep);
+        text-decoration-color: var(--emerald);
+      }
+      .overview-callout {
+        margin: 22px 0 26px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--emerald);
+        border-radius: 4px 17px 17px 4px;
+        padding: 20px 23px;
+        box-shadow: var(--lift);
+        animation: focus-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      .overview-callout .briefing-heading {
+        margin: 0 0 10px;
+        color: var(--emerald-deep);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+      }
+      .overview-callout p:last-child {
+        margin-bottom: 0;
+      }
+      .stream-line,
+      .source-row-entry {
+        animation: focus-reveal 0.6s var(--reveal-delay, 0s)
+          cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      @keyframes focus-reveal {
+        from {
+          opacity: 0;
+          filter: blur(4px);
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          filter: blur(0);
+          transform: translateY(0);
+        }
+      }
+      .answer-summary {
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        margin: 18px 0 24px;
+        padding: 13px 15px;
+        background: #f1f6f3;
+        border: 1px solid #e3ebe7;
+        border-radius: 16px;
+      }
+      .answer-summary .sentiment-breakdown {
+        flex: none;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+      }
+      .answer-summary .sentiment-pill {
+        font-size: 9px;
+        padding: 3px 7px;
+        text-align: center;
+      }
+      .answer-summary .framing-contrast {
+        flex: 1;
+        margin: 0;
+        gap: 12px;
+        min-width: 0;
+      }
+      .answer-summary .framing-ring {
+        width: 70px;
+        min-width: 70px;
+      }
+      .answer-summary .framing-ring svg {
+        width: 70px;
+        height: 70px;
+      }
+      .answer-summary .framing-center strong {
+        font-size: 17px;
+      }
+      .answer-summary .framing-center small {
+        display: none;
+      }
+      .answer-summary .framing-detail > strong {
+        font-size: 10px;
+        color: #475569;
+      }
+      .answer-summary .framing-detail > p {
+        font-size: 9px;
+        line-height: 1.4;
+      }
+      .answer-summary .framing-outlets {
+        gap: 4px;
+        margin-top: 5px;
+      }
+      .answer-summary .outlet-chip {
+        font: inherit;
+        font-size: 9px;
+        margin: 0;
+        border: 1px solid transparent;
+        border-radius: 20px;
+        padding: 3px 7px;
+        line-height: 1.5;
+        transition:
+          transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+          box-shadow 0.25s;
+        cursor: pointer;
+      }
+      .answer-summary .outlet-chip:hover:enabled {
+        transform: translateY(-1px);
+        border-color: #b8dacb;
+        box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
+      }
+      .outlet-chip:disabled {
+        cursor: default;
+        opacity: 0.7;
+      }
+      .summary-caption {
+        margin: 0 !important;
+        font-size: 11px;
+      }
+      .answer-sources {
+        border-color: var(--line);
+        padding-top: 10px;
+      }
+      .answer-sources .narrative-stories {
+        list-style: none;
+        padding: 0;
+        margin: 12px 0;
+      }
+      .answer-sources .source-row-entry {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 11px 10px;
+        margin: 0 0 5px;
+        border-radius: 12px;
+        scroll-margin-top: 100px;
+      }
+      .source-content {
+        min-width: 0;
+        flex: 1;
+        line-height: 1.7;
+      }
+      .source-content > a {
+        font-size: 13px;
+      }
+      .source-content .source-caption {
+        display: table;
+        margin: 5px 0 0;
+        padding: 2px 7px;
+        font-size: 9px;
+        line-height: 1.5;
+      }
+      .publisher-monogram {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--brand-tint);
+        color: var(--brand-ink);
+        border: 1px solid rgba(15, 23, 42, 0.04);
+        font-size: 10px;
+        font-weight: 650;
+        letter-spacing: -0.3px;
+        margin-top: 2px;
+      }
+      .source-row-entry {
+        position: relative;
+        isolation: isolate;
+      }
+      .source-highlight::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
+        animation: publisher-pulse 1.9s ease-out both;
+      }
+      @keyframes publisher-pulse {
+        0%,
+        55% {
+          background: #ecfdf5;
+          box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.23);
+        }
+        100% {
+          background: transparent;
+          box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+        }
+      }
+      .source-row-entry:focus-visible {
+        outline: 2px solid var(--emerald);
+        outline-offset: 3px;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .composer-controls {
+        min-width: 0;
+        flex: 1;
+      }
+      .mode-switch {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        width: 304px;
+        max-width: 100%;
+        padding: 3px;
+        border: 1px solid #e0e9e4;
+        background: #f1f5f3;
+        border-radius: 22px;
+        isolation: isolate;
+      }
+      .mode-slider {
+        position: absolute;
+        z-index: -1;
+        top: 3px;
+        bottom: 3px;
+        left: 3px;
+        width: calc(50% - 3px);
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
+        transform: translateX(0);
+        transition:
+          transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 0.3s;
+      }
+      .mode-switch[data-mode="ai_brief"] .mode-slider {
+        transform: translateX(100%);
+        border-color: #b3e5d0;
+      }
+      .mode-switch button,
+      .mode-switch .mode-toggle[aria-pressed] {
+        border: 0;
+        background: transparent;
+        padding: 7px 5px;
+        color: #84948d;
+        font-size: 10px;
+        border-radius: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        cursor: pointer;
+        transform: none;
+        white-space: nowrap;
+      }
+      .mode-switch button[aria-pressed="true"] {
+        color: var(--ink);
+      }
+      .mode-switch .mode-toggle[aria-pressed="true"] {
+        color: var(--emerald-deep);
+      }
+      .mode-switch small {
+        font-size: 8px;
+      }
+      .ai-indicator {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #94a3b8;
+        transition:
+          background 0.3s,
+          box-shadow 0.3s;
+      }
+      .mode-switch[data-mode="ai_brief"] .ai-indicator {
+        background: var(--emerald);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+      }
+      .mode-switch button:active {
+        transform: scale(0.97);
+      }
+      .positive {
+        color: #059669;
+        background: #ecfdf5;
+      }
+      .neutral {
+        color: #475569;
+        background: #f1f5f9;
+      }
+      .negative {
+        color: #e11d48;
+        background: #fff1f2;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline-color: var(--emerald);
+      }
+      @media (max-width: 640px) {
+        .mode-switch {
+          width: 270px;
+        }
+        .mode-switch button,
+        .mode-switch .mode-toggle[aria-pressed] {
+          font-size: 9px;
+          padding: 7px 4px;
+        }
+        .mode-switch small {
+          font-size: 7px;
+        }
+        .composer-bottom {
+          align-items: flex-end;
+        }
+        .answer-summary {
+          padding: 11px;
+          gap: 10px;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .answer-summary .sentiment-breakdown {
+          flex-direction: row;
+        }
+        .overview-callout {
+          padding: 16px;
+        }
+        .answer-sources .source-row-entry {
+          gap: 9px;
+          padding: 10px 6px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .stream-line,
+        .source-row-entry,
+        .overview-callout {
+          animation: none;
+          filter: none;
+          transform: none;
+          opacity: 1;
+        }
+        .mode-slider,
+        body::before {
+          transition: none;
+        }
+        .source-highlight::after {
+          animation: none !important;
+          background: #ecfdf5;
+          box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span
+        id="updated-at"
+        class="updated-at"
+        title="Last completed scrape cycle, UTC"
+        >Waiting for first refresh</span
+      >
+      <div class="hardware-wrap">
+        <button
+          id="hardware"
+          class="quiet hardware"
+          aria-describedby="hardware-card"
+        >
+          Razer GTX 1060
+        </button>
+        <section
+          id="hardware-card"
+          class="hardware-card"
+          aria-label="Live server telemetry"
+        >
+          <strong>Local compute, live</strong>
+          <p>Core i7-8750H · Razer laptop</p>
+          <dl id="telemetry-values"></dl>
+          <button
+            id="open-trends"
+            class="telemetry-action"
+            type="button"
+            aria-controls="trends-drawer"
+            aria-keyshortcuts="Shift+T"
+          >
+            Open Live Sources &amp; Trends <kbd>Shift + T</kbd>
+          </button>
+        </section>
+      </div>
+    </header>
+    <section class="landing">
+      <div class="eyebrow">An old Razer. A new purpose.</div>
+      <h1><span>Ask </span><span>us </span><span>anything.</span></h1>
+      <p class="subtitle">
+        Tech, regional news and sport. Local AI. A retired gaming laptop,
+        working around the clock.<br />Built on Ubuntu. Reached from Fedora,
+        over LAN and Tailscale.
+      </p>
+    </section>
+    <main
+      id="thread"
+      class="thread"
+      aria-live="polite"
+      aria-label="Conversation"
+    ></main>
+    <section class="composer-wrap">
+      <form id="composer" class="composer">
+        <textarea
+          id="question"
+          rows="2"
+          maxlength="1000"
+          aria-label="Ask about markets and technology"
+          placeholder="What would you like to explore?"
+        ></textarea>
+        <div class="composer-bottom">
+          <div class="composer-controls">
+            <input type="hidden" id="sentiment" value="" />
+            <div class="perspective-wrap">
+              <button
+                id="perspective-button"
+                class="filter perspective-button"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span id="perspective-label">All perspectives</span
+                ><span aria-hidden="true">⌄</span>
+              </button>
+              <div
+                id="perspective-menu"
+                class="perspective-menu"
+                role="menu"
+                aria-label="Perspectives"
+                hidden
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="true"
+                  data-value=""
+                >
+                  <i class="perspective-dot all"></i>All perspectives</button
+                ><button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  data-value="positive"
+                  class="positive"
+                >
+                  <i class="perspective-dot"></i>Positive</button
+                ><button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  data-value="neutral"
+                  class="neutral"
+                >
+                  <i class="perspective-dot"></i>Neutral</button
+                ><button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked="false"
+                  data-value="negative"
+                  class="negative"
+                >
+                  <i class="perspective-dot"></i>Negative
+                </button>
+              </div>
+            </div>
+            <div
+              class="mode-switch"
+              role="group"
+              aria-label="Response mode"
+              data-mode="instant"
+            >
+              <span class="mode-slider" aria-hidden="true"></span>
+              <button
+                id="instant-mode"
+                type="button"
+                aria-pressed="true"
+                title="Hybrid retrieval and neural reranking, without generative synthesis."
+              >
+                Instant Brief
+              </button>
+              <button
+                id="mode-toggle"
+                type="button"
+                class="mode-toggle"
+                aria-pressed="false"
+                title="Local Qwen on the GTX 1060, with verified source links and a fallback when busy."
+              >
+                <i class="ai-indicator" aria-hidden="true"></i>AI Synthesis
+                <small>(GTX 1060)</small>
+              </button>
+            </div>
+            <button id="new-chat" type="button" class="quiet new-chat">
+              New chat
+            </button>
+          </div>
+          <button
+            id="send"
+            class="send"
+            type="submit"
+            aria-label="Send message"
+          >
+            <svg
+              class="send-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M12 20V4M5 11l7-7 7 7"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </form>
+      <div class="suggestion-controls">
+        <div id="suggestions" class="suggestions" aria-live="polite"></div>
+        <button id="reshuffle" class="quiet reshuffle">
+          <span aria-hidden="true">↻</span> Reshuffle
+        </button>
+      </div>
+      <section class="feed-directory" aria-label="Live feed directory">
+        <div class="directory-heading">
+          <div class="directory-label">Gathered locally, every 300 seconds</div>
+          <button
+            id="refresh-sources"
+            class="source-refresh"
+            aria-label="Refresh source counts"
+            title="Refresh source counts"
+            type="button"
+          >
+            ↻
+          </button>
+        </div>
+        <div
+          id="landing-sources"
+          class="source-marquee"
+          aria-label="Gathered source counts"
+        >
+          <div class="marquee-row">
+            <div class="marquee-track marquee-left">
+              <div class="marquee-group"></div>
+              <div class="marquee-group" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="marquee-row">
+            <div class="marquee-track marquee-right">
+              <div class="marquee-group"></div>
+              <div class="marquee-group" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <p class="footnote">
+        A second life for a spare laptop. No cloud inference bill.
+      </p>
+    </section>
+    <dialog id="trends-drawer" aria-labelledby="drawer-title">
+      <div class="drawer-heading">
+        <h2 id="drawer-title">Live Sources &amp; Trends</h2>
+        <button id="close-trends" class="quiet" aria-label="Close analytics">
+          ✕
+        </button>
+      </div>
+      <div class="compact-summary">
+        <p class="drawer-sub">
+          Core i7-8750H · 16 GB DDR4<br />GTX 1060 6 GB · Ubuntu headless
+        </p>
+        <div class="inline-stats">
+          <span>Gathered <b id="total-articles">0</b></span
+          ><span>Enriched <b id="total-enriched">0</b></span>
+        </div>
+      </div>
+      <nav
+        id="source-filters"
+        class="source-filters"
+        aria-label="Filter sources"
+      >
+        <button class="active" data-category="All">All</button
+        ><button data-category="Tech/AI">Tech/AI</button
+        ><button data-category="Pakistan">Pakistan</button
+        ><button data-category="World">World</button
+        ><button data-category="Sports">Sports</button>
+      </nav>
+      <section class="feed-directory" aria-label="Source counts">
+        <div id="drawer-sources" class="source-row"></div>
+      </section>
+      <p id="analytics-status" class="drawer-sub" role="status"></p>
+      <div class="compact-charts">
+        <section>
+          <h3>Sentiment by source</h3>
+          <div class="chartbox">
+            <canvas
+              id="source-chart"
+              aria-label="Sentiment distribution by source"
+              role="img"
+            ></canvas>
+          </div>
+        </section>
+        <section>
+          <h3>Ingestion velocity</h3>
+          <div class="chartbox">
+            <canvas
+              id="hour-chart"
+              aria-label="Hourly article volume and sentiment"
+              role="img"
+            ></canvas>
+          </div>
+        </section>
+      </div>
+      <h3>Top entities</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Entity</th>
+              <th>Mentions</th>
+              <th>Sentiment</th>
+              <th>Latest headline</th>
+            </tr>
+          </thead>
+          <tbody id="entity-table"></tbody>
+        </table>
+      </div>
+    </dialog>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let charts = [],
+        busy = false,
+        session = 0,
+        controller = null,
+        feedList = [];
+      let responseMode = "instant",
+        lastFeedStamp = null;
+      let sourceFilter = "All",
+        suggestionPool = [],
+        suggestionOffset = 0;
+      const reduced = () =>
+        matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function node(tag, cls, text) {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (text !== undefined) el.textContent = text;
+        return el;
+      }
+      async function get(url, signal) {
+        const r = await fetch(url, { signal });
+        if (!r.ok) {
+          let detail;
+          try {
+            detail = (await r.json()).detail;
+          } catch {}
+          throw Error(
+            typeof detail === "string"
+              ? detail
+              : `The intelligence service returned ${r.status}. Please try again.`,
+          );
+        }
+        return r.json();
+      }
+      function scrollThread() {
+        requestAnimationFrame(() =>
+          window.scrollTo({
+            top: document.body.scrollHeight,
+            behavior: reduced() ? "auto" : "smooth",
+          }),
+        );
+      }
+      function resize() {
+        const q = $("question");
+        q.style.height = "auto";
+        q.style.height = Math.min(q.scrollHeight, 160) + "px";
+        if (document.body.classList.contains("chat")) {
+          const height = $("composer").offsetHeight;
+          $("thread").style.marginBottom = height + 95 + "px";
+          q.closest(".composer-wrap").style.top =
+            `calc(100% - ${height + 52}px)`;
+        }
+      }
+      function safeLink(value) {
+        try {
+          const u = new URL(value);
+          return ["http:", "https:"].includes(u.protocol) ? u.href : null;
+        } catch {
+          return null;
+        }
+      }
+      function countUp(el, value) {
+        if (Number(el.dataset.value) === value) {
+          el.textContent = Number(value).toLocaleString();
+          return;
+        }
+        const previous = Number(el.dataset.value || 0);
+        el.dataset.value = value;
+        if (reduced()) {
+          el.textContent = Number(value).toLocaleString();
+          return;
+        }
+        const start = performance.now();
+        function frame(now) {
+          if (Number(el.dataset.value) !== value) return;
+          const progress = Math.min((now - start) / 700, 1);
+          el.textContent = Math.round(
+            previous + (value - previous) * (1 - (1 - progress) ** 3),
+          ).toLocaleString();
+          if (progress < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      function paintFeeds(target) {
+        if (target === "landing-sources") {
+          const middle = Math.ceil(feedList.length / 2);
+          const halves = [feedList.slice(0, middle), feedList.slice(middle)];
+          $(target)
+            .querySelectorAll(".marquee-row")
+            .forEach((row, index) => {
+              row
+                .querySelectorAll(".marquee-group")
+                .forEach((group) =>
+                  paintFeedGroup(group, halves[index], false),
+                );
+            });
+          return;
+        }
+        paintFeedGroup($(target), feedList, true);
+      }
+      function paintFeedGroup(parent, feeds, filterCategory) {
+        const existing = new Map(
+          [...parent.children].map((el) => [el.dataset.id, el]),
+        );
+        const active = new Set(feeds.map((feed) => feed.id));
+        for (const pill of parent.children)
+          if (!active.has(pill.dataset.id)) pill.remove();
+        feeds.forEach((feed, i) => {
+          let pill = existing.get(feed.id);
+          if (!pill) {
+            pill = node("span", "source-pill");
+            pill.dataset.id = feed.id;
+            pill.style.setProperty("--delay", Math.min(i * 0.045, 0.4) + "s");
+            pill.append(
+              node("span", "", feed.short_name),
+              node("span", "feed-count", "0"),
+            );
+            parent.append(pill);
+          }
+          pill.hidden = filterCategory && !matchesCategory(feed.category);
+          pill.title = `${feed.name}: ${feed.articles} gathered, ${feed.enriched} enriched`;
+          countUp(pill.querySelector(".feed-count"), feed.articles);
+        });
+      }
+      async function sources() {
+        try {
+          const payload = await get("/sources");
+          feedList = payload.sources;
+          paintFeeds("landing-sources");
+          paintFeeds("drawer-sources");
+          document.querySelector(".directory-label").textContent =
+            `Gathered locally, every ${payload.poll_interval_seconds} seconds`;
+          countUp(
+            $("total-articles"),
+            feedList.reduce((s, f) => s + f.articles, 0),
+          );
+          countUp(
+            $("total-enriched"),
+            feedList.reduce((s, f) => s + f.enriched, 0),
+          );
+        } catch {
+          document.querySelector(".directory-label").textContent =
+            "Source counts temporarily unavailable";
+        }
+      }
+      async function streamText(el, text, current) {
+        if (current !== session) return;
+        const chunks = text.match(/\S+\s*/g) || [];
+        if (reduced()) {
+          el.textContent = text;
+          return;
+        }
+        for (let i = 0; i < chunks.length; i += 3) {
+          if (current !== session) return;
+          el.append(document.createTextNode(chunks.slice(i, i + 3).join("")));
+          if (i % 18 === 0) scrollThread();
+          await new Promise((resolve) => setTimeout(resolve, 18));
+        }
+      }
+      function framingRing(data) {
+        const panel = node("aside", "framing-contrast"),
+          ring = node("div", "framing-ring");
+        panel.setAttribute("aria-label", data.title + ": " + data.basis);
+        const ns = "http://www.w3.org/2000/svg",
+          svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 120 120");
+        const colors = {
+          positive: "#059669",
+          neutral: "#64748B",
+          negative: "#E11D48",
+        };
+        let offset = 0;
+        for (const item of data.ring || []) {
+          if (!item.count) continue;
+          const arc = document.createElementNS(ns, "circle"),
+            title = document.createElementNS(ns, "title");
+          for (const [key, value] of Object.entries({
+            cx: 60,
+            cy: 60,
+            r: 46,
+            fill: "none",
+            stroke: colors[item.label],
+            "stroke-width": 9,
+            pathLength: 100,
+            "stroke-dasharray": `${item.percentage} ${100 - item.percentage}`,
+            "stroke-dashoffset": 100 - offset,
+            transform: "rotate(-90 60 60)",
+          }))
+            arc.setAttribute(key, value);
+          title.textContent = `${item.label}: ${item.count} of ${data.total} retrieved articles (${item.percentage.toFixed(1)}%)`;
+          arc.append(title);
+          svg.append(arc);
+          const finalOffset = -offset;
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              arc.setAttribute("stroke-dashoffset", finalOffset),
+            ),
+          );
+          offset += item.percentage;
+        }
+        const center = node("div", "framing-center");
+        center.append(
+          node("strong", "", data.dominant_percent + "%"),
+          node("small", "", "dominant tone"),
+        );
+        ring.append(svg, center);
+        const detail = node("div", "framing-detail"),
+          outlets = node("div", "framing-outlets");
+        detail.append(
+          node("strong", "", data.title),
+          node("p", "", data.basis),
+        );
+        for (const outlet of data.outlets || [])
+          for (const label of ["positive", "neutral", "negative"]) {
+            if (!outlet.counts[label]) continue;
+            const chip = node(
+              "button",
+              "inline-meta outlet-chip " + label,
+              `${outlet.name} · ${label} (${outlet.counts[label]})`,
+            );
+            chip.type = "button";
+            chip.disabled = true;
+            chip.dataset.publisher = publisherIdentity(outlet.source).id;
+            chip.dataset.sentiment = label;
+            chip.title =
+              "Source navigation becomes available when the answer finishes.";
+            chip.onclick = () =>
+              highlightOutlet(
+                panel.closest(".answer"),
+                chip.dataset.publisher,
+                label,
+              );
+            outlets.append(chip);
+          }
+        detail.append(outlets);
+        panel.append(ring, detail);
+        return panel;
+      }
+      let sourceDirectoryCounter = 0;
+      function publisherIdentity(value) {
+        const feed = feedList.find(
+          (feed) =>
+            feed.id === value ||
+            feed.name.toLowerCase() === String(value).toLowerCase(),
+        );
+        const id =
+          feed?.id ||
+          String(value)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "_");
+        const brands = {
+          bbc_world: ["BBC", "#334155", "#F1F5F9"],
+          bbc_sport: ["BBC", "#334155", "#F1F5F9"],
+          dawn: ["DW", "#1E40AF", "#EFF6FF"],
+          dawn_sport: ["DW", "#1E40AF", "#EFF6FF"],
+          al_jazeera: ["AJ", "#92400E", "#FFFBEB"],
+          hackernews: ["HN", "#C2410C", "#FFF7ED"],
+          nvidia_developer: ["NV", "#166534", "#F0FDF4"],
+          nyt_world: ["NYT", "#334155", "#F1F5F9"],
+          techcrunch: ["TC", "#059669", "#ECFDF5"],
+          middle_east_eye: ["MEE", "#0F766E", "#F0FDFA"],
+          middle_east_monitor: ["MEM", "#0F766E", "#F0FDFA"],
+        };
+        const name = feed?.name || String(value).replaceAll("_", " ");
+        const palettes = [
+          ["#047857", "#ECFDF5"],
+          ["#0369A1", "#F0F9FF"],
+          ["#6D28D9", "#F5F3FF"],
+          ["#9A3412", "#FFF7ED"],
+        ];
+        let hash = 0;
+        for (const char of id)
+          hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+        const fallback = palettes[hash % palettes.length],
+          brand = brands[id] || [
+            name
+              .split(/\s+/)
+              .map((word) => word[0])
+              .slice(0, 3)
+              .join("")
+              .toUpperCase(),
+            ...fallback,
+          ];
+        return { id, name, code: brand[0], ink: brand[1], tint: brand[2] };
+      }
+      function highlightOutlet(answer, publisher, sentiment) {
+        if (!answer) return;
+        const matches = [
+          ...answer.querySelectorAll(".source-row-entry"),
+        ].filter(
+          (row) =>
+            row.dataset.publisher === publisher &&
+            row.dataset.sentiment === sentiment,
+        );
+        if (!matches.length) return;
+        for (const row of matches) {
+          row.classList.remove("source-highlight");
+          void row.offsetWidth;
+          row.classList.add("source-highlight");
+          setTimeout(() => row.classList.remove("source-highlight"), 2000);
+        }
+        matches[0].scrollIntoView({
+          behavior: reduced() ? "auto" : "smooth",
+          block: "center",
+        });
+        matches[0].focus({ preventScroll: true });
+        answer.querySelector(".source-status").textContent =
+          `${matches.length} matching ${sentiment} article${matches.length === 1 ? "" : "s"} highlighted.`;
+      }
+      function briefingSummary(briefing) {
+        const bar = node("section", "answer-summary"),
+          badges = node("div", "sentiment-breakdown");
+        bar.setAttribute("aria-label", "Retrieved coverage summary");
+        for (const label of ["positive", "neutral", "negative"])
+          badges.append(
+            node(
+              "span",
+              "sentiment-pill " + label,
+              `${briefing.sentiments[label]} ${label}`,
+            ),
+          );
+        bar.append(badges);
+        if (briefing.framing_contrast)
+          bar.append(framingRing(briefing.framing_contrast));
+        else
+          bar.append(
+            node(
+              "p",
+              "summary-caption",
+              `${briefing.source_count} outlet${briefing.source_count === 1 ? "" : "s"} in the retrieved reporting.`,
+            ),
+          );
+        return bar;
+      }
+      function renderSources(answer, rows) {
+        answer.querySelector(".answer-sources")?.remove();
+        const section = node("section", "answer-sources"),
+          list = node("ul", "narrative-stories");
+        section.id = "answer-sources-" + ++sourceDirectoryCounter;
+        section.append(node("h3", "", "Sources"));
+        const ids = new Set(),
+          urls = new Set();
+        for (const row of rows) {
+          const href = safeLink(row.url);
+          if (!href) continue;
+          const canonical = new URL(href);
+          canonical.hash = "";
+          for (const key of [...canonical.searchParams.keys()])
+            if (key.startsWith("utm_") || ["fbclid", "gclid"].includes(key))
+              canonical.searchParams.delete(key);
+          const key = canonical.href.replace(/\/$/, ""),
+            id = row.article_id ?? row.id;
+          if (ids.has(id) || urls.has(key)) continue;
+          ids.add(id);
+          urls.add(key);
+          const item = node("li", "source-row-entry"),
+            link = node("a", "", row.title);
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const publisher = publisherIdentity(row.source),
+            monogram = node("span", "publisher-monogram", publisher.code),
+            content = node("div", "source-content");
+          item.dataset.publisher = publisher.id;
+          item.dataset.sentiment = row.sentiment_label;
+          item.dataset.articleId = id;
+          item.tabIndex = -1;
+          item.style.setProperty(
+            "--reveal-delay",
+            `${Math.min(list.children.length * 0.045, 0.35)}s`,
+          );
+          monogram.setAttribute("aria-hidden", "true");
+          monogram.style.setProperty("--brand-ink", publisher.ink);
+          monogram.style.setProperty("--brand-tint", publisher.tint);
+          content.append(
+            link,
+            node(
+              "span",
+              "source-caption inline-meta " + row.sentiment_label,
+              `${publisher.name} · ${row.sentiment_label}`,
+            ),
+          );
+          item.append(monogram, content);
+          list.append(item);
+        }
+        const status = node("p", "source-status visually-hidden");
+        status.setAttribute("role", "status");
+        section.append(list, status);
+        answer.append(section);
+        for (const chip of answer.querySelectorAll(".outlet-chip")) {
+          chip.disabled = false;
+          chip.setAttribute("aria-controls", section.id);
+          chip.title = "Show matching articles in Sources";
+        }
+      }
+      async function renderSynthesis(answer, payload, entities, current) {
+        answer.replaceChildren(
+          node(
+            "p",
+            "mode-note",
+            "AI Synthesis: checking shared facts in retrieved reporting.",
+          ),
+        );
+        answer.append(briefingSummary(payload.briefing));
+        let sectionTarget = answer;
+        let completed = false,
+          fellBack = false;
+        const fallback = async (note) => {
+          if (current !== session) return;
+          fellBack = true;
+          await renderNarrative(
+            answer,
+            payload.articles,
+            entities,
+            current,
+            payload.briefing,
+          );
+          answer.prepend(node("p", "mode-note", note));
+        };
+        try {
+          const response = await fetch(payload.stream_url, {
+            signal: controller.signal,
+          });
+          if (!response.ok) throw Error("Synthesis stream unavailable");
+          const reader = response.body.getReader(),
+            decoder = new TextDecoder();
+          let buffer = "";
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (current !== session) {
+              await reader.cancel();
+              return;
+            }
+            buffer += decoder
+              .decode(value, { stream: true })
+              .replaceAll("\r", "");
+            let split;
+            while ((split = buffer.indexOf("\n\n")) >= 0) {
+              const frame = buffer.slice(0, split);
+              buffer = buffer.slice(split + 2);
+              const data = frame
+                .split("\n")
+                .find((line) => line.startsWith("data: "));
+              if (!data) continue;
+              const message = JSON.parse(data.slice(6));
+              if (message.event === "status")
+                answer.firstChild.textContent = message.note;
+              if (message.event === "section") {
+                sectionTarget = answer;
+                if (message.title === "Overview") {
+                  sectionTarget = node("section", "overview-callout");
+                  answer.append(sectionTarget);
+                }
+                sectionTarget.append(
+                  node("h3", "briefing-heading", message.title),
+                );
+              }
+              if (message.event === "sentence") {
+                const p = node("p", "stream-line");
+                sectionTarget.append(p);
+                for (const segment of message.segments || [
+                  { type: "text", text: message.claim },
+                ]) {
+                  if (segment.type === "text") {
+                    const span = node("span", "");
+                    p.append(span);
+                    await streamText(span, segment.text, current);
+                  } else {
+                    const url = safeLink(segment.url);
+                    if (!url) continue;
+                    const link = node("a", "inline-citation", segment.source);
+                    link.href = url;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.title = segment.title;
+                    p.append(
+                      document.createTextNode(" "),
+                      link,
+                      document.createTextNode(" "),
+                    );
+                  }
+                }
+                scrollThread();
+              }
+              if (message.event === "fallback") await fallback(message.note);
+              if (message.event === "done") {
+                completed = true;
+                renderSources(answer, message.sources || payload.articles);
+                answer.firstChild.textContent =
+                  "AI Synthesis: consensus overview and attributed details.";
+              }
+            }
+          }
+          if (!completed && !fellBack && current === session)
+            await fallback(
+              "Local synthesis ended before verification. Showing Instant Brief.",
+            );
+        } catch (error) {
+          if (error.name !== "AbortError")
+            await fallback(
+              "Local synthesis was interrupted. Showing Instant Brief.",
+            );
+        }
+      }
+      async function renderNarrative(
+        answer,
+        rows,
+        entities,
+        current,
+        briefing = {},
+      ) {
+        answer.replaceChildren();
+        if (!rows.length) {
+          const p = node("p", "stream-line");
+          answer.append(p);
+          await streamText(
+            p,
+            "No relevant stories matched this perspective yet. Try a broader question or another sentiment.",
+            current,
+          );
+          return;
+        }
+        const counts = { positive: 0, neutral: 0, negative: 0 };
+        rows.forEach((r) => counts[r.sentiment_label]++);
+        const sourceCount = new Set(rows.map((r) => r.source)).size;
+        const intro = node("p", "stream-line");
+        answer.append(intro);
+        await streamText(
+          intro,
+          `Vantage found ${rows.length} relevant stories across ${sourceCount} sources in the Razer server's local index. The sentiment split is ${counts.positive} positive, ${counts.neutral} neutral and ${counts.negative} negative. Here's what the reporting covers:`,
+          current,
+        );
+        if (current !== session) return;
+        answer.append(
+          briefingSummary({
+            ...briefing,
+            sentiments: counts,
+            source_count: sourceCount,
+          }),
+        );
+        const list = node("ul", "narrative-stories");
+        answer.append(list);
+        for (const row of rows) {
+          if (current !== session) return;
+          const li = node("li", "stream-line"),
+            url = safeLink(row.url),
+            link = node(url ? "a" : "span", "");
+          if (url) {
+            link.href = url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+          }
+          li.append(link);
+          list.append(li);
+          await streamText(link, row.title, current);
+          if (current !== session) return;
+          if (row.summary && row.summary !== row.title) {
+            const description = node("span", "");
+            li.append(
+              document.createTextNode(/[.!?]$/.test(row.title) ? " " : ". "),
+              description,
+            );
+            await streamText(description, row.summary, current);
+          }
+          const feed = feedList.find((f) => f.id === row.source);
+          li.append(
+            node(
+              "span",
+              "inline-meta " + row.sentiment_label,
+              `${feed?.name || row.source.replaceAll("_", " ")} · ${row.sentiment_label}`,
+            ),
+          );
+        }
+        if (entities.length && current === session) {
+          const p = node("p", "stream-line");
+          answer.append(p);
+          await streamText(
+            p,
+            "The most-mentioned organizations this week include " +
+              entities
+                .slice(0, 6)
+                .map((e) => `${e.entity} (${e.mentions} mentions)`)
+                .join(", ") +
+              ".",
+            current,
+          );
+        }
+        if (current === session) {
+          answer.append(
+            node(
+              "p",
+              "note",
+              "This reply summarizes retrieved feed text. Follow-up questions search independently. Vantage keeps the models and database on the Razer laptop.",
+            ),
+          );
+          renderSources(answer, rows);
+          scrollThread();
+        }
+      }
+      $("composer").onsubmit = async (event) => {
+        event.preventDefault();
+        const q = $("question").value.trim();
+        if (!q || busy) return;
+        const current = session;
+        busy = true;
+        controller = new AbortController();
+        document.body.classList.add("chat");
+        $("thread").append(node("div", "user", q));
+        const answer = node("section", "answer");
+        const thinking = node("div", "thinking");
+        const status = node(
+          "span",
+          "thinking-copy",
+          "Searching vector index...",
+        );
+        thinking.append(node("span", "thinking-orbit"), status);
+        answer.append(thinking);
+        $("thread").append(answer);
+        $("question").value = "";
+        $("send").disabled = true;
+        resize();
+        scrollThread();
+        const started = performance.now();
+        const timer = setTimeout(() => {
+          status.textContent = `Synthesizing across ${feedList.length || 23} live feeds...`;
+        }, 550);
+        try {
+          const sentiment = $("sentiment").value;
+          const [payload, entities] = await Promise.all([
+            get(
+              "/search?q=" +
+                encodeURIComponent(q) +
+                (sentiment ? "&sentiment=" + sentiment : "") +
+                "&mode=" +
+                responseMode,
+              controller.signal,
+            ),
+            /organizations|mentioned this week/i.test(q)
+              ? get("/entities?hours=168", controller.signal).catch(() => [])
+              : Promise.resolve([]),
+          ]);
+          if (current !== session) return;
+          clearTimeout(timer);
+          if (payload.mode_used === "ai_brief" && payload.stream_url)
+            await renderSynthesis(answer, payload, entities, current);
+          else {
+            await renderNarrative(
+              answer,
+              payload.articles,
+              entities,
+              current,
+              payload.briefing,
+            );
+            if (payload.status_note)
+              answer.prepend(node("p", "mode-note", payload.status_note));
+          }
+        } catch (error) {
+          if (current === session && error.name !== "AbortError") {
+            answer.replaceChildren(node("p", "error", error.message));
+          }
+        } finally {
+          clearTimeout(timer);
+          if (current === session) {
+            busy = false;
+            controller = null;
+            $("send").disabled = false;
+            $("question").focus();
+          }
+        }
+      };
+      $("question").oninput = resize;
+      $("question").onkeydown = (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          $("composer").requestSubmit();
+        }
+      };
+      $("new-chat").onclick = () => {
+        session++;
+        controller?.abort();
+        controller = null;
+        busy = false;
+        $("send").disabled = false;
+        $("question").value = "";
+        $("sentiment").value = "";
+        $("perspective-label").textContent = "All perspectives";
+        $("perspective-label").className = "";
+        $("perspective-menu").hidden = true;
+        $("perspective-button").setAttribute("aria-expanded", "false");
+        document
+          .querySelectorAll("#perspective-menu button")
+          .forEach((item) =>
+            item.setAttribute(
+              "aria-checked",
+              String(item.dataset.value === ""),
+            ),
+          );
+        setResponseMode("instant");
+        $("thread").replaceChildren();
+        document.body.classList.remove("chat");
+        $("question").closest(".composer-wrap").style.top = "";
+        $("question").style.height = "";
+        window.scrollTo(0, 0);
+        $("question").focus();
+      };
+      $("send").onpointermove = (e) => {
+        if (reduced()) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty(
+          "--mx",
+          (e.clientX - r.left - r.width / 2) * 0.16 + "px",
+        );
+        e.currentTarget.style.setProperty(
+          "--my",
+          (e.clientY - r.top - r.height / 2) * 0.16 + "px",
+        );
+      };
+      $("send").onpointerleave = (e) => {
+        e.currentTarget.style.setProperty("--mx", "0px");
+        e.currentTarget.style.setProperty("--my", "0px");
+      };
+      function matchesCategory(category) {
+        return (
+          sourceFilter === "All" ||
+          (sourceFilter === "Tech/AI" &&
+            ["Tech", "Markets"].includes(category)) ||
+          (sourceFilter === "World" && category === "World/Middle East") ||
+          category === sourceFilter
+        );
+      }
+      $("source-filters").onclick = (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        sourceFilter = button.dataset.category;
+        document
+          .querySelectorAll("#source-filters button")
+          .forEach((b) => b.classList.toggle("active", b === button));
+        paintFeeds("drawer-sources");
+      };
+      async function reshuffle() {
+        const button = $("reshuffle");
+        button.disabled = true;
+        button.classList.add("spinning");
+        const parent = $("suggestions");
+        parent.classList.add("leaving");
+        try {
+          if (suggestionOffset >= suggestionPool.length) {
+            const payload = await get("/suggestions");
+            suggestionPool = payload.suggestions;
+            suggestionOffset = 0;
+          }
+          await new Promise((resolve) =>
+            setTimeout(resolve, reduced() ? 0 : 150),
+          );
+          parent.replaceChildren();
+          suggestionPool
+            .slice(suggestionOffset, suggestionOffset + 3)
+            .forEach((suggestion, i) => {
+              const chip = node("button", "suggestion");
+              chip.append(node("span", "suggestion-label", suggestion.text));
+              chip.style.setProperty("--delay", i * 0.07 + "s");
+              chip.title = `${suggestion.source_count} sources · ${suggestion.category} · ${suggestion.dominant_sentiment}`;
+              chip.onclick = () => {
+                $("question").value = suggestion.text;
+                $("composer").requestSubmit();
+              };
+              parent.append(chip);
+            });
+          suggestionOffset += 3;
+          if (!parent.children.length)
+            parent.append(
+              node(
+                "span",
+                "note",
+                "No multi-source developing story clusters meet the 0.80 threshold in the last 12 hours yet.",
+              ),
+            );
+        } catch {
+          parent.replaceChildren(
+            node(
+              "span",
+              "note",
+              "Suggestions temporarily unavailable. Try Reshuffle again.",
+            ),
+          );
+        } finally {
+          parent.classList.remove("leaving");
+          button.disabled = false;
+          button.classList.remove("spinning");
+        }
+      }
+      $("perspective-button").onclick = () => {
+        const menu = $("perspective-menu");
+        menu.hidden = !menu.hidden;
+        $("perspective-button").setAttribute(
+          "aria-expanded",
+          String(!menu.hidden),
+        );
+        if (!menu.hidden) menu.querySelector("button").focus();
+      };
+      $("perspective-menu").onclick = (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const value = button.dataset.value;
+        $("sentiment").value = value;
+        $("perspective-label").textContent = value
+          ? button.textContent.trim()
+          : "All perspectives";
+        $("perspective-label").className = value;
+        document
+          .querySelectorAll("#perspective-menu button")
+          .forEach((item) =>
+            item.setAttribute("aria-checked", String(item === button)),
+          );
+        $("perspective-menu").hidden = true;
+        $("perspective-button").setAttribute("aria-expanded", "false");
+        $("perspective-button").focus();
+      };
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest(".perspective-wrap")) {
+          $("perspective-menu").hidden = true;
+          $("perspective-button").setAttribute("aria-expanded", "false");
+        }
+      });
+      $("perspective-menu").onkeydown = (event) => {
+        const items = [...$("perspective-menu").querySelectorAll("button")];
+        if (event.key === "Escape") {
+          $("perspective-menu").hidden = true;
+          $("perspective-button").setAttribute("aria-expanded", "false");
+          $("perspective-button").focus();
+        }
+        if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+          event.preventDefault();
+          const direction = event.key === "ArrowDown" ? 1 : -1;
+          items[
+            (items.indexOf(document.activeElement) + direction + items.length) %
+              items.length
+          ].focus();
+        }
+      };
+      function setResponseMode(mode) {
+        responseMode = mode;
+        document.querySelector(".mode-switch").dataset.mode = mode;
+        $("instant-mode").setAttribute(
+          "aria-pressed",
+          String(mode === "instant"),
+        );
+        $("mode-toggle").setAttribute(
+          "aria-pressed",
+          String(mode === "ai_brief"),
+        );
+        resize();
+      }
+      $("instant-mode").onclick = () => setResponseMode("instant");
+      $("mode-toggle").onclick = () => setResponseMode("ai_brief");
+      $("refresh-sources").onclick = async () => {
+        const button = $("refresh-sources");
+        button.disabled = true;
+        await sources();
+        button.disabled = false;
+      };
+      $("reshuffle").onclick = reshuffle;
+      async function health() {
+        try {
+          const h = await get("/health"),
+            g = h.gpu_worker;
+          if (h.last_refreshed_at && h.last_refreshed_at !== lastFeedStamp) {
+            lastFeedStamp = h.last_refreshed_at;
+            sources();
+          }
+          if (h.last_refreshed_at) {
+            const date = new Date(h.last_refreshed_at);
+            $("updated-at").textContent =
+              "Updated " + date.toISOString().slice(11, 19);
+            $("updated-at").title =
+              "Last completed scrape: " + date.toISOString() + " (UTC)";
+          }
+          const number = (value, digits = 0) =>
+            Number.isFinite(Number(value))
+              ? Number(value).toFixed(digits)
+              : "unavailable";
+          const values = [
+            ["GPU temperature", number(g.temp_c) + "°C"],
+            ["GPU utilization", number(g.gpu_util_pct) + "%"],
+            [
+              "VRAM",
+              number(g.vram_used_mb) + " / " + number(g.vram_total_mb) + " MB",
+            ],
+            ["GPU power", number(g.power_w, 1) + " W"],
+            ["CPU utilization", number(g.cpu_util_pct, 1) + "%"],
+            [
+              "System RAM",
+              number(g.ram_used_mb / 1024, 1) +
+                " / " +
+                number(g.ram_total_mb / 1024, 1) +
+                " GB",
+            ],
+            ["Enriched articles", Number(h.queue.done).toLocaleString()],
+            ["Pending queue", Number(h.queue.pending).toLocaleString()],
+            ["Worker throughput", number(g.docs_per_sec, 1) + " docs/sec"],
+          ];
+          $("telemetry-values").replaceChildren();
+          values.forEach(([label, value]) => {
+            $("telemetry-values").append(
+              node("dt", "", label),
+              node("dd", "", value),
+            );
+          });
+          $("hardware-card").classList.toggle("stale", h.stale.gpu_worker);
+        } catch {
+          $("telemetry-values").replaceChildren(
+            node("dt", "", "Telemetry temporarily unavailable"),
+          );
+        }
+      }
+      async function analytics() {
+        if (!$("trends-drawer").open) return;
+        try {
+          const [t, entities] = await Promise.all([
+            get("/trends"),
+            get("/entities?limit=8"),
+          ]);
+          $("analytics-status").textContent =
+            "Updated " + new Date().toLocaleTimeString();
+          $("entity-table").replaceChildren();
+          entities.forEach((e) => {
+            const tr = node("tr");
+            [
+              e.entity,
+              e.mentions,
+              Number(e.sentiment_score).toFixed(2),
+              e.latest_headline,
+            ].forEach((v) => tr.append(node("td", "", v)));
+            $("entity-table").append(tr);
+          });
+          if (typeof Chart === "undefined") {
+            $("analytics-status").textContent =
+              "Charts unavailable: could not load Chart.js. Entity data is available below.";
+            return;
+          }
+          charts.forEach((c) => c.destroy());
+          const labels = [...new Set(t.sources.map((s) => s.source))];
+          charts = [
+            new Chart($("source-chart"), {
+              type: "bar",
+              data: {
+                labels,
+                datasets: ["positive", "neutral", "negative"].map(
+                  (label, i) => ({
+                    label,
+                    backgroundColor: ["#82bca4", "#d8dde3", "#dfaaa3"][i],
+                    borderRadius: 3,
+                    data: labels.map(
+                      (source) =>
+                        t.sources.find(
+                          (s) =>
+                            s.source === source && s.sentiment_label === label,
+                        )?.count || 0,
+                    ),
+                  }),
+                ),
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                  x: { stacked: true, grid: { display: false } },
+                  y: { stacked: true, grid: { color: "#f3f3f3" } },
+                },
+                plugins: {
+                  legend: { position: "bottom", labels: { boxWidth: 8 } },
+                },
+              },
+            }),
+            new Chart($("hour-chart"), {
+              type: "line",
+              data: {
+                labels: t.hourly.map((h) => h.hour),
+                datasets: [
+                  {
+                    label: "Articles",
+                    data: t.hourly.map((h) => h.count),
+                    borderColor: "#8ca7b8",
+                    tension: 0.3,
+                    pointRadius: 2,
+                  },
+                  {
+                    label: "Sentiment",
+                    data: t.hourly.map((h) => h.sentiment),
+                    borderColor: "#8ebaa5",
+                    yAxisID: "sentiment",
+                    tension: 0.3,
+                    pointRadius: 2,
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                  x: { grid: { display: false } },
+                  y: { grid: { color: "#f3f3f3" } },
+                  sentiment: {
+                    position: "right",
+                    min: -1,
+                    max: 1,
+                    grid: { display: false },
+                  },
+                },
+                plugins: {
+                  legend: { position: "bottom", labels: { boxWidth: 8 } },
+                },
+              },
+            }),
+          ];
+        } catch (error) {
+          $("analytics-status").textContent = error.message;
+        }
+      }
+      function closeDrawer() {
+        const drawer = $("trends-drawer");
+        if (reduced()) {
+          drawer.close();
+          return;
+        }
+        drawer.classList.add("closing");
+        setTimeout(() => {
+          drawer.close();
+          drawer.classList.remove("closing");
+        }, 240);
+      }
+      function openTrends() {
+        if ($("trends-drawer").open) return;
+        $("trends-drawer").classList.remove("closing");
+        $("trends-drawer").showModal();
+        for (const id of ["total-articles", "total-enriched"]) {
+          $(id).dataset.value = "0";
+          $(id).textContent = "0";
+        }
+        paintFeeds("drawer-sources");
+        countUp(
+          $("total-articles"),
+          feedList.reduce((sum, feed) => sum + feed.articles, 0),
+        );
+        countUp(
+          $("total-enriched"),
+          feedList.reduce((sum, feed) => sum + feed.enriched, 0),
+        );
+        analytics();
+      }
+      $("open-trends").onclick = openTrends;
+      document.addEventListener("keydown", (event) => {
+        if (
+          !event.shiftKey ||
+          event.key.toLowerCase() !== "t" ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          event.repeat
+        )
+          return;
+        if (
+          event.target.closest(
+            "input,textarea,select,[contenteditable]:not([contenteditable='false'])",
+          )
+        )
+          return;
+        event.preventDefault();
+        openTrends();
+      });
+      $("close-trends").onclick = closeDrawer;
+      $("trends-drawer").addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeDrawer();
+      });
+      health();
+      sources();
+      reshuffle();
+      setInterval(health, 5000);
+
+      setInterval(analytics, 60000);
+      window.addEventListener("resize", resize);
+    </script>
+  </body>
+</html>

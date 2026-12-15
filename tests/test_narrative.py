@@ -1,4 +1,4 @@
-from api.narrative import summary_snippet, format_article
+from services.api.services.narrative import summary_snippet, format_article
 
 
 def test_summary_removes_markup_and_prohibited_punctuation():

@@ -8,16 +8,18 @@ for the first start and the occasional day when a feed or container needs attent
 
 ## First start
 
-Have Docker Engine, Compose and NVIDIA Container Toolkit working first. The
-[server guide](razer-server-setup.md#give-docker-access-to-cuda) has the GPU
-passthrough check. A host Python environment is optional; the containers carry it.
+For the CPU and GPU quickstarts, start with [SETUP.md](../SETUP.md).
+
+For the simplest start, use Docker Engine and Compose. The base stack runs on CPU.
+For GPU inference, install NVIDIA Container Toolkit and use the GPU overlay described
+in [SETUP.md](../SETUP.md) and the [server guide](razer-server-setup.md#give-docker-access-to-cuda).
 
 From a fresh checkout:
 
 ```bash
-git clone https://github.com/muneeb-anjum0/market-pulse-engine.git
-cd market-pulse-engine
-test -e .env || cp .env.example .env
+git clone https://github.com/muneeb-anjum0/vantage.git
+cd vantage
+cp .env.example .env
 chmod 600 .env
 ```
 
@@ -47,6 +49,16 @@ On another host, use its own address. The API binds to `0.0.0.0:8000`, with no
 application login; keep access on a trusted private network. Interactive API docs
 are at `/docs`, with the schema at `/openapi.json`.
 
+
+## Project layout
+
+- `services/api/` contains FastAPI routes, database access, retrieval services and the static interface.
+- `services/worker/` contains model loading, enrichment, GPU governance and private inference routes.
+- `services/scraper/` contains the YAML-backed registry, feed fetcher and parsers.
+- `services/shared/` contains entity cleanup, evidence formatting and database schema support.
+- `infra/` contains PostgreSQL initialization, idempotent migrations, feed settings and optional systemd units.
+- `tests/` contains API, feed, retrieval, synthesis, UI and worker checks.
+
 ## Configuration
 
 Defaults below come from [.env.example](../.env.example). Database credentials are
@@ -65,17 +77,18 @@ rotate the password of an already initialized PostgreSQL role.
 | `EMBEDDING_MODEL` | `BAAI/bge-base-en-v1.5` | Must preserve the schema's 768 dimensions |
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected three-label sentiment model |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
-| `RERANKER_MODEL` | `BAAI/bge-reranker-base` | GPU scorer with CPU fallback |
+| `RERANKER_MODEL` | `BAAI/bge-reranker-base` | Scorer runs in the worker on CUDA or CPU |
 | `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | Optional on-demand NF4 synthesis |
 | `WORKER_URL` | `http://gpu-worker:8001` | Private worker service, not a published port |
 | `SYNTHESIS_TOKEN` | `change-me` | Shared private-service secret; replace it |
 | `SEARCH_MIN_RERANK_SCORE` | `0.0` | Minimum relevance logit before sentiment selection |
 | `SEARCH_MIN_SIMILARITY` | `0.35` | Minimum cosine similarity before sentiment selection |
+| `SEARCH_CACHE_TTL_SECONDS` | `30` | Redis lifetime for matching search results |
 
 Compose also supplies `OMP_NUM_THREADS=4`, `HF_HOME=/cache/huggingface` and
 `HF_HUB_DISABLE_XET=1` to inference services. Worker tokenizer parallelism is
-disabled. Model caches persist in volumes, with the API cache mounted read-only
-in the worker for reranker weights.
+disabled. The worker keeps article, query and reranker models in its model cache. The API does
+not load local embedding or reranking models.
 
 ## Everyday commands
 
@@ -188,7 +201,7 @@ dominant label and latest headline.
 The drawer calls these endpoints separately. `/analytics` currently returns 404;
 it is not an alias or a missing setup step.
 
-## Running the 83-test suite
+## Running the test suite
 
 Tests use in-memory fixtures and isolated dependencies. They do not need a GPU or
 a production DSN. The built API image is the convenient full-suite environment
@@ -196,13 +209,13 @@ because it already includes CPU PyTorch:
 
 ```bash
 docker compose build api
-docker run --rm --user 0 -v "$PWD:/app:ro" -w /app market-pulse-engine-api \
+docker run --rm --user 0 -v "$PWD:/app:ro" -w /app vantage-api \
   sh -c 'pip install -q -r tests/requirements.txt && python -m pytest -q -p no:cacheprovider'
 ```
 
 That image name is Compose's default for this checkout; use the actual API image
 from `docker compose images` if you set a different project name. The reference
-suite has **83 passing tests**, with one optional live latency test skipped.
+suite has **90 passing tests**, with one optional live latency test skipped.
 No production environment file is passed to this disposable test container.
 
 The Makefile also has `make test`, using a lean Python image and test requirements.
@@ -235,11 +248,11 @@ check preserved matching article IDs across modes and introduced no database row
 ## When something feels off
 
 - **A fresh model is slow:** follow API/worker logs and let downloads finish. CPU
-  and GPU caches survive restarts, but the first query encoder load is still work.
+  and worker caches survive restarts. Query embeddings reuse the worker model.
 - **Positive or negative is empty:** check relevance cutoffs and the query. Sparse
   results can be correct; the app intentionally avoids filling with unrelated stories.
 - **The worker is warm or out of memory:** reduce `GPU_BATCH_SIZE`, inspect NVML
-  and host RAM, and check cooling. Batches shrink after OOM; enrichment pauses at 83 C.
+  and host RAM, and check cooling. Batches shrink after OOM; enrichment pauses at 65 C.
 - **AI falls back:** inspect `/health.synthesis`, the note and worker logs. An active
   batch or another answer can legitimately occupy the shared CUDA lock.
 - **A feed fails:** inspect scraper logs and endpoint counts. Feeds commit separately;
@@ -251,9 +264,9 @@ check preserved matching article IDs across modes and introduced no database row
 - **Disk usage keeps growing:** article retention is not automatic. Monitor data and
   model volumes, and plan archival deliberately rather than deleting live rows to test.
 
-Fresh volumes use [init.sql](../sql/init.sql). Existing installations receive the
-idempotent full-text additions through [db.py](../api/db.py). The optional
-[entity cleanup tool](../sql/clean_entities.py) changes stored entity/keyword fields;
+Fresh volumes use [init.sql](../infra/sql/init.sql). Existing installations receive the
+idempotent full-text additions through [db.py](../services/api/db.py). The optional
+[entity cleanup tool](../infra/sql/clean_entities.py) changes stored entity/keyword fields;
 it is maintenance to review explicitly, not part of tests or documentation checks.
 
 ## Backups and a safe rehearsal

@@ -1,4 +1,5 @@
-from scrapers.parsers import clean_html,parse,normalize_url
+from services.scraper.parsers import clean_html,parse,normalize_url
+from services.scraper.registry import INTERVAL, registry
 
 def test_html():
     assert clean_html('<script>bad</script><p>Hello <b>world</b></p>')=='Hello world'
@@ -25,7 +26,7 @@ import pytest
     ('devto_ai','https://dev.to/author/ai-news'),
 ])
 def test_replacement_feeds(source,url):
-    from scrapers.config import SOURCES
+    SOURCES = {key: feed['urls'] for key, feed in registry().items()}
     assert source in SOURCES
     feed=f'''<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><item>
     <title>AI &amp; markets</title><link>{url}</link>
@@ -43,16 +44,13 @@ def test_replacement_feeds(source,url):
     assert parse(source,feed)[0]['external_id']==row['external_id']
 
 def test_no_reddit_sources():
-    from scrapers.config import SOURCES
+    SOURCES = {key: feed['urls'] for key, feed in registry().items()}
     assert not any('reddit' in url for urls in SOURCES.values() for url in urls)
 
 @pytest.mark.parametrize('source', ['dawn','geo_news','express_tribune','the_news','business_recorder','al_jazeera','bbc_world','npr_world','nyt_world','jerusalem_post','middle_east_monitor','middle_east_eye','espn','bbc_sport','dawn_sport'])
 def test_regional_feed_registry_and_rss(source):
-    from shared.feeds import FEEDS
-    from scrapers.config import INTERVAL, SOURCES
-    assert INTERVAL==300
-    assert source in SOURCES
-    feed=next(feed for feed in FEEDS if feed['id']==source)
-    assert feed['category'] in {'Pakistan','World/Middle East','Sports'}
+    assert INTERVAL == 300
+    feed = registry()[source]
+    assert feed['category'] in {'Pakistan', 'World/Middle East', 'Sports'}
     row=parse(source,'<rss version="2.0"><channel><item><title>Current news</title><link>https://example.com/news</link><description>Latest reporting</description></item></channel></rss>')[0]
     assert row['source']==source

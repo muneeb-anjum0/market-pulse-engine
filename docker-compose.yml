@@ -1,78 +1,153 @@
+name: vantage
+
 x-common: &common
   restart: unless-stopped
   logging:
     driver: json-file
-    options: {max-size: 10m, max-file: '3'}
+    options:
+      max-size: 10m
+      max-file: '3'
+
 services:
   postgres:
     <<: *common
     image: pgvector/pgvector:pg17
     env_file: .env
+    command:
+      - postgres
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - work_mem=32MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - hnsw.ef_search=64
     mem_limit: 3g
     memswap_limit: 3g
-    volumes: ['pgdata:/var/lib/postgresql/data', './sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      test: [CMD-SHELL, 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
       interval: 10s
+      timeout: 5s
       retries: 10
+
   redis:
     <<: *common
     image: redis:7-alpine
+    command: [redis-server, --maxmemory, 384mb, --maxmemory-policy, allkeys-lru, --appendonly, 'yes']
     mem_limit: 512m
     memswap_limit: 512m
-    command: ['redis-server', '--maxmemory', '384mb', '--maxmemory-policy', 'allkeys-lru', '--appendonly', 'yes']
-    volumes: ['redisdata:/data']
+    volumes:
+      - redisdata:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: [CMD, redis-cli, ping]
       interval: 10s
+      timeout: 3s
       retries: 5
+
   scraper:
     <<: *common
-    build: {context: ., dockerfile: scrapers/Dockerfile}
+    build:
+      context: .
+      dockerfile: services/scraper/Dockerfile
     env_file: .env
-    healthcheck:
-      test: ['CMD', 'python', '-c', "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:scraper','timestamp'); assert t and time.time()-float(t)<600"]
-      interval: 30s
-      start_period: 180s
-      retries: 5
+    environment:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      PYTHONPATH: /app
+      FEEDS_FILE: /app/infra/feeds.yaml
+      WORKER_ID: ''
+    volumes:
+      - ./infra/feeds.yaml:/app/infra/feeds.yaml:ro
     mem_limit: 1536m
     memswap_limit: 1536m
-    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
-  gpu-worker:
-    <<: *common
-    build: {context: ., dockerfile: worker/Dockerfile}
-    env_file: .env
-    environment: {OMP_NUM_THREADS: '4', TOKENIZERS_PARALLELISM: 'false', HF_HOME: /cache/huggingface, HF_HUB_DISABLE_XET: '1'}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
-      test: ['CMD', 'python', '-c', "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:gpu_worker','timestamp'); assert t and time.time()-float(t)<60"]
+      test: [CMD, python, -c, "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:scraper','timestamp'); assert t and time.time()-float(t)<600"]
       interval: 30s
+      timeout: 5s
       start_period: 180s
       retries: 5
+
+  gpu-worker:
+    <<: *common
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    env_file: .env
+    environment:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      TOKENIZERS_PARALLELISM: 'false'
+      PYTHONPATH: /app
+      HF_HOME: /cache/huggingface
+      HF_HUB_DISABLE_XET: '1'
+      CUDA_AVAILABLE: ${CUDA_AVAILABLE:-auto}
+      WORKER_ID: ''
+    volumes:
+      - models:/cache/huggingface
+      - api_models:/cache/reranker:ro
+      - /proc:/host/proc:ro
     mem_limit: 5632m
     memswap_limit: 5632m
-    volumes: ['models:/cache/huggingface', 'api_models:/cache/reranker:ro', '/proc:/host/proc:ro']
-    deploy:
-      resources:
-        reservations:
-          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
-    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:gpu_worker','timestamp'); assert t and time.time()-float(t)<60"]
+      interval: 30s
+      timeout: 5s
+      start_period: 180s
+      retries: 5
+
   api:
     <<: *common
-    build: {context: ., dockerfile: api/Dockerfile}
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
     env_file: .env
-    environment: {OMP_NUM_THREADS: '4', HF_HOME: /cache/huggingface, HF_HUB_DISABLE_XET: '1'}
+    environment:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      PYTHONPATH: /app
+      FEEDS_FILE: /app/infra/feeds.yaml
     mem_limit: 2g
     memswap_limit: 2g
-    ports: ['0.0.0.0:8000:8000']
-    volumes: ['api_models:/cache/huggingface']
-    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
+    ports:
+      - 0.0.0.0:8000:8000
+    volumes:
+      - ./infra/feeds.yaml:/app/infra/feeds.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      gpu-worker:
+        condition: service_healthy
     healthcheck:
-      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
+      timeout: 5s
       start_period: 60s
       retries: 5
+
 volumes:
   pgdata:
+    name: market-pulse-engine_pgdata
   redisdata:
+    name: market-pulse-engine_redisdata
   models:
+    name: market-pulse-engine_models
   api_models:
+    name: market-pulse-engine_api_models

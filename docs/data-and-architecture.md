@@ -24,8 +24,9 @@ from the scheduled start time.
 The parser accepts RSS and Atom, strips markup, normalizes whitespace and timestamps,
 validates HTTP(S) URLs and removes URL fragments. Bodies are capped at 30,000
 characters in ingestion. The worker later uses smaller model-specific windows.
-Source definitions live in [feeds.py](../shared/feeds.py); the schedule and headers
-are in [config.py](../scrapers/config.py).
+The external source directory is [feeds.yaml](../infra/feeds.yaml). The scraper
+loads it through [registry.py](../services/scraper/registry.py) and notices file
+changes between scrape cycles.
 
 ## Deduplication has two seats at the table
 
@@ -70,13 +71,13 @@ insight references its article, and repeat inserts use the article primary key t
 avoid duplicate enrichment. An inference failure rolls the transaction back.
 A prefetched next batch can already be claimed while the current batch runs.
 
-This claim pattern supports disjoint database consumers. The physical GPU setup
-still expects **one gpu-worker container per GPU**, because its CUDA lock is local
-to that process. It is not a cross-container GPU scheduler.
+This claim pattern supports disjoint database consumers. A Redis lease elects one GPU worker per host for CUDA. Other replicas on that
+host use CPU, while database claims remain disjoint. Nodes can coordinate over a
+shared Redis and PostgreSQL reached through Tailscale.
 
 ## What stays on disk
 
-[init.sql](../sql/init.sql) defines the full schema and indexes:
+[init.sql](../infra/sql/init.sql) defines the full schema and indexes:
 
 | Store | Contents |
 |---|---|
@@ -88,22 +89,21 @@ The vector index is HNSW cosine with `m=16` and `ef_construction=64`. Entity JSO
 has a GIN `jsonb_path_ops` index; full-text search has its own GIN index. Queue and
 source/date indexes support the ingestion and worker paths.
 
-Compose persists PostgreSQL, Redis and separate API/worker model caches. There is
+Compose persists PostgreSQL, Redis and worker model caches. There is
 no automatic article retention or archive policy. The database grows as the laptop
 keeps reading, so disk space deserves an occasional look.
 
 ## Warm searches feel different
 
-Search caching is held in the **API process**, rather than in Redis. Query embeddings
-use an LRU cache of 128 questions. Reranker pair scores use a bounded cache of 64
-query/passage sets, with locks preventing duplicate work and overlapping CPU scoring.
-The internal worker HTTP client also reuses its connection.
+Redis holds each complete search result for 30 seconds, keyed by normalized
+question, perspective, result limit and relevance settings. Instant Brief and AI
+Synthesis share that cache, so they use the same ranked article set. The API also
+keeps an LRU of 128 query vectors and a bounded cache of 64 reranker score sets.
 
-Repeated local searches have measured below 20 ms, including samples around 17 to
-19 ms. Those are warm-cache observations, not a latency guarantee. A new query,
-changed candidate set, restart or busy GPU takes a different path. Each request
-still retrieves candidates from PostgreSQL; the whole response is not frozen in a
-cache, and newly ingested reporting can change the ranking.
+A warm Redis hit skips PostgreSQL and model calls. The 30 second lifetime keeps
+repeat questions quick while allowing newly ingested reporting to enter the next
+refresh. A live repeat-query check returned in 5.74 ms on the Razer host. These
+are short-lived results, not a permanent search index.
 
 Both response modes share the same retrieval code. The relevance gate runs before
 perspective filtering and the final limit, so a sparse sentiment stays sparse.
@@ -118,7 +118,7 @@ warehouse to keep in sync. This is the useful sense of "zero-copy OLAP" here:
 the app queries the existing store directly. Rows still travel through the
 PostgreSQL scanner and use memory in the DuckDB process.
 
-The API keeps one DuckDB connection behind a lock, with a 256 MB limit and two
+The API keeps one DuckDB connection behind a lock, with a 1 GB limit and two
 threads. `/trends` produces sentiment distribution by source, hourly ingestion and
 average sentiment, plus a momentum comparison between the two halves of the
 requested window. A missing half-window produces a null shift, not a made-up zero.

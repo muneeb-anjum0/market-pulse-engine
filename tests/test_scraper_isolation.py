@@ -1,5 +1,5 @@
 import asyncio
-from scrapers.ingest import isolated_poll
+from services.scraper.fetcher import isolated_poll
 
 
 def test_feed_failure_does_not_cancel_successful_feed():

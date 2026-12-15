@@ -68,16 +68,16 @@ That keeps the host available when the lid closes. It does not improve cooling b
 itself. Review changes with local access available; this repository does not
 install or change your logind configuration.
 
-The application pauses enrichment at 83 C. Generation also has thermal and memory
+The application pauses enrichment at 65 C. Generation also has thermal and memory
 guards. Its target is below 5.2 GiB total VRAM, with a 4.8 GiB PyTorch allocator cap.
 Default batches are 64 and shrink after an OOM. These are the controls implemented
 by the application, independent of optional host tuning.
 
 ## Persistence and clock tuning: check the actual result
 
-The host has `nvidia-persistenced.service` and a locally configured
-`nvidia-tune.service`. This is the observed tuning unit, shown for explanation;
-it is not installed by the repository:
+The repository includes optional templates in `infra/systemd/`. They are not
+installed or enabled automatically. The reference host has a locally configured
+`nvidia-tune.service`, shown here to explain its limits:
 
 ```ini
 [Unit]
@@ -128,8 +128,8 @@ docker run --rm --gpus all pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime nvidia-
 ```
 
 If the host sees the GPU and the container does not, inspect the toolkit/runtime
-configuration before debugging the Python models. Compose reserves one NVIDIA GPU
-for `gpu-worker`; the API query encoder is CPU-only.
+configuration before debugging the Python models. The GPU overlay reserves one NVIDIA GPU for `gpu-worker`. The API sends query
+embeddings and reranking requests to that worker, which also owns CPU fallback models.
 
 The driver advertises CUDA 13 compatibility, while the worker deliberately uses
 PyTorch 2.5.1 with a CUDA 12.4 runtime for Pascal compatibility. The worker base
@@ -173,7 +173,7 @@ Then put this example in `~/.local/bin/pulse` and make it executable:
 set -euo pipefail
 server="${PULSE_HOST:-gpu-node}"
 address="${PULSE_URL:-http://192.168.100.10:8000}"
-ssh -o ConnectTimeout=5 "$server" 'cd ~/market-pulse-engine && docker compose up -d'
+ssh -o ConnectTimeout=5 "$server" 'cd ~/vantage && docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d'
 xdg-open "$address" >/dev/null 2>&1 &
 ```
 

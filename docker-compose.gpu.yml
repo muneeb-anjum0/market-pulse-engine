@@ -1,0 +1,12 @@
+services:
+  gpu-worker:
+    environment:
+      CUDA_AVAILABLE: 'true'
+    gpus: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

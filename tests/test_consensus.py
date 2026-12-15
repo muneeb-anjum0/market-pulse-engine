@@ -1,5 +1,5 @@
-from shared.evidence import consensus_evidence, unique_articles
-from worker.answer import format_answer
+from services.shared.evidence import consensus_evidence, unique_articles
+from services.worker.pipeline.answer import format_answer
 
 
 def article(index,source,title,score=4,summary=None,url=None):
@@ -41,7 +41,7 @@ def test_duplicate_urls_tracking_and_article_ids_are_removed():
           article(2,'dawn','Mine rescue',url='https://example.com/story?utm_source=rss#headline'),
           article(1,'dawn','Mine rescue',url='https://example.com/other')]
     assert len(unique_articles(rows))==1
-    from worker.answer import sources
+    from services.worker.pipeline.answer import sources
     assert len(sources(rows))==1
 
 
@@ -112,7 +112,7 @@ def test_tenth_source_marker_resolves_and_all_ten_sources_are_retained():
 def test_private_worker_accepts_all_ten_passages():
     import pytest
     from pydantic import ValidationError
-    from worker.synthesis import Request
+    from services.worker.pipeline.synthesis import Request
     rows=[article(i,f'outlet_{i}',f'Inquiry report {i}') for i in range(1,11)]
     request=Request(query='Cabinet inquiry',articles=rows)
     assert len(request.articles)==10

@@ -1,8 +1,8 @@
-from api.retrieval import fuse, retrieve
-from api import retrieval
-from api.briefing import frame_contrast
-from api.storylines import cluster
-from worker.grounding import validate_line
+from services.api.services.retrieval import fuse, retrieve
+from services.api.services import retrieval
+from services.api.services.briefing import frame_contrast
+from services.api.services.storylines import cluster
+from services.worker.pipeline.grounding import validate_line
 
 
 def test_rrf_rewards_overlap_and_preserves_rank():
@@ -60,7 +60,7 @@ def test_framing_ring_exact_proportions_and_outlet_counts():
 
 
 def test_prompt_includes_all_ten_passages_for_a_unified_overview():
-    from worker.prompting import messages
+    from services.worker.pipeline.prompting import messages
     rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(10)]
     prompt=messages('Compare reporting',rows)
     assert 'not an outlet-by-outlet list' in prompt[0]['content']
@@ -70,23 +70,19 @@ def test_prompt_includes_all_ten_passages_for_a_unified_overview():
 
 
 def test_neural_pair_cache_reports_real_hits(monkeypatch):
-    import httpx
     class BusyClient:
-        def post(self,*args,**kwargs):raise httpx.ConnectError('Worker busy')
+        def post(self,*args,**kwargs):
+            class Response:
+                def raise_for_status(self): return self
+                def json(self): return {'scores': [1.25], 'backend': 'cpu', 'inference_ms': 2.0}
+            return Response()
     monkeypatch.setattr(retrieval,'worker_client',lambda:BusyClient())
     from collections import OrderedDict
     monkeypatch.setattr(retrieval,'SCORE_CACHE',OrderedDict())
-    class Model:
-        calls=0
-        def predict(self,pairs,**kwargs):
-            self.calls+=1
-            return [1.25 for pair in pairs]
-    model=Model()
-    monkeypatch.setattr(retrieval,'reranker',lambda:model)
     pairs=((1,'Source text'),)
     assert retrieval.scores('query',pairs)==((1.25,),False)
     assert retrieval.scores('query',pairs)==((1.25,),True)
-    assert model.calls==1
+    assert retrieval.SCORING_CONTEXT.backend == 'cache'
 
 def test_story_radar_suppresses_duplicate_headline_prompts():
     from datetime import datetime,timezone
@@ -111,7 +107,6 @@ def test_gpu_scores_are_used_and_pair_cache_avoids_duplicate_requests(monkeypatc
             return Response()
     client=Client()
     monkeypatch.setattr(retrieval,'worker_client',lambda:client)
-    monkeypatch.setattr(retrieval,'reranker',lambda: (_ for _ in ()).throw(AssertionError('Unexpected CPU fallback')))
     pairs=((33,'Evidence'),)
     assert retrieval.scores('Uncached query',pairs)==((2.5,),False)
     assert retrieval.scores('Uncached query',pairs)==((2.5,),True)

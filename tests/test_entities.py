@@ -1,4 +1,4 @@
-from shared.entities import clean_entities, clean_entity_text
+from services.shared.entities import clean_entities, clean_entity_text
 
 def test_wordpieces_and_noise():
     assert clean_entity_text('N ##VID ##IA') == 'NVIDIA'

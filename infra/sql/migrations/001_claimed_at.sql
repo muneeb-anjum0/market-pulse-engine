@@ -1,0 +1,1 @@
+ALTER TABLE raw_articles ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;

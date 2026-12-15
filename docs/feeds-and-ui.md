@@ -7,7 +7,7 @@ news tabs open all day. The current registry has **25 source groups and 27 RSS/A
 endpoints**. Hacker News and CNBC each have two endpoints. All groups share the
 **300-second** cadence, with an immediate sweep at scraper startup.
 
-The roster is defined once in [feeds.py](../shared/feeds.py). The table below lists
+The roster is defined in [feeds.yaml](../infra/feeds.yaml), including enable flags, categories, request headers and per-feed rate limits. The table below lists
 that active configuration, not a promise that every publisher answers every poll.
 The scraper logs and telemetry show actual fetch successes and failures.
 
@@ -69,7 +69,7 @@ NPR's feed, not a Reuters endpoint. The News International, Business Recorder an
 The Jerusalem Post replaced earlier blocked Pakistan Today and Times of Israel
 feeds; Middle East Monitor adds another Middle East reporting path.
 
-The default scraper User-Agent is `linux:market-pulse-engine:v1.0`. Al Jazeera uses
+The default scraper User-Agent is `Vantage/1.0 (+https://github.com/muneeb-anjum0/vantage)`. Al Jazeera uses
 browser-standard request headers. Per-domain concurrency, bounded retries and a
 whole-feed deadline keep failures isolated. See the [ingestion walkthrough](data-and-architecture.md#gather-concurrently-fail-separately)
 for the mechanics. No Reddit endpoints are currently active.

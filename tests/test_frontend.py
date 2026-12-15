@@ -1,7 +1,7 @@
 """Rendered UI structure for source telemetry and secondary analytics access."""
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
-from api.main import app
+from services.api.main import app
 
 
 def page():
@@ -54,6 +54,12 @@ def test_response_modes_are_an_exclusive_labeled_segmented_control():
     assert len(group.select('button'))==2
     assert group.select_one('.mode-slider')['aria-hidden']=='true'
     assert group.select_one('.ai-indicator')['aria-hidden']=='true'
+
+
+def test_vantage_browser_title_and_daylight_canvas():
+    html = page()
+    assert html.title.string == 'Vantage | Local Razer Intelligence'
+    assert html.select_one('meta[name="theme-color"]')['content'] == '#FAFAFA'
 
 
 def test_daylight_theme_sets_the_browser_canvas_color():

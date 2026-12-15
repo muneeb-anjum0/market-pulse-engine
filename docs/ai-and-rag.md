@@ -14,24 +14,24 @@ weights stay on this machine. There is no hosted inference endpoint in the path.
 
 | Model | Its job | Where and how it runs |
 |---|---|---|
-| `BAAI/bge-base-en-v1.5` | Turns articles and questions into 768-dimensional vectors | Article encoder on GPU FP16, separate query encoder on CPU |
+| `BAAI/bge-base-en-v1.5` | Turns articles and questions into 768-dimensional vectors | One worker-owned encoder serves articles and queries, FP16 on GPU or FP32 on CPU |
 | `ProsusAI/finbert` | Scores positive, neutral and negative language | GPU FP16 |
 | `dslim/bert-base-NER` | Extracts people, organizations, locations and miscellaneous named entities | GPU FP16 |
-| `BAAI/bge-reranker-base` | Reads question/article pairs and scores their relevance | GPU FP16, dynamically quantized CPU fallback |
+| `BAAI/bge-reranker-base` | Reads question/article pairs and scores their relevance | GPU FP16 or CPU FP32 in the worker |
 | `Qwen/Qwen2.5-3B-Instruct` | Writes the optional multi-source Overview | On-demand GPU NF4 4-bit weights |
 
 The three enrichment models are resident together. Reranking and Qwen load when
 needed. GPU placement, enrichment, scoring and generation share an in-process
-CUDA lock. They take turns executing; there are no overlapping forward passes
-trying to fill the card independently. Keep one worker container per physical GPU.
+CUDA lock. They take turns executing instead of overlapping forward passes. A
+Redis host lease lets one worker use CUDA per host; extra local replicas fall back to CPU.
 
 Qwen uses bitsandbytes 0.45.4 and Accelerate. Its unquantized weights are FP16,
 while 4-bit computation uses FP32 for this Pascal GPU. The GTX 1060 has no Tensor
 Cores, so smaller weight storage does not imply the speed of a newer RTX card.
 
-The device-wide acceptance ceiling is **5.2 GiB**. PyTorch's allocator is capped at
-**4.8 GiB**, leaving room for other CUDA overhead. NVML still measures total device
-use because the allocator cap cannot account for every driver allocation. Loading
+The device-wide acceptance ceiling is **5.2 GiB**. The worker samples free VRAM
+and GPU temperature before a batch and chooses a batch size from 16 to 64. NVML
+measures total device use because the PyTorch allocator cannot see every driver allocation. Loading
 and generation check headroom, and synthesis stops at the temperature or VRAM
 limit. The [hardware guide](razer-server-setup.md#keep-the-laptop-comfortable) covers
 what this looks like in practice.
@@ -59,14 +59,14 @@ Keywords currently come from the cleaned entity names, not a separate topic mode
 PostgreSQL's generated `search_tsv` holds the English full-text representation of
 title and body. Its stemming makes word forms easier to match. A GIN index keeps
 lexical queries practical, while `search_length` supports BM25 length normalization.
-The schema is in [init.sql](../sql/init.sql); the existing-data migration is in
-[search_schema.py](../shared/search_schema.py).
+The schema is in [init.sql](../infra/sql/init.sql); the existing-data migration is in
+[search_schema.py](../services/shared/search_schema.py).
 
 ## 3. Hybrid RAG: find meaning, keep exact words useful
 
 A question takes the same retrieval path in both response modes:
 
-1. Encode it with the CPU copy of BGE. Fetch the top 30 pgvector cosine matches.
+1. Ask the worker to encode the query with the same resident BGE model used for articles. Fetch the top 30 pgvector cosine matches.
 2. Fetch the top 30 lexical matches with `websearch_to_tsquery`. Rank them with
    BM25 using term frequencies, document frequencies and document length. The
    implementation uses `k1=1.2` and `b=0.75`, not a renamed `ts_rank` score.
@@ -79,9 +79,9 @@ which gives it a better chance to notice that a plausible nearest neighbor is
 actually about a different story.
 
 The GPU scorer uses an 80-token pair bound. A busy, warming or memory-constrained
-worker falls back to the API's four-thread CPU scorer with a 192-token bound.
-The shorter GPU window is a speed/context tradeoff; precision and truncation can
-also produce different exact logits between backends.
+worker runs the scorer on CPU when CUDA is unavailable. The API holds neither a
+second BGE model nor a local cross-encoder. The shorter GPU window is a
+speed/context tradeoff; precision and truncation can also produce different logits.
 
 After scoring, the shared relevance gate runs **before sentiment selection and
 before the requested result limit**:
@@ -96,12 +96,10 @@ stay that way when you change perspective. The search does not recruit unrelated
 positive stories just to fill ten slots. These cutoffs are tunable heuristics,
 not calibrated probabilities.
 
-One recorded warm-model, uncached GPU benchmark had a **143.75 ms median** over
-seven queries, roughly the 144 ms shorthand used in the project. One sample was
-156 ms. Cold loading, busy-GPU CPU fallback and the full end-to-end request are
-outside that number. Response timings expose the backend, effective cutoffs,
-candidate count and eligible count. [Caching details](data-and-architecture.md#warm-searches-feel-different)
-explain why repeated searches can feel much quicker.
+Search timings include worker calls, cache state and database work. Moving
+reranking to the worker removes the API model copy, but end-to-end latency still
+depends on network, GPU contention and input length. The API reports the scorer
+backend and inference time so measurements can be made on the running host.
 
 ## 4. Local LLM: choose when a longer answer is worth it
 
@@ -137,11 +135,12 @@ sentence Qwen writes. The original article remains the place to check a claim.
 
 Generation is deterministic and non-thinking, with repetition penalty 1.08, at most
 420 new tokens, a 4,096-token input budget and a 120-second generation guard.
-Article batching defaults to 64; an OOM halves future batches. Enrichment prefetches
-and tokenizes the next sentiment batch on a CPU thread while CUDA handles the current one.
+Article batching starts at 64 and scales from 16 to 64 with measured VRAM and
+temperature. Enrichment tokenizes the next batch on a CPU thread while CUDA handles
+the current batch. At 65 C the governor pauses GPU work.
 
-The worker's private scoring and synthesis service listens on port 8001 inside
-Compose, not on a published host port. Requests use `SYNTHESIS_TOKEN`. Public
+The worker's private embedding, scoring and synthesis service listens on port
+8001 inside Compose, not on a published host port. Requests use `SYNTHESIS_TOKEN`. Public
 synthesis uses a single-use ticket that expires after 90 seconds, with at most
 16 outstanding tickets. Empty/refused answers, unknown source IDs, interruptions
 and resource limits have explicit fallbacks. A cold model prepares in the

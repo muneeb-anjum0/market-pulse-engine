@@ -1,0 +1,13 @@
+[Unit]
+Description=Apply supported GTX 1060 power and clock limits for Vantage
+After=nvidia-persistenced.service
+Requires=nvidia-persistenced.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nvidia-smi -pl 60
+ExecStart=/usr/bin/nvidia-smi -lgc 200,1506
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

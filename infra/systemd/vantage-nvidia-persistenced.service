@@ -1,0 +1,11 @@
+[Unit]
+Description=Enable NVIDIA driver persistence for Vantage
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nvidia-smi -pm 1
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

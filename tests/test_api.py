@@ -1,14 +1,18 @@
 from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
-from api import main, storylines
+from services.api import main
+from services.api.routes import analytics, health, search
+from services.api.services import storylines
 client=TestClient(main.app)
 
 
 @pytest.fixture(autouse=True)
 def reset_story_cache(monkeypatch):
-    monkeypatch.setattr(main.retrieval,'STATE',{'ready':True,'error':None})
+    monkeypatch.setattr(search, 'encode_query', lambda text: [0.0] * 768)
     monkeypatch.setattr(storylines,'CACHE',{'at':0,'suggestions':[]})
+    monkeypatch.setattr(search.search_cache, 'get', lambda *args: None)
+    monkeypatch.setattr(search.search_cache, 'put', lambda *args: None)
 
 
 def test_index():
@@ -19,7 +23,7 @@ def test_health(monkeypatch):
     class Redis:
         def get(self,key):return None
         def hgetall(self,key):return {'done':'3'} if key=='telemetry:queue' else {'timestamp':'1'}
-    monkeypatch.setattr(main,'redis',lambda:Redis())
+    monkeypatch.setattr(health, 'redis_client', lambda: Redis())
     assert client.get('/health').json()['queue']['done']==3
 
 
@@ -32,31 +36,31 @@ def test_validation():
 
 
 def test_trends(monkeypatch):
-    monkeypatch.setattr(main,'trends',lambda hours:{'hours':hours,'sources':[]})
+    monkeypatch.setattr(analytics, 'trends', lambda hours: {'hours': hours, 'sources': []})
     assert client.get('/trends?hours=12').json()['hours']==12
 
 
 def test_entities(monkeypatch):
-    monkeypatch.setattr(main,'query',lambda *args:[{'entity':'NVIDIA','mentions':2}])
+    monkeypatch.setattr(analytics, 'query', lambda *args: [{'entity': 'NVIDIA', 'mentions': 2}])
     assert client.get('/entities').json()[0]['mentions']==2
 
 
 def test_search_modes(monkeypatch):
     article={'id':1,'title':'GPU news','similarity':.9,'source':'nvidia_developer','sentiment_label':'positive','summary':'GPU infrastructure reporting','url':'https://example.com','entities':[],'rerank_score':2.4}
-    monkeypatch.setattr(main.retrieval,'retrieve',lambda *args:([article],{'total_ms':12}))
+    monkeypatch.setattr(search, 'retrieve', lambda *args: ([article], {'total_ms': 12}))
     result=client.get('/search?q=GPU').json()
     assert result['articles'][0]['rerank_score']==2.4
     assert result['mode_used']=='instant'
-    monkeypatch.setattr(main.synthesis,'admission',lambda *args:(None,'GPU busy. Showing Instant Brief.'))
+    monkeypatch.setattr(search, 'admission',lambda *args:(None,'GPU busy. Showing Instant Brief.'))
     result=client.get('/search?q=GPU&mode=ai_brief').json()
     assert result['mode_requested']=='ai_brief' and result['mode_used']=='instant'
     assert 'GPU busy' in result['status_note']
-    monkeypatch.setattr(main.synthesis,'admission',lambda *args:('/synthesize?ticket=example',None))
+    monkeypatch.setattr(search, 'admission',lambda *args:('/synthesize?ticket=example',None))
     assert client.get('/search?q=GPU&mode=ai_brief').json()['mode_used']=='ai_brief'
 
 
 def test_sources_include_zero_count_feeds(monkeypatch):
-    monkeypatch.setattr(main,'query',lambda *args:[{'source':'lobsters','articles':23,'enriched':20,'last_ingested_at':None}])
+    monkeypatch.setattr(analytics, 'query', lambda *args: [{'source': 'lobsters', 'articles': 23, 'enriched': 20, 'last_ingested_at': None}])
     payload=client.get('/sources').json()
     assert len(payload['sources'])==25
     assert next(s for s in payload['sources'] if s['id']=='lobsters')['articles']==23
@@ -68,7 +72,7 @@ def test_suggestions_cluster_metadata(monkeypatch):
     now=datetime.now(timezone.utc)
     rows=[{'id':i*2+1,'title':'Current'+chr(0x2014)+f'headline {i}','source':'dawn','event_at':now,'sentiment_label':'negative',
            'peer_id':i*2+2,'peer_title':f'Peer reporting {i}','peer_source':'npr_world','peer_event_at':now,'peer_sentiment_label':'neutral','similarity':.85} for i in range(14)]
-    monkeypatch.setattr(main,'query',lambda *args:rows)
+    monkeypatch.setattr(analytics, 'query', lambda *args: rows)
     payload=client.get('/suggestions').json()
     assert len(payload['suggestions'])==12
     assert all(row['source_count']==2 for row in payload['suggestions'])
@@ -77,7 +81,7 @@ def test_suggestions_cluster_metadata(monkeypatch):
 
 
 def test_suggestions_empty_database(monkeypatch):
-    monkeypatch.setattr(main,'query',lambda *args:[])
+    monkeypatch.setattr(analytics, 'query', lambda *args: [])
     assert client.get('/suggestions').json()['suggestions']==[]
 
 
@@ -86,11 +90,13 @@ def test_health_preserves_refresh_timestamp(monkeypatch):
         def get(self,key):return None
         def hgetall(self,key):
             if key=='telemetry:queue':return {'done':'12'}
-            if key=='telemetry:scraper':return {'timestamp':'1','last_refreshed_at':'2026-12-14T14:00:00.123456Z'}
+            if key=='telemetry:scraper':return {'timestamp':'1','last_refreshed_at':'2026-12-14T14:00:00.123456Z','role':'scraper','worker_id':'host-123'}
             return {'timestamp':'1','cpu_util_pct':'15.5','ram_used_mb':'4096'}
-    monkeypatch.setattr(main,'redis',lambda:Redis())
+    monkeypatch.setattr(health, 'redis_client', lambda: Redis())
     result=client.get('/health').json()
     assert result['last_refreshed_at']=='2026-12-14T14:00:00.123456Z'
+    assert result['scraper']['role']=='scraper'
+    assert result['scraper']['worker_id']=='host-123'
     assert result['gpu_worker']['cpu_util_pct']==15.5
 
 
@@ -102,7 +108,7 @@ def test_both_modes_use_the_same_ten_passage_bound(monkeypatch):
     limits=[]
     def retrieve(*args):
         limits.append(args[-1]);return [],{}
-    monkeypatch.setattr(main.retrieval,'retrieve',retrieve)
+    monkeypatch.setattr(search, 'retrieve', retrieve)
     assert client.get('/search?q=Multi-source&mode=ai_brief&limit=10').status_code==200
     assert client.get('/search?q=Multi-source&mode=instant&limit=10').status_code==200
     assert limits==[10,10]
@@ -115,8 +121,8 @@ def test_identical_queries_preserve_the_exact_ranked_article_set_in_both_modes(m
     calls=[];contexts=[]
     def retrieve(*args):
         calls.append(args[2:]);return [dict(row) for row in rows],{}
-    monkeypatch.setattr(main.retrieval,'retrieve',retrieve)
-    monkeypatch.setattr(main.synthesis,'admission',lambda q,articles:(contexts.append(articles) or '/synthesize?ticket=example',None))
+    monkeypatch.setattr(search, 'retrieve', retrieve)
+    monkeypatch.setattr(search, 'admission',lambda q,articles:(contexts.append(articles) or '/synthesize?ticket=example',None))
     params={'q':"How are outlets covering 'Israel's new cabinet approves inquiry into 7 October 2023 attack'?"}
     instant=client.get('/search',params={**params,'mode':'instant'}).json()
     ai=client.get('/search',params={**params,'mode':'ai_brief'}).json()
@@ -126,8 +132,27 @@ def test_identical_queries_preserve_the_exact_ranked_article_set_in_both_modes(m
     assert calls[0]==calls[1]
 
 
+def test_redis_result_cache_shares_retrieval_across_response_modes(monkeypatch):
+    row={'id':7,'title':'Local AI server update','summary':'GPU inference details','source':'nvidia_developer',
+         'url':'https://example.com/story','sentiment_label':'positive','rerank_score':2.2,'entities':[]}
+    cache={};retrievals=[];contexts=[]
+    def get(query,sentiment,limit):return cache.get((query,sentiment,limit))
+    def put(query,sentiment,limit,payload):cache[(query,sentiment,limit)]=payload
+    def retrieve(*args):retrievals.append(args);return [dict(row)],{'total_ms':24,'rerank_cached':False}
+    monkeypatch.setattr(search.search_cache,'get',get)
+    monkeypatch.setattr(search.search_cache,'put',put)
+    monkeypatch.setattr(search,'retrieve',retrieve)
+    monkeypatch.setattr(search,'admission',lambda query,articles:(contexts.append(articles) or '/synthesize?ticket=cache',None))
+    params={'q':'Local AI server update'}
+    instant=client.get('/search',params={**params,'mode':'instant'}).json()
+    synthesis=client.get('/search',params={**params,'mode':'ai_brief'}).json()
+    assert len(retrievals)==1
+    assert instant['articles']==synthesis['articles']==contexts[0]
+    assert synthesis['timings']['search_cache_hit'] is True
+
+
 def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch):
-    from api import synthesis
+    from services.api.services import synthesis
     class Response:
         def raise_for_status(self):return self
         def json(self):return {'loaded':True,'busy':False,'batch_ready':True}
@@ -136,7 +161,8 @@ def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch):
         def __enter__(self):return self
         def __exit__(self,*args):pass
         def get(self,*args,**kwargs):return Response()
-    monkeypatch.setattr(synthesis.httpx,'Client',Worker)
+    monkeypatch.setattr(synthesis.httpx, 'Client', Worker)
+    monkeypatch.setattr(synthesis, 'redis_client', lambda: type('Redis', (), {'set': lambda *args, **kwargs: True})())
     monkeypatch.setattr(synthesis,'TICKETS',{})
     rows=[{'id':i,'title':f'Inquiry report {i}','summary':'Reporting on the inquiry','source':'bbc_world',
            'url':f'https://example.com/{i}','entities':[],'sentiment_label':'neutral'} for i in range(1,11)]
