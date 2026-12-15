@@ -30,7 +30,7 @@ def test_analytics_action_is_inside_the_hardware_popover():
     assert trigger['aria-controls']=='trends-drawer'
     assert trigger['aria-keyshortcuts']=='Shift+T'
     assert trigger.get_text(' ',strip=True).startswith('Open Live Sources & Trends')
-    assert not html.select('header > button')
+    assert html.select_one('header #history-trigger')
     assert html.select_one('header #updated-at')
     assert html.select_one('header #hardware').get_text(strip=True)=='Razer GTX 1060'
 

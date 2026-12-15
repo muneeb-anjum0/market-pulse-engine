@@ -1943,10 +1943,45 @@
         h1 span:not(:last-child) { margin-right: .09em; }
         .answer, .in-depth p { font-size: 15px; }
       }
+      #thread-vault { width: min(620px, calc(100vw - 24px)); max-height: 78dvh; padding: 22px; border: 1px solid #D1FAE5; border-radius: 22px; background: rgba(255,255,255,.94); backdrop-filter: blur(18px); box-shadow: 0 24px 90px #0f172a24; color: #0f172a; }
+      #thread-vault[open] { animation: vault-in 220ms cubic-bezier(.22,1,.36,1); }
+      #thread-vault::backdrop { background: #0f172a20; backdrop-filter: blur(4px); }
+      @keyframes vault-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+      .vault-heading { display: flex; align-items: center; justify-content: space-between; }
+      .vault-heading h2 { font-family: var(--font-editorial); margin: 0; }
+      #vault-search { width: 100%; padding: 13px; margin: 16px 0 10px; border: 1px solid #d1fae5; border-radius: 12px; font: inherit; }
+      .vault-filters { display: flex; gap: 7px; }
+      .vault-filters button { border: 1px solid #e2e8f0; background: white; border-radius: 999px; padding: 5px 10px; color: #475569; }
+      .vault-filters button[aria-pressed="true"] { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+      .vault-group { font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: .08em; margin: 22px 0 8px; }
+      .vault-row { display: flex; gap: 8px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; align-items: center; }
+      .vault-open { display: grid; gap: 5px; flex: 1; min-width: 0; background: transparent; border: 0; text-align: left; color: inherit; }
+      .vault-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .vault-preview { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #64748b; }
+      .vault-details { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 10px; color: #64748b; }
+      .vault-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+      .vault-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 140ms; }
+      .vault-row:hover .vault-actions, .vault-row:focus-within .vault-actions { opacity: 1; }
+      .vault-actions button { font-size: 10px; padding: 4px 6px; }
+      header kbd { margin-left: 5px; font-size: 9px; color: #64748b; }
+      #history-trigger { border-color: #d1fae5; color: #065f46; }
+      @media (hover: none) { .vault-actions { opacity: 1; } }
+      @media (max-width: 600px) {
+        header { padding-inline: 10px; gap: 6px; }
+        header .updated-at { display: none; }
+        header > button { padding: 7px 9px; font-size: 10px; }
+        .vault-row { flex-wrap: wrap; }
+        .vault-actions { width: 100%; }
+      }
+      @media (prefers-reduced-motion: reduce) { #thread-vault[open] { animation: none; } }
     </style>
   </head>
   <body>
     <header>
+      <button id="header-new-chat" type="button" class="quiet">+ New Chat</button>
+      <button id="history-trigger" type="button" class="quiet" aria-haspopup="dialog" aria-controls="thread-vault">
+        History · <span id="history-count">0</span> <kbd>Ctrl K</kbd>
+      </button>
       <span
         id="updated-at"
         class="updated-at"
@@ -2225,6 +2260,17 @@
       </div>
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <dialog id="thread-vault" aria-labelledby="vault-title">
+      <div class="vault-heading"><h2 id="vault-title">Thread Vault</h2><button id="vault-close" class="quiet" aria-label="Close history">Close</button></div>
+      <input id="vault-search" type="search" placeholder="Find a conversation" aria-label="Search conversations" />
+      <div class="vault-filters" role="group" aria-label="Filter history">
+        <button data-filter="All" aria-pressed="true">All</button>
+        <button data-filter="Pinned" aria-pressed="false">Pinned</button>
+        <button data-filter="AI Summary" aria-pressed="false">AI Summary</button>
+      </div>
+      <div id="vault-list"></div>
+      <p id="vault-status" role="status"></p>
+    </dialog>
     <script>
       const $ = (id) => document.getElementById(id);
       let charts = [],
@@ -2638,6 +2684,7 @@ ${row.title}`;
         const q = $("question").value.trim();
         if (!q || busy) return;
         const current = session;
+        const turnId = vaultUUID();
         busy = true;
         controller = new AbortController();
         document.body.classList.add("chat");
@@ -2700,6 +2747,27 @@ ${row.title}`;
             answer.prepend(metadata);
             if (answer.dataset.synthesized !== "true") renderVisuals(answer, payload.briefing.visuals || []);
           }
+          if (current === session) {
+            const snapshot = answer.cloneNode(true);
+            snapshot.querySelector(".coverage-tone")?.remove();
+            const sentiments = payload.briefing.sentiments || {};
+            const tone = Object.keys(sentiments).sort((a,b) => sentiments[b]-sentiments[a])[0] || "neutral";
+            const saved = {
+              mode: answer.dataset.synthesized === "true" ? "summary" : "instant",
+              tone, briefing: payload.briefing, articles: payload.articles,
+              html: snapshot.innerHTML,
+            };
+            try {
+              const thread = await vaultRequest("/api/threads", "POST", {
+                thread_id: activeThread, turn_id: turnId, prompt: q,
+                content: answer.textContent, payload: saved,
+              });
+              if (current === session) setActiveThread(thread.id);
+              await refreshVault();
+            } catch (saveError) {
+              answer.append(node("p", "note", "Chat could not be saved. " + saveError.message));
+            }
+          }
         } catch (error) {
           if (current === session && error.name !== "AbortError") {
             answer.replaceChildren(node("p", "error", error.message));
@@ -2722,6 +2790,7 @@ ${row.title}`;
         }
       };
       $("new-chat").onclick = () => {
+        setActiveThread(null);
         session++;
         controller?.abort();
         controller = null;
@@ -3178,6 +3247,185 @@ ${row.title}`;
       $("trends-drawer").addEventListener("cancel", (e) => {
         e.preventDefault();
         closeDrawer();
+      });
+      function vaultUUID() {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+        return [hex.slice(0,8), hex.slice(8,12), hex.slice(12,16), hex.slice(16,20), hex.slice(20)].join("-");
+      }
+      let activeThread = null, vaultThreads = [], vaultFilter = "All", vaultSequence = 0;
+      function setActiveThread(value) {
+        activeThread = value;
+        try {
+          if (value) localStorage.setItem("vantage_active_thread_id", value);
+          else localStorage.removeItem("vantage_active_thread_id");
+        } catch (error) {}
+      }
+      async function vaultRequest(url, method = "GET", data) {
+        const response = await fetch(url, {
+          method, headers: {"Content-Type": "application/json"},
+          body: data === undefined ? undefined : JSON.stringify(data),
+        });
+        if (!response.ok) throw Error("History request failed (" + response.status + ")");
+        return response.status === 204 ? null : response.json();
+      }
+      function safeSavedHTML(markup) {
+        const template = document.createElement("template");
+        template.innerHTML = markup;
+        const allowed = new Set(["SECTION","DIV","P","SPAN","STRONG","H3","A","FIGURE","FIGCAPTION","SMALL","SVG","RECT"]);
+        for (const element of [...template.content.querySelectorAll("*")]) {
+          if (!allowed.has(element.tagName.toUpperCase())) {
+            element.replaceWith(document.createTextNode(element.textContent));
+            continue;
+          }
+          for (const attribute of [...element.attributes]) {
+            if (!["class","href","target","rel","title","viewBox","viewbox","width","height","fill","rx"].includes(attribute.name))
+              element.removeAttribute(attribute.name);
+          }
+          if (element.tagName === "A") {
+            const href = safeLink(element.getAttribute("href"));
+            if (!href) element.removeAttribute("href");
+            else element.href = href;
+            element.target = "_blank";
+            element.rel = "noopener noreferrer";
+          }
+        }
+        return template.content;
+      }
+      async function loadThread(id) {
+        const thread = await vaultRequest("/api/threads/" + id);
+        $("new-chat").click();
+        setActiveThread(id);
+        document.body.classList.add("chat");
+        for (const message of thread.messages) {
+          if (message.role === "user") {
+            $("thread").append(node("div", "user", message.content));
+          } else {
+            const answer = node("section", "answer");
+            if (message.payload?.html) {
+              answer.append(safeSavedHTML(message.payload.html));
+              const tone = coverageTone(message.payload.briefing || {});
+              if (tone) answer.querySelector(".response-meta")?.append(tone);
+            } else answer.append(node("p", "", message.content));
+            $("thread").append(answer);
+          }
+        }
+        $("thread-vault").close();
+        resize(); scrollThread();
+      }
+      async function refreshVault() {
+        const sequence = ++vaultSequence;
+        const items = await vaultRequest("/api/threads?q=" + encodeURIComponent($("vault-search").value));
+        if (sequence !== vaultSequence) return;
+        vaultThreads = items;
+        if (!$("vault-search").value) $("history-count").textContent = items.length;
+        drawVault();
+      }
+      function drawVault() {
+        const list = $("vault-list");
+        list.replaceChildren();
+        let group = "";
+        const now = new Date(), yesterday = new Date();
+        yesterday.setDate(now.getDate()-1);
+        for (const thread of vaultThreads) {
+          if (vaultFilter === "Pinned" && !thread.pinned) continue;
+          if (vaultFilter === "AI Summary" && thread.last_mode !== "summary") continue;
+          const updated = new Date(thread.updated_at);
+          const label = thread.pinned ? "Pinned" : updated.toDateString() === now.toDateString()
+            ? "Today" : updated.toDateString() === yesterday.toDateString() ? "Yesterday" : "Earlier";
+          if (label !== group) { list.append(node("h3", "vault-group", label)); group = label; }
+          const row = node("div", "vault-row"), open = node("button", "vault-open");
+          const title = node("strong", "", thread.title);
+          let openTimer;
+          title.ondblclick = event => { event.preventDefault(); clearTimeout(openTimer); rename(); };
+          open.append(title, node("span", "vault-preview", thread.preview || "Empty conversation"));
+          const details = node("span", "vault-details");
+          const mode = thread.last_mode === "summary" ? "AI Summary" : "Instant Brief";
+          details.append(node("span", "vault-dot " + (thread.tone || "neutral")),
+            node("span", "", mode), node("span", "", thread.message_count + " messages"),
+            node("time", "", new Intl.RelativeTimeFormat(undefined, {numeric:"auto"}).format(-Math.max(0, Math.floor((Date.now()-updated.getTime())/60000)), "minute")));
+          open.append(details);
+          open.onclick = () => { clearTimeout(openTimer); openTimer = setTimeout(() => loadThread(thread.id).catch(showVaultError), 230); };
+          const actions = node("div", "vault-actions");
+          const action = (label, handler) => {
+            const button = node("button", "quiet", label);
+            button.onclick = handler; actions.append(button);
+          };
+          const mutate = async (method, body) => {
+            const previous = [...vaultThreads];
+            if (method === "DELETE") vaultThreads = vaultThreads.filter(item => item.id !== thread.id);
+            else Object.assign(thread, body);
+            drawVault();
+            try {
+              await vaultRequest("/api/threads/" + thread.id, method, body);
+              if (method === "DELETE" && activeThread === thread.id) $("new-chat").click();
+              await refreshVault();
+            } catch (error) { vaultThreads = previous; await refreshVault().catch(()=>{}); showVaultError(error); }
+          };
+          const rename = () => {
+            const input = node("input", "vault-rename");
+            input.value = thread.title; input.maxLength = 160;
+            title.replaceWith(input); input.focus(); input.select();
+            input.onclick = event => { event.stopPropagation(); clearTimeout(openTimer); };
+            input.onkeydown = event => {
+              event.stopPropagation();
+              if (event.key === "Enter" && input.value.trim()) mutate("PATCH", {title:input.value.trim()});
+              if (event.key === "Escape") drawVault();
+            };
+          };
+          action(thread.pinned ? "Unpin" : "Pin", () => mutate("PATCH", {pinned:!thread.pinned}));
+          action("Rename", rename);
+          action("Delete", () => mutate("DELETE"));
+          row.append(open,actions); list.append(row);
+        }
+        $("vault-status").textContent = list.children.length ? "" : "No saved conversations yet.";
+      }
+      function showVaultError(error) { $("vault-status").textContent = error.message; }
+      async function openVault() {
+        if (!$("thread-vault").open) $("thread-vault").showModal();
+        $("vault-search").focus();
+        await refreshVault().catch(showVaultError);
+      }
+      $("history-trigger").onclick = openVault;
+      $("header-new-chat").onclick = () => $("new-chat").click();
+      $("vault-close").onclick = () => $("thread-vault").close();
+      $("thread-vault").onclick = event => {
+        if (event.target !== $("thread-vault")) return;
+        const rect = event.target.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)
+          $("thread-vault").close();
+      };
+      let searchTimer;
+      $("vault-search").oninput = () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => refreshVault().catch(showVaultError), 160);
+      };
+      document.querySelectorAll(".vault-filters button").forEach(button => {
+        button.onclick = () => {
+          vaultFilter = button.dataset.filter;
+          document.querySelectorAll(".vault-filters button").forEach(item =>
+            item.setAttribute("aria-pressed", String(item === button)));
+          drawVault();
+        };
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && $("thread-vault").open) {
+          event.preventDefault();
+          $("thread-vault").close();
+          return;
+        }
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          if ($("thread-vault").open) $("thread-vault").close(); else openVault();
+        }
+      }, true);
+      $("history-trigger").querySelector("kbd").textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+      refreshVault().catch(showVaultError);
+      try { activeThread = localStorage.getItem("vantage_active_thread_id"); } catch (error) {}
+      if (activeThread) loadThread(activeThread).catch(error => {
+        setActiveThread(null); showVaultError(error);
       });
       health();
       sources();
