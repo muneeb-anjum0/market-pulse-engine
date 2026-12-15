@@ -90,7 +90,7 @@ def scores(text, pairs):
 
 def event_matches(question, row):
     words = re.findall(r"[^\W_]+", question)
-    ignored = {'what', 'when', 'where', 'which', 'who', 'how', 'latest', 'any', 'tell', 'show', 'news', 'police', 'update', 'updates', 'station'}
+    ignored = {'bisp', 'payments', 'government', 'govt', 'january', 'jan', 'rs', 'pkr', 'what', 'when', 'where', 'which', 'who', 'how', 'latest', 'any', 'tell', 'show', 'news', 'police', 'update', 'updates', 'station'}
     anchors = {word.casefold() for word in words
                if len(word) > 2 and word[0].isupper() and not word.isupper()
                and word.casefold() not in ignored}
@@ -102,7 +102,7 @@ def event_matches(question, row):
 
 
 def suggested_headline(question):
-    match = re.fullmatch(r'How are outlets covering\s+["“](.+)["”]\s*\??', question.strip(), re.I)
+    match = re.fullmatch(r"How are outlets covering\s+[\"“‘'](.+)[\"”’']\s*\??", question.strip(), re.I)
     return match[1].strip() if match else None
 
 
@@ -125,10 +125,10 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
     start = time.perf_counter()
     headline = suggested_headline(text)
     topic = headline or text
-    anchors = headline_anchors(headline) if headline else (set(), set())
+    anchors = headline_anchors(topic)
     entity_query = ' '.join(sorted(anchors[0]))
     vector = encoder(topic)
-    if headline:
+    if headline or anchors[0]:
         rows = candidates(query, topic, vector, lexical=entity_query or None, limit=60)
         rows = [row for row in rows if matches_headline(row, anchors)][:12]
     else:
@@ -149,8 +149,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
         score_floor = min(score_floor, -1.5)
     rows=[row for row in rows if math.isfinite(row['rerank_score'])
           and row['rerank_score']>=score_floor and float(row.get('similarity') or 0)>=semantic_floor]
-    if not headline:
-        rows = [row for row in rows if event_matches(text, row)]
+    rows = [row for row in rows if event_matches(topic, row)]
     eligible_count=len(rows)
     if sentiment is not None:
         rows=[row for row in rows if row['sentiment_label']==sentiment]

@@ -1,3 +1,4 @@
+import pytest
 from services.api.services.retrieval import fuse, retrieve
 from services.api.services import retrieval
 from services.api.services.briefing import frame_contrast
@@ -178,3 +179,9 @@ def test_headline_suggestion_matches_currency_and_entity_across_phrasing():
     assert matches_headline({'title': 'Govt to raise BISP assistance to Rs 18000 from next month'}, anchors)
     assert not matches_headline({'title': 'BISP expands school enrollment program'}, anchors)
     assert not matches_headline({'title': 'Pension payments to increase to Rs18,000'}, anchors)
+
+
+@pytest.mark.parametrize('headline', ["How are outlets covering 'BISP payments rise'?", 'How are outlets covering “BISP payments rise”?'])
+def test_wrapped_headline_quote_variants(headline):
+    from services.api.services.retrieval import suggested_headline
+    assert suggested_headline(headline) == 'BISP payments rise'

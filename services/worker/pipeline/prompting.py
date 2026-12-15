@@ -28,7 +28,7 @@ def deduplicate_context(articles):
     seen = set()
     result = []
     for row in unique_articles(articles):
-        fingerprint = plain(row.get('excerpt') or row.get('summary') or row['title']).casefold()
+        fingerprint = (row['source'], plain(row.get('excerpt') or row.get('summary') or row['title']).casefold())
         if fingerprint not in seen:
             seen.add(fingerprint)
             result.append(row)

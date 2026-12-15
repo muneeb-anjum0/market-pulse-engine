@@ -1,3 +1,4 @@
+import pytest
 from services.shared.evidence import consensus_evidence, unique_articles
 from services.worker.pipeline.answer import format_answer
 
@@ -196,7 +197,7 @@ def test_qwen_placement_budget_and_syndication_deduplication():
     }
     rows = [article(1, 'dawn', 'Cabinet opens investigation', summary='Same wire excerpt.'),
             article(2, 'bbc_world', 'Investigation begins', summary='Same wire excerpt.')]
-    assert deduplicate_context(rows) == rows[:1]
+    assert deduplicate_context(rows) == rows
 
 
 def test_generated_depth_drops_overview_sentence_repetition():
@@ -253,3 +254,21 @@ def test_json_summary_rejects_malformed_output_and_removes_nested_fragments():
         format_generated_json('{"overview":"unfinished"', rows)
     with pytest.raises(ValueError):
         format_generated_json(json.dumps({**data, 'visuals': []}), rows)
+
+
+def test_summary_recovers_trailing_comma_without_json_leakage():
+    import json
+    from services.worker.pipeline.answer import format_generated_json
+    rows = [article(1, 'Dawn', 'Police opened an inquiry'), article(2, 'Geo News', 'Rescue crews moved injured people to hospital')]
+    payload = {'overview':'Police opened an inquiry. [S1]', 'in_depth':[{'heading':'Emergency response', 'body':'Rescue crews moved injured people to hospital.', 'sources':['S2']}]}
+    text = json.dumps(payload)[:-1] + ',}'
+    result = format_generated_json(text, rows)
+    assert result['in_depth'][0]['prose'] == 'Rescue crews moved injured people to hospital.'
+    assert not any(char in result['overview'][0]['prose'] for char in '{}[]')
+
+
+@pytest.mark.parametrize('payload', ['{"overview":', '{"overview":"broken "quote", "in_depth":[]}', '{"overview":{},"in_depth":[]}'])
+def test_unsafe_json_cannot_reach_narrative(payload):
+    from services.worker.pipeline.answer import format_generated_json
+    with pytest.raises(ValueError):
+        format_generated_json(payload, [])

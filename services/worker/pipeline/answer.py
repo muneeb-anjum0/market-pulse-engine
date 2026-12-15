@@ -258,8 +258,12 @@ def format_generated_json(text, rows):
     text = re.sub(r'^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$', '', text, flags=re.I)
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError('Model returned invalid JSON') from exc
+    except json.JSONDecodeError:
+        repaired = re.sub(r',\s*([}\]])', r'\1', text)
+        try:
+            data = json.loads(repaired)
+        except json.JSONDecodeError as exc:
+            raise ValueError('Model returned invalid JSON') from exc
     if not isinstance(data, dict) or set(data) != {'overview', 'in_depth'}:
         raise ValueError('Model returned an unexpected summary schema')
     if not isinstance(data['overview'], str) or not isinstance(data['in_depth'], list):
