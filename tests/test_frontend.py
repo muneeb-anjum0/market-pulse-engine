@@ -53,7 +53,8 @@ def test_response_modes_are_an_exclusive_labeled_segmented_control():
     assert group.select_one('#mode-toggle')['aria-pressed']=='false'
     assert len(group.select('button'))==2
     assert group.select_one('.mode-slider')['aria-hidden']=='true'
-    assert group.select_one('.ai-indicator')['aria-hidden']=='true'
+    assert not group.select('.ai-indicator, i')
+    assert not html.select('#perspective-menu .perspective-dot, #perspective-menu i')
 
 
 def test_vantage_browser_title_and_daylight_canvas():
@@ -65,3 +66,12 @@ def test_vantage_browser_title_and_daylight_canvas():
 def test_daylight_theme_sets_the_browser_canvas_color():
     html=page()
     assert html.select_one('meta[name="theme-color"]')['content']=='#FAFAFA'
+
+
+def test_overview_uses_editorial_type_and_a_hairline_divider():
+    html = page()
+    css = html.style.get_text()
+    assert 'border-bottom: 1px solid #E5E7EB' in css
+    assert '.overview-callout p {' in css
+    assert 'line-height: 1.65' in css
+    assert 'border-left: 3px solid var(--emerald)' not in css

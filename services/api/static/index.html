@@ -1237,15 +1237,6 @@
       .perspective-menu button[aria-checked="true"] {
         background: #f4f7f5;
       }
-      .perspective-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: currentColor;
-      }
-      .perspective-dot.all {
-        background: #a0aaa5;
-      }
       .mode-toggle {
         font-size: 10px;
         border: 1px solid #e9eeeb;
@@ -1589,21 +1580,38 @@
         text-decoration-color: var(--emerald);
       }
       .overview-callout {
-        margin: 22px 0 26px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-left: 3px solid var(--emerald);
-        border-radius: 4px 17px 17px 4px;
-        padding: 20px 23px;
-        box-shadow: var(--lift);
+        max-width: 70ch;
+        margin: 24px 0 28px;
+        padding: 0 0 24px;
+        color: #111827;
+        line-height: 1.65;
+        background: transparent;
+        border: 0;
+        border-bottom: 1px solid #E5E7EB;
+        border-radius: 0;
+        box-shadow: none;
         animation: focus-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       .overview-callout .briefing-heading {
-        margin: 0 0 10px;
-        color: var(--emerald-deep);
+        margin: 0 0 12px;
+        color: #6b7280;
         font-size: 11px;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 1.5px;
+      }
+      .overview-callout p {
+        color: #111827;
+        line-height: 1.65;
+      }
+      .overview-callout .inline-citation {
+        color: #059669;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        text-decoration: underline;
+        text-decoration-color: #a7d9c7;
+        text-underline-offset: 3px;
       }
       .overview-callout p:last-child {
         margin-bottom: 0;
@@ -1849,19 +1857,6 @@
       .mode-switch small {
         font-size: 8px;
       }
-      .ai-indicator {
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: #94a3b8;
-        transition:
-          background 0.3s,
-          box-shadow 0.3s;
-      }
-      .mode-switch[data-mode="ai_brief"] .ai-indicator {
-        background: var(--emerald);
-        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
-      }
       .mode-switch button:active {
         transform: scale(0.97);
       }
@@ -1906,7 +1901,7 @@
           flex-direction: row;
         }
         .overview-callout {
-          padding: 16px;
+          padding: 0 0 20px;
         }
         .answer-sources .source-row-entry {
           gap: 9px;
@@ -2021,7 +2016,7 @@
                   aria-checked="true"
                   data-value=""
                 >
-                  <i class="perspective-dot all"></i>All perspectives</button
+                  All perspectives</button
                 ><button
                   type="button"
                   role="menuitemradio"
@@ -2029,7 +2024,7 @@
                   data-value="positive"
                   class="positive"
                 >
-                  <i class="perspective-dot"></i>Positive</button
+                  Positive</button
                 ><button
                   type="button"
                   role="menuitemradio"
@@ -2037,7 +2032,7 @@
                   data-value="neutral"
                   class="neutral"
                 >
-                  <i class="perspective-dot"></i>Neutral</button
+                  Neutral</button
                 ><button
                   type="button"
                   role="menuitemradio"
@@ -2045,7 +2040,7 @@
                   data-value="negative"
                   class="negative"
                 >
-                  <i class="perspective-dot"></i>Negative
+                  Negative
                 </button>
               </div>
             </div>
@@ -2071,7 +2066,7 @@
                 aria-pressed="false"
                 title="Local Qwen on the GTX 1060, with verified source links and a fallback when busy."
               >
-                <i class="ai-indicator" aria-hidden="true"></i>AI Synthesis
+                AI Synthesis
                 <small>(GTX 1060)</small>
               </button>
             </div>
