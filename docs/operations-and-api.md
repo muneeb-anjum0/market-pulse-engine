@@ -205,7 +205,7 @@ it is not an alias or a missing setup step.
 
 Tests use in-memory fixtures and isolated dependencies. They do not need a GPU or
 a production DSN. The built API image is the convenient full-suite environment
-because it already includes CPU PyTorch:
+because it includes the API dependencies:
 
 ```bash
 docker compose build api
@@ -218,10 +218,8 @@ from `docker compose images` if you set a different project name. The reference
 suite has **90 passing tests**, with one optional live latency test skipped.
 No production environment file is passed to this disposable test container.
 
-The Makefile also has `make test`, using a lean Python image and test requirements.
-Its image does not include PyTorch, which the CPU-fallback tests import. Use the
-API-image workflow above for the full suite without installing inference packages
-from scratch.
+The Makefile also has `make test`, using the built API image and isolated test
+requirements. Production credentials are not passed to that test container.
 
 The optional real-GPU latency test requires a running, idle inference service:
 

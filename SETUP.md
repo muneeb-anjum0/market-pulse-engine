@@ -68,7 +68,8 @@ change without rebuilding the image.
 
 For CPU mode, CUDA_AVAILABLE=auto lets PyTorch choose CPU when no CUDA device
 is present. Set CUDA_AVAILABLE=false to force CPU. The GPU overlay sets it to
-true and requests one NVIDIA device.
+true and requests NVIDIA devices. Use the GPU overlay for every GPU rebuild or
+upgrade; running the base command alone recreates the worker in CPU mode.
 
 ## Upgrade without replacing data
 
