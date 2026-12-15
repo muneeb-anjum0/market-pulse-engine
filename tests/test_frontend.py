@@ -44,7 +44,11 @@ def test_history_uses_a_compact_frosted_daylight_vault():
     assert 'backdrop-filter: blur(26px) saturate(155%)' in css
     assert 'background: rgba(250,253,251,.78)' in css
     assert 'height: fit-content; max-height: min(76dvh, 720px)' in css
-    assert '.vault-row { display: flex; gap: 8px; min-height: 54px' in css
+    assert '.vault-row { display: flex; gap: 8px; min-height: 46px' in css
+    source = TestClient(app).get('/').text
+    assert 'open.append(title);' in source
+    assert 'details.append(modeLabel, node("time", "", age));' in source
+    assert 'vault-preview' not in source
     assert '.vault-mode.summary' in css
     assert 'No conversations match that search.' in TestClient(app).get('/').text
 
