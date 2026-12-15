@@ -18,10 +18,9 @@ weights stay on this machine. There is no hosted inference endpoint in the path.
 | `ProsusAI/finbert` | Scores positive, neutral and negative language | GPU FP16 |
 | `dslim/bert-base-NER` | Extracts people, organizations, locations and miscellaneous named entities | GPU FP16 |
 | `BAAI/bge-reranker-base` | Reads question/article pairs and scores their relevance | GPU FP16 or CPU FP32 in the worker |
-| `Qwen/Qwen2.5-3B-Instruct` | Writes the optional multi-source Overview | On-demand GPU NF4 4-bit weights |
+| `Qwen/Qwen2.5-3B-Instruct` | Writes the optional multi-source Overview | GPU NF4 4-bit weights preloaded at startup |
 
-The three enrichment models are resident together. Reranking and Qwen load when
-needed. GPU placement, enrichment, scoring and generation share an in-process
+The three enrichment models are resident together. Reranking and Qwen load during startup. GPU placement, enrichment, scoring and generation share an in-process
 CUDA lock. They take turns executing instead of overlapping forward passes. A
 Redis host lease lets one worker use CUDA per host; extra local replicas fall back to CPU.
 
@@ -143,8 +142,8 @@ The worker's private embedding, scoring and synthesis service listens on port
 8001 inside Compose, not on a published host port. Requests use `SYNTHESIS_TOKEN`. Public
 synthesis uses a single-use ticket that expires after 90 seconds, with at most
 16 outstanding tickets. Empty/refused answers, unknown source IDs, interruptions
-and resource limits have explicit fallbacks. A cold model prepares in the
-background while the UI can show an Instant Brief.
+and resource limits have explicit fallbacks. The API waits up to 30 seconds if the model is still warming up. Qwen stays
+resident by default.
 
 For request examples and the SSE events, continue to the
 [operations and API guide](operations-and-api.md#search-and-local-synthesis).

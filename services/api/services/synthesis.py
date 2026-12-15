@@ -24,16 +24,27 @@ def admission(text,articles):
     except Exception:
         pass
     base=os.getenv('WORKER_URL','http://gpu-worker:8001')
+    deadline = time.monotonic() + 30
     try:
         with httpx.Client(timeout=3) as client:
-            state=client.get(base+'/status').raise_for_status().json()
-            if not state.get('loaded'):
-                client.post(base+'/prepare',headers={'x-worker-token':os.environ['SYNTHESIS_TOKEN']}).raise_for_status()
-                return None,'Local Qwen is '+state.get('state','loading')+'. Showing Instant Brief while the model prepares.'
+            state = client.get(base + '/status').raise_for_status().json()
+            if not state.get('loaded') and state.get('state') in {'cold', 'deferred'} and state.get('startup_complete', True):
+                client.post(base + '/prepare', headers={'x-worker-token': os.environ['SYNTHESIS_TOKEN']}).raise_for_status()
+            while not state.get('loaded'):
+                if state.get('state') in {'unavailable', 'error'}:
+                    return None, 'Local synthesis is unavailable. Showing Instant Brief.'
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None, 'Local synthesis did not become ready within 30 seconds. Showing Instant Brief.'
+                time.sleep(min(0.25, remaining))
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None, 'Local synthesis did not become ready within 30 seconds. Showing Instant Brief.'
+                state = client.get(base + '/status', timeout=min(3, remaining)).raise_for_status().json()
             if state.get('busy') or not state.get('batch_ready'):
-                return None,'The GPU is busy with an enrichment or synthesis job. Showing Instant Brief.'
+                return None, 'The GPU is busy with an enrichment or synthesis job. Showing Instant Brief.'
     except Exception:
-        return None,'Local synthesis is unavailable. Showing Instant Brief.'
+        return None, 'Local synthesis is unavailable. Showing Instant Brief.'
     with LOCK:
         now=time.time()
         for key in list(TICKETS):

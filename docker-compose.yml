@@ -92,6 +92,7 @@ services:
       HF_HOME: /cache/huggingface
       HF_HUB_DISABLE_XET: '1'
       CUDA_AVAILABLE: ${CUDA_AVAILABLE:-auto}
+      QWEN_IDLE_TTL_SECONDS: ${QWEN_IDLE_TTL_SECONDS:-0}
       WORKER_ID: ''
     volumes:
       - models:/cache/huggingface
@@ -105,7 +106,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: [CMD, python, -c, "import os,time,redis; t=redis.Redis.from_url(os.environ['REDIS_URL']).hget('telemetry:gpu_worker','timestamp'); assert t and time.time()-float(t)<60"]
+      test: [CMD, python, -c, "import json,urllib.request; s=json.load(urllib.request.urlopen('http://localhost:8001/status', timeout=3)); assert s['batch_ready'] and s['startup_complete']"]
       interval: 30s
       timeout: 5s
       start_period: 180s

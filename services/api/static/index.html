@@ -1803,69 +1803,63 @@
         font-size: 12px;
         letter-spacing: 0.01em;
       }
-      .coverage-tone { margin-top: 10px; max-width: 360px; }
+      .coverage-tone { position: relative; display: inline-block; margin-top: 10px; }
       .tone-trigger {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
-        border: 1px solid #E2E8F0;
-        border-radius: 10px;
-        background: #F8FAFC;
-        color: #334155;
+        padding: 7px 12px;
+        border: 1px solid #A7F3D0;
+        border-radius: 999px;
+        background: #F4FAF7;
+        color: #065F46;
         font: inherit;
         font-size: 12px;
         font-weight: 600;
-        cursor: pointer;
-        transition: background-color 240ms ease;
+        cursor: default;
       }
-      .tone-trigger:hover { background: #F3FAF7; }
-      .tone-icon { width: 12px; height: 12px; border: 2px solid #059669; border-right-color: #a7f3d0; border-radius: 50%; }
-      .tone-chevron {
-        width: 7px;
-        height: 7px;
-        margin-left: 4px;
-        border-right: 1.5px solid #64748B;
-        border-bottom: 1.5px solid #64748B;
-        transform: translateY(-2px) rotate(45deg);
-        transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      .expanded .tone-chevron { transform: translateY(2px) rotate(225deg); }
-      .tone-panel {
-        display: grid;
-        grid-template-rows: 0fr;
+      .tone-popover {
+        position: absolute;
+        z-index: 4;
+        top: 100%;
+        left: 0;
+        width: min(290px, calc(100vw - 48px));
+        padding-top: 8px;
         opacity: 0;
-        transform: translateY(-4px);
-        transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
-          opacity 240ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateY(4px);
+        transition: opacity 180ms ease-out, transform 180ms ease-out,
+          visibility 180ms;
       }
-      .expanded .tone-panel { grid-template-rows: 1fr; opacity: 1; transform: none; }
-      .tone-clip { min-height: 0; overflow: hidden; }
+      .coverage-tone:hover .tone-popover,
+      .coverage-tone:focus-within .tone-popover {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
       .tone-content {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        margin-top: 6px;
-        padding: 8px 12px;
-        background: #F6FBF8;
+        padding: 12px;
         border: 1px solid #D1FAE5;
-        border-radius: 10px;
+        border-radius: 12px;
+        background: #F8FCFA;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
       }
-      .tone-ring { display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px; }
-      .tone-ring > * { grid-area: 1 / 1; }
-      .tone-ring svg { display: block; width: 56px; height: 56px; }
-      .tone-ring strong { font-size: 13px; line-height: 1; font-variant-numeric: tabular-nums; color: #0f172a; }
-      .tone-distribution { flex: 1; min-width: 0; }
-      .tone-spectrum { display: flex; height: 7px; overflow: hidden; border-radius: 99px; }
-      .tone-counts { display: flex; gap: 4px 8px; flex-wrap: wrap; font-size: 11px; color: #475569; margin-top: 6px; font-variant-numeric: tabular-nums; }
-      .tone-counts span + span::before { content: "·"; margin-right: 8px; }
+      .tone-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .tone-stat { display: grid; gap: 4px; text-align: center; color: var(--tone-ink); font-size: 11px; }
+      .tone-stat strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+      .tone-matrix { display: grid; grid-template-columns: repeat(10, 12px); gap: 5px; justify-content: center; margin-top: 12px; }
+      .tone-pip { width: 12px; height: 12px; border-radius: 3px; background: var(--tone-pip); }
+      .tally-positive { --tone-ink: #047857; --tone-pip: #34B48B; }
+      .tally-neutral { --tone-ink: #475569; --tone-pip: #94A3B8; }
+      .tally-negative { --tone-ink: #9F314A; --tone-pip: #DF8194; }
       .answer-sources .source-links .source-tone-positive { color: #059669; }
       .answer-sources .source-links .source-tone-negative { color: #DC2626; }
       .answer-sources .source-links .source-tone-neutral { color: #4B5563; }
       .answer-sources .source-links a { text-decoration: none; }
       .answer-sources .source-links a:hover, .answer-sources .source-links a:focus-visible { text-decoration: underline currentColor; }
       @media (prefers-reduced-motion: reduce) {
-        .tone-trigger, .tone-chevron, .tone-panel { transition: none; }
+        .tone-popover { transition: none; }
       }
     </style>
   </head>
@@ -2309,74 +2303,45 @@
           await new Promise((resolve) => setTimeout(resolve, 18));
         }
       }
-      let toneDrawerCount = 0;
+      let tonePopoverCount = 0;
       function coverageTone(briefing) {
-        const colors = { positive: "#059669", neutral: "#94A3B8", negative: "#E11D48" };
-        const labels = Object.keys(colors);
+        const labels = ["positive", "neutral", "negative"];
         const counts = briefing.sentiments || {};
         const total = labels.reduce((sum, label) => sum + (counts[label] || 0), 0);
         if (!total) return null;
-        const leaders = labels.filter(label => counts[label] === Math.max(...labels.map(key => counts[key] || 0)));
-        const percentage = Math.round(100 * counts[leaders[0]] / total);
+        const maximum = Math.max(...labels.map(label => counts[label] || 0));
+        const leaders = labels.filter(label => counts[label] === maximum);
+        const percentage = Math.round(100 * maximum / total);
         const titleCase = label => label[0].toUpperCase() + label.slice(1);
         const summary = leaders.length > 1 ? `Mixed · ${percentage}% each` : `${percentage}% ${titleCase(leaders[0])}`;
 
-        const drawer = node("section", "coverage-tone");
-        const trigger = node("button", "tone-trigger");
-        trigger.type = "button";
-        trigger.setAttribute("aria-expanded", "false");
-        const panel = node("div", "tone-panel");
-        panel.id = "coverage-tone-" + ++toneDrawerCount;
-        panel.inert = true;
-        trigger.setAttribute("aria-controls", panel.id);
-        const icon = node("span", "tone-icon");
-        const chevron = node("span", "tone-chevron");
-        icon.setAttribute("aria-hidden", "true");
-        chevron.setAttribute("aria-hidden", "true");
-        trigger.append(icon, node("span", "", "Coverage Tone · " + summary), chevron);
-        trigger.onclick = () => {
-          const expanded = trigger.getAttribute("aria-expanded") === "false";
-          trigger.setAttribute("aria-expanded", String(expanded));
-          panel.inert = !expanded;
-          drawer.classList.toggle("expanded", expanded);
-        };
+        const wrapper = node("div", "coverage-tone");
+        const trigger = node("span", "tone-trigger", "Coverage Tone · " + summary);
+        trigger.tabIndex = 0;
+        const popup = node("div", "tone-popover");
+        popup.id = "coverage-tone-" + ++tonePopoverCount;
+        popup.setAttribute("role", "tooltip");
+        trigger.setAttribute("aria-describedby", popup.id);
 
-        const ns = "http://www.w3.org/2000/svg";
-        const gauge = document.createElementNS(ns, "svg");
-        gauge.setAttribute("viewBox", "0 0 56 56");
-        gauge.setAttribute("aria-hidden", "true");
-        const ring = node("div", "tone-ring");
-        const spectrum = node("div", "tone-spectrum");
-        const breakdown = node("div", "tone-counts");
-        let offset = 0;
+        const content = node("div", "tone-content");
+        const tally = node("div", "tone-tally");
+        const matrix = node("div", "tone-matrix");
+        matrix.setAttribute("aria-hidden", "true");
         for (const label of labels) {
           const count = counts[label] || 0;
-          const share = 100 * count / total;
-          breakdown.append(node("span", "", `${count} ${titleCase(label)}`));
-          if (!count) continue;
-          const arc = document.createElementNS(ns, "circle");
-          for (const [key, value] of Object.entries({
-            cx: 28, cy: 28, r: 23, fill: "none", stroke: colors[label],
-            "stroke-width": 5, pathLength: 100, "stroke-dasharray": `${share} ${100 - share}`,
-            "stroke-dashoffset": -offset, transform: "rotate(-90 28 28)",
-          })) arc.setAttribute(key, value);
-          gauge.append(arc);
-          const segment = node("span", "");
-          segment.style.width = share + "%";
-          segment.style.backgroundColor = colors[label];
-          spectrum.append(segment);
-          offset += share;
+          const stat = node("div", "tone-stat tally-" + label);
+          stat.append(node("strong", "", String(count)), node("span", "", titleCase(label)));
+          tally.append(stat);
+          for (let index = 0; index < count; index++) {
+            const pip = node("span", "tone-pip tally-" + label);
+            pip.title = titleCase(label);
+            matrix.append(pip);
+          }
         }
-        ring.append(gauge, node("strong", "", percentage + "%"));
-        const content = node("div", "tone-content");
-        const distribution = node("div", "tone-distribution");
-        distribution.append(spectrum, breakdown);
-        content.append(ring, distribution);
-        const clip = node("div", "tone-clip");
-        clip.append(content);
-        panel.append(clip);
-        drawer.append(trigger, panel);
-        return drawer;
+        content.append(tally, matrix);
+        popup.append(content);
+        wrapper.append(trigger, popup);
+        return wrapper;
       }
 
       function renderVisuals(answer, visuals) {

@@ -151,16 +151,33 @@ def test_redis_result_cache_shares_retrieval_across_response_modes(monkeypatch):
     assert synthesis['timings']['search_cache_hit'] is True
 
 
-def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch):
+@pytest.mark.parametrize("warming", [False, True])
+def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch, warming):
     from services.api.services import synthesis
+    states = iter(([{'state': 'loading', 'loaded': False}] if warming else []) +
+                  [{'loaded': True, 'busy': False, 'batch_ready': True}])
+
     class Response:
-        def raise_for_status(self):return self
-        def json(self):return {'loaded':True,'busy':False,'batch_ready':True}
+        def raise_for_status(self):
+            return self
+
+        def json(self):
+            return next(states)
+
     class Worker:
-        def __init__(self,*args,**kwargs):pass
-        def __enter__(self):return self
-        def __exit__(self,*args):pass
-        def get(self,*args,**kwargs):return Response()
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def get(self, *args, **kwargs):
+            return Response()
+
+    monkeypatch.setattr(synthesis.time, 'sleep', lambda seconds: None)
     monkeypatch.setattr(synthesis.httpx, 'Client', Worker)
     monkeypatch.setattr(synthesis, 'redis_client', lambda: type('Redis', (), {'set': lambda *args, **kwargs: True})())
     monkeypatch.setattr(synthesis,'TICKETS',{})

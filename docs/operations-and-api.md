@@ -78,7 +78,7 @@ rotate the password of an already initialized PostgreSQL role.
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected three-label sentiment model |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
 | `RERANKER_MODEL` | `BAAI/bge-reranker-base` | Scorer runs in the worker on CUDA or CPU |
-| `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | Optional on-demand NF4 synthesis |
+| `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | NF4 synthesis preloaded on GPU startup |
 | `WORKER_URL` | `http://gpu-worker:8001` | Private worker service, not a published port |
 | `SYNTHESIS_TOKEN` | `change-me` | Shared private-service secret; replace it |
 | `SEARCH_MIN_RERANK_SCORE` | `0.0` | Minimum relevance logit before sentiment selection |
@@ -159,7 +159,7 @@ Sentence payloads contain text/citation segments and resolved Markdown links. Th
 final event includes the complete deduplicated source directory. The UI renders
 Overview, optional additional details and Sources, using verified retrieved URLs.
 
-A cold or busy GPU can return Instant Brief with a clear note. Unknown source IDs,
+The API waits up to 30 seconds for Qwen warmup. A busy GPU or an expired wait can return Instant Brief. Unknown source IDs,
 empty/refused model output and runtime/resource interruptions also retain explicit
 fallbacks. Tickets expire after 90 seconds and cannot be replayed; expired/used
 tickets return 410. Invalid search parameters return 422; reranker startup returns

@@ -176,3 +176,11 @@ def test_event_relevance_requires_the_named_location():
     query = 'What happened at the Khairpur police station?'
     assert event_matches(query, {'title': 'Police station attacked in Khairpur', 'body': ''})
     assert not event_matches(query, {'title': 'Police station attacked in Karachi', 'body': ''})
+
+
+def test_qwen_idle_expiry_is_disabled_at_zero():
+    from services.worker.pipeline.synthesis import idle_expired
+
+    assert not idle_expired(0, 3600, 0)
+    assert not idle_expired(10, 39, 30)
+    assert idle_expired(10, 40, 30)

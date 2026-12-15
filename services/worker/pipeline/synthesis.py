@@ -16,6 +16,8 @@ from services.shared.evidence import unique_articles
 app = FastAPI(docs_url=None,redoc_url=None)
 STATE = {'state':'cold','error':None,'loaded':False}
 LAST_USED = 0.0
+IDLE_TTL_SECONDS = max(0, int(os.getenv("QWEN_IDLE_TTL_SECONDS", "0")))
+STARTUP_COMPLETE = threading.Event()
 LOAD_LOCK = threading.Lock()
 MODEL = None
 TOKENIZER = None
@@ -34,7 +36,7 @@ def publish():
 
 def prepare_model():
     global MODEL, TOKENIZER, LAST_USED
-    if not LOAD_LOCK.acquire(False):
+    if STATE['loaded'] or not LOAD_LOCK.acquire(False):
         return
     try:
         import torch
@@ -83,7 +85,8 @@ def prepare_model():
 
 @app.get('/status')
 def status():
-    return {**STATE,'batch_ready':MODELS_READY.is_set(),'busy':GPU_LOCK.locked()}
+    return {**STATE,'batch_ready':MODELS_READY.is_set(),'busy':GPU_LOCK.locked(),'startup_complete':STARTUP_COMPLETE.is_set(),
+            'idle_ttl_seconds':IDLE_TTL_SECONDS}
 
 
 @app.post('/prepare')
@@ -136,6 +139,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
     if not GPU_LOCK.acquire(False):
         raise HTTPException(409,'GPU batch sweep in progress')
     def generate():
+        global LAST_USED
         import torch
         from transformers import TextIteratorStreamer, StoppingCriteriaList, MaxTimeCriteria, StoppingCriteria
         from services.worker.telemetry import snapshot
@@ -195,6 +199,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                 thread.join(timeout=240)
                 if thread.is_alive():
                     os._exit(1)  # Restart instead of admitting overlapping CUDA work.
+            LAST_USED = time.monotonic()
             torch.cuda.empty_cache();GPU_LOCK.release()
     return StreamingResponse(generate(),media_type='text/event-stream')
 
@@ -227,13 +232,19 @@ def embed(request: EmbedRequest, x_worker_token: str = Header(default='')):
         GPU_LOCK.release()
 
 
+def idle_expired(last_used, now, ttl):
+    return ttl > 0 and now - last_used >= ttl
+
+
 def unload_idle_model():
     global MODEL, TOKENIZER
     while True:
-        time.sleep(30)
-        if MODEL is None or time.monotonic() - LAST_USED < 300 or not GPU_LOCK.acquire(False):
+        time.sleep(min(30, IDLE_TTL_SECONDS))
+        if MODEL is None or not GPU_LOCK.acquire(False):
             continue
         try:
+            if not idle_expired(LAST_USED, time.monotonic(), IDLE_TTL_SECONDS):
+                continue
             MODEL = None
             TOKENIZER = None
             gc.collect()
@@ -251,7 +262,8 @@ def unload_idle_model():
 def serve():
     import uvicorn
     publish()
-    threading.Thread(target=unload_idle_model, daemon=True).start()
+    if IDLE_TTL_SECONDS:
+        threading.Thread(target=unload_idle_model, daemon=True).start()
     threading.Thread(target=lambda: uvicorn.run(app, host='0.0.0.0', port=8001, log_level='warning'), daemon=True).start()
 
 class RerankRequest(BaseModel):

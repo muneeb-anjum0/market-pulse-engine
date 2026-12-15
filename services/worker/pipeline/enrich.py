@@ -23,7 +23,7 @@ from services.worker.models import registry, reranker
 from services.worker.runtime import GPU_LOCK, MODELS_READY
 from services.worker.telemetry import snapshot
 from services.worker.governor import MAX_TEMP_C, MAX_VRAM_MB, batch_size
-from services.worker.pipeline.synthesis import serve
+from services.worker.pipeline.synthesis import STARTUP_COMPLETE, prepare_model, serve
 
 log = logging.getLogger(__name__)
 STOP = threading.Event()
@@ -133,7 +133,9 @@ def run():
     registry.configure(embedder, device, cuda_active)
     MODELS_READY.set()
     threading.Thread(target=publish_heartbeat, daemon=True, name='worker-heartbeat').start()
-    threading.Thread(target=reranker.prepare, daemon=True, name='reranker-load').start()
+    reranker.prepare()
+    prepare_model()
+    STARTUP_COMPLETE.set()
 
     window = deque(maxlen=20)
     retry_batch_size = None

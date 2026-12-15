@@ -77,14 +77,15 @@ def test_overview_uses_editorial_type_and_a_hairline_divider():
     assert 'border-left: 3px solid var(--emerald)' not in css
 
 
-def test_coverage_tone_has_collapsed_accessible_trigger_and_compact_ring():
+def test_coverage_tone_uses_a_focusable_tooltip_and_one_pip_per_article():
     source = TestClient(app).get('/').text
-    assert 'width: 56px; height: 56px' in source
-    assert 'trigger.setAttribute("aria-expanded", "false")' in source
-    assert 'panel.inert = true' in source
-    assert 'grid-template-rows: 0fr' in source
-    assert 'grid-template-rows: 1fr' in source
-    assert 'outlet-chip' not in source
+    assert 'trigger.tabIndex = 0' in source
+    assert 'popup.setAttribute("role", "tooltip")' in source
+    assert '.coverage-tone:focus-within .tone-popover' in source
+    assert 'index < count' in source
+    assert 'tone-pip tally-' in source
+    assert 'tone-spectrum' not in source
+    assert 'tone-ring' not in source
 
 
 def test_sources_use_links_and_send_has_no_magnetic_pointer_handler():

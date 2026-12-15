@@ -38,7 +38,9 @@ GPU into the worker:
     docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 
 The worker uses FP16 for article enrichment, query embeddings and reranking. It
-loads Qwen 2.5 3B in 4-bit mode only when AI Synthesis is requested. The governor
+preloads Qwen 2.5 3B in 4-bit mode if VRAM allows. It keeps the model resident
+by default. Set `QWEN_IDLE_TTL_SECONDS` to a positive value to reclaim idle VRAM.
+The governor
 reduces batch size as free VRAM or thermal headroom gets low. It caps model use
 at 5.2 GiB and pauses GPU batches at 95 C.
 
