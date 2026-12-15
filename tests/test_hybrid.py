@@ -63,7 +63,7 @@ def test_prompt_includes_all_ten_passages_for_a_unified_overview():
     from services.worker.pipeline.prompting import messages
     rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(10)]
     prompt=messages('Compare reporting',rows)
-    assert 'one cohesive executive paragraph' in prompt[0]['content']
+    assert 'Return a single JSON object' in prompt[0]['content']
     assert 'OPTIONAL AGREEMENT HINTS' in prompt[1]['content']
     assert '[S10] Source: Outlet 9' in prompt[1]['content']
     assert all(row['url'] in prompt[1]['content'] for row in rows)
@@ -167,3 +167,14 @@ def test_candidate_sql_never_restricts_sentiment():
     assert len(calls)==2
     assert all('e.sentiment_label=%s' not in sql for sql,_ in calls)
     assert [len(params) for _,params in calls]==[2,3]
+
+
+def test_headline_suggestion_matches_currency_and_entity_across_phrasing():
+    from services.api.services.retrieval import headline_anchors, matches_headline, suggested_headline
+
+    headline = suggested_headline('How are outlets covering “BISP payments to increase to Rs18,000 from Jan 2027”?')
+    assert headline == 'BISP payments to increase to Rs18,000 from Jan 2027'
+    anchors = headline_anchors(headline)
+    assert matches_headline({'title': 'Govt to raise BISP assistance to Rs 18000 from next month'}, anchors)
+    assert not matches_headline({'title': 'BISP expands school enrollment program'}, anchors)
+    assert not matches_headline({'title': 'Pension payments to increase to Rs18,000'}, anchors)

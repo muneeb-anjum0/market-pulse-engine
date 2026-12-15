@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from services.worker.runtime import GPU_LOCK, MODELS_READY
 from services.worker.pipeline.grounding import UnknownCitation, plain
 from services.worker.pipeline.prompting import messages
-from services.worker.pipeline.answer import format_answer
+from services.worker.pipeline.answer import format_generated_json
 from services.worker.pipeline.prompting import deduplicate_context
 
 app = FastAPI(docs_url=None,redoc_url=None)
@@ -147,15 +147,19 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
         pass
     if not STATE['loaded'] or not MODELS_READY.is_set():
         raise HTTPException(409,'AI model is not ready')
-    if not GPU_LOCK.acquire(False):
-        raise HTTPException(409,'GPU batch sweep in progress')
     def generate():
         global LAST_USED
         import torch
         from transformers import TextIteratorStreamer, StoppingCriteriaList, MaxTimeCriteria, StoppingCriteria
         from services.worker.telemetry import snapshot
         rows = deduplicate_context([article.model_dump() for article in request.articles])
+        if not GPU_LOCK.acquire(False):
+            yield event('fallback', {'note': 'The inference worker is busy. Showing Instant Brief.'})
+            return
         try:
+            if not STATE['loaded']:
+                yield event('fallback', {'note': 'AI Summary is warming up. Showing Instant Brief.'})
+                return
             torch.cuda.empty_cache()
             if snapshot().get('vram_used_mb', 0)+350>CEILING_MB:
                 yield event('fallback',{'note':'VRAM headroom is tight. Showing Instant Brief.'});return
@@ -196,7 +200,6 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                 except Exception as exc:
                     failure.append(type(exc).__name__);streamer.end()
             thread=threading.Thread(target=forward,daemon=True);thread.start()
-            yield event('status',{'note':'Qwen is composing a source-grounded executive answer.'})
             full=''.join(streamer)
             thread.join(timeout=180)
             if guard.reason:
@@ -205,7 +208,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                 yield event('fallback',{'note':'Local generation was interrupted. Showing Instant Brief.'})
             else:
                 try:
-                    answer=format_answer(full,context, require_generated=True)
+                    answer=format_generated_json(full, context)
                 except (ValueError,UnknownCitation) as exc:
                     logging.getLogger(__name__).warning("Generated briefing rejected: %s", exc)
                     yield event('fallback',{'note':'Local answer was empty, refused, or cited an unavailable source. Showing Instant Brief.'});return
@@ -225,8 +228,17 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                 if thread.is_alive():
                     os._exit(1)  # Restart instead of admitting overlapping CUDA work.
             LAST_USED = time.monotonic()
-            torch.cuda.empty_cache();GPU_LOCK.release()
-    return StreamingResponse(generate(),media_type='text/event-stream')
+            try:
+                torch.cuda.empty_cache()
+            finally:
+                GPU_LOCK.release()
+
+    def deliver():
+        yield event('status', {'note': 'Qwen is composing a source-grounded executive answer.'})
+        # Drain generation in one iteration before handing results to the network.
+        yield from list(generate())
+
+    return StreamingResponse(deliver(), media_type='text/event-stream')
 
 
 class EmbedRequest(BaseModel):

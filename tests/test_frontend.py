@@ -115,7 +115,7 @@ def test_dock_has_compact_persisted_modes_and_summary_filter():
     html = page()
     assert html.select_one('#mode-toggle').get_text(strip=True) == 'AI Summary'
     assert 'GTX 1060' not in html.select_one('#composer').get_text()
-    assert html.select_one('#emerald-electric fedisplacementmap animate')
+    assert html.select_one('#composer canvas#electric-trace')['aria-hidden'] == 'true'
     source = TestClient(app).get('/').text
     assert 'localStorage.setItem("vantage_query_mode", mode)' in source
     assert 'localStorage.getItem("vantage_query_mode")' in source

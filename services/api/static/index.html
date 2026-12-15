@@ -5,16 +5,41 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#FAFAFA" />
     <title>Vantage | Local Razer Intelligence</title>
+    <link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      @font-face {
+        font-family: Fraunces;
+        src: url("/fonts/fraunces.woff2") format("woff2");
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Fraunces;
+        src: url("/fonts/fraunces-italic.woff2") format("woff2");
+        font-style: italic;
+        font-weight: 400 700;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Manrope;
+        src: url("/fonts/manrope.woff2") format("woff2");
+        font-weight: 400 800;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "IBM Plex Mono";
+        src: url("/fonts/plex-mono.woff2") format("woff2");
+        font-weight: 400;
+        font-display: swap;
+      }
       :root {
         color-scheme: light;
-        font-family:
-          Inter,
-          ui-sans-serif,
-          -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          sans-serif;
+        --font-reading: Manrope, system-ui, sans-serif;
+        --font-editorial: Fraunces, Georgia, serif;
+        --font-data: "IBM Plex Mono", ui-monospace, monospace;
+        font-family: var(--font-reading);
         color: #252525;
         background: #ffffff;
       }
@@ -123,27 +148,17 @@
       }
       h1 span {
         display: inline-block;
-        animation:
-          word-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both,
-          shimmer 8s 1s infinite;
-        background: linear-gradient(
-          100deg,
-          #252525 25%,
-          #7b938b 50%,
-          #252525 75%
-        );
-        background-size: 250%;
-        background-clip: text;
-        color: transparent;
+        animation: word-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+        color: #0f172a;
       }
       h1 span:not(:last-child) {
         margin-right: 0.2em;
       }
       h1 span:nth-child(2) {
-        animation-delay: 0.1s, 1s;
+        animation-delay: 0.1s;
       }
       h1 span:nth-child(3) {
-        animation-delay: 0.2s, 1s;
+        animation-delay: 0.2s;
       }
       .subtitle {
         font-size: 14px;
@@ -540,11 +555,6 @@
           opacity: 1;
           transform: translateY(0);
           filter: blur(0);
-        }
-      }
-      @keyframes shimmer {
-        50% {
-          background-position: 100%;
         }
       }
       @keyframes subtle-breathe {
@@ -1393,14 +1403,6 @@
         background: rgba(250, 250, 250, 0.82);
         border-bottom: 1px solid rgba(226, 232, 240, 0.25);
       }
-      h1 span {
-        background-image: linear-gradient(
-          100deg,
-          #0f172a 25%,
-          #416c60 50%,
-          #0f172a 75%
-        );
-      }
       .subtitle,
       .hardware-card dt,
       .summary-caption {
@@ -1870,24 +1872,79 @@
       @media (prefers-reduced-motion: reduce) {
         .tone-popover { transition: none; }
       }
-      .electric-filter { position: absolute; width: 0; height: 0; pointer-events: none; }
       .composer { position: relative; }
-      .composer::before, .composer::after {
-        content: "";
+      .composer[data-mode="summary"] {
+        border-color: #10b981;
+        box-shadow: 0 0 0 2px #10b98118, 0 0 14px #10b98126;
+      }
+      .electric-trace {
         position: absolute;
-        inset: -1px;
-        border-radius: inherit;
+        inset: -16px;
+        width: calc(100% + 32px);
+        height: calc(100% + 32px);
         pointer-events: none;
         opacity: 0;
-        transition: opacity 240ms ease;
+        transition: opacity 180ms ease;
       }
-      .composer::before { border: 1px solid #059669; box-shadow: 0 0 16px #10b98138, inset 0 0 8px #10b98118; }
-      .composer::after { border: 1px solid #10B981; filter: url(#emerald-electric); }
-      .composer[data-mode="summary"]::before { opacity: 0.65; }
-      .composer[data-mode="summary"]::after { opacity: 0.85; }
+      .composer[data-mode="summary"] .electric-trace { opacity: 1; }
       @media (prefers-reduced-motion: reduce) {
-        .composer::after { filter: none; }
-        .composer::before, .composer::after { transition: none; }
+        .composer[data-mode="summary"] .electric-trace { display: none; }
+      }
+
+      h1 {
+        font-family: var(--font-editorial);
+        font-size: clamp(40px, 7vw, 78px);
+        font-weight: 550;
+        line-height: 1.08;
+        letter-spacing: -.064em;
+      }
+      h1 span { padding-inline: .025em .075em; }
+      h1 span:not(:last-child) { margin-right: .12em; }
+      h1 span:last-child {
+        color: #047857;
+        background: none;
+        font-style: italic;
+      }
+      .subtitle { font-size: clamp(13px, 1.5vw, 16px); color: #52645a; font-weight: 500; }
+      textarea { font-size: 16px; font-weight: 550; line-height: 1.55; letter-spacing: -.016em; }
+      .suggestion, .filter, .mode-switch button, .quiet { font-weight: 650; }
+      .answer, .overview-callout p, .in-depth p {
+        font-size: 15.5px;
+        font-weight: 500;
+        line-height: 1.8;
+        letter-spacing: -.009em;
+      }
+      .overview-callout p, .in-depth p {
+        font-family: var(--font-reading);
+        font-size: 15px;
+        line-height: 1.65;
+        color: #1F2937;
+      }
+      .depth-lead { font-family: var(--font-editorial); font-size: 17px; font-weight: 650; letter-spacing: -.022em; }
+      .briefing-heading, .overview-callout .briefing-heading, .in-depth .briefing-heading,
+      .answer-sources h3, .directory-label {
+        font-family: var(--font-data);
+        font-weight: 400;
+        letter-spacing: .1em;
+      }
+      #trends-drawer h2, #trends-drawer h3 {
+        font-family: var(--font-editorial);
+        letter-spacing: -.038em;
+        font-weight: 600;
+      }
+      .drawer-heading h2 { font-size: clamp(24px, 3vw, 32px); }
+      #trends-drawer h3 { font-size: 17px; }
+      .updated-at, .hardware-card dd, .feed-count, .response-meta > span:not(.response-mode-pill),
+      .depth-visual .visual-row strong, #entity-table td:nth-child(2),
+      #entity-table td:nth-child(3) {
+        font-family: var(--font-data);
+        font-variant-numeric: tabular-nums;
+      }
+      .response-mode-pill { font-weight: 700; }
+      @media (max-width: 400px) {
+        h1 { font-size: clamp(32px, 10vw, 40px); }
+        h1 span:not(:last-child) { margin-right: .09em; }
+        .answer, .in-depth p { font-size: 15px; }
       }
     </style>
   </head>
@@ -1943,18 +2000,8 @@
       aria-label="Conversation"
     ></main>
     <section class="composer-wrap">
-      <svg class="electric-filter" width="0" height="0" aria-hidden="true" focusable="false">
-        <filter id="emerald-electric" x="-10%" y="-30%" width="120%" height="160%">
-          <feTurbulence type="fractalNoise" baseFrequency=".025 .16" numOctaves="2" seed="8" result="noise"/>
-          <feOffset in="noise" dy="0" result="movingNoise">
-            <animate attributeName="dy" values="0;9;0;-9;0" dur="1.8s" repeatCount="indefinite"/>
-          </feOffset>
-          <feDisplacementMap in="SourceGraphic" in2="movingNoise" scale="2.5" xChannelSelector="R" yChannelSelector="G">
-            <animate attributeName="scale" values="2.5;4;2.5" dur="1.3s" repeatCount="indefinite"/>
-          </feDisplacementMap>
-        </filter>
-      </svg>
       <form id="composer" class="composer">
+        <canvas id="electric-trace" class="electric-trace" aria-hidden="true"></canvas>
         <textarea
           id="question"
           rows="2"
@@ -2823,9 +2870,74 @@ ${row.title}`;
           ].focus();
         }
       };
+      let electricFrame = 0, lastTracePaint = -Infinity;
+      let traceSize = "", tracePoints = [];
+      function drawElectricTrace(now) {
+        electricFrame = 0;
+        if (responseMode !== "summary" || reduced()) return;
+        if (now - lastTracePaint < 1000 / 32) {
+          electricFrame = requestAnimationFrame(drawElectricTrace);
+          return;
+        }
+        lastTracePaint = now;
+        const canvas = $("electric-trace");
+        const box = $("composer");
+        const width = box.offsetWidth;
+        const height = box.offsetHeight;
+        const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+        const pixelsWide = Math.round((width + 32) * scale);
+        const pixelsHigh = Math.round((height + 32) * scale);
+        if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+          canvas.width = pixelsWide;
+          canvas.height = pixelsHigh;
+        }
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        context.setTransform(scale, 0, 0, scale, 0, 0);
+        context.clearRect(0, 0, width + 32, height + 32);
+        const radius = Math.min(25, height / 2, width / 2);
+        const size = width + "x" + height;
+        if (size !== traceSize) {
+          traceSize = size;
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", `M ${radius} 0 H ${width-radius} Q ${width} 0 ${width} ${radius} V ${height-radius} Q ${width} ${height} ${width-radius} ${height} H ${radius} Q 0 ${height} 0 ${height-radius} V ${radius} Q 0 0 ${radius} 0 Z`);
+          const length = path.getTotalLength();
+          tracePoints = Array.from({length: 300}, (_, index) => {
+            const distance = index / 300 * length;
+            const point = path.getPointAtLength(distance);
+            const next = path.getPointAtLength((distance + 1) % length);
+            const dx = next.x - point.x, dy = next.y - point.y;
+            const norm = Math.hypot(dx, dy) || 1;
+            return [point.x, point.y, dy / norm, -dx / norm];
+          });
+        }
+        const time = now / 1000;
+        context.lineJoin = "round";
+        for (let strand = 0; strand < 2; strand++) {
+          context.beginPath();
+          tracePoints.forEach(([x, y, nx, ny], step) => {
+            const angle = step / tracePoints.length * Math.PI * 2;
+            const pulse = 0.65 + 0.35 * Math.sin(angle * 3 - time * 5);
+            const ripple = (Math.sin(angle * 39 + time * 8 + strand) +
+              Math.sin(angle * 91 - time * 11) * 0.7) * pulse * (strand ? 1.5 : 2.7);
+            if (step === 0) context.moveTo(16 + x + nx * ripple, 16 + y + ny * ripple);
+            else context.lineTo(16 + x + nx * ripple, 16 + y + ny * ripple);
+          });
+          context.closePath();
+          context.lineWidth = strand ? 0.9 : 1.6;
+          context.strokeStyle = strand ? "#bbf7d0" : "#10b981";
+          context.shadowColor = "#10b981";
+          context.shadowBlur = 0;
+          context.stroke();
+        }
+        electricFrame = requestAnimationFrame(drawElectricTrace);
+      }
+
       function setResponseMode(mode) {
         responseMode = mode;
         $("composer").dataset.mode = mode;
+        if (electricFrame) cancelAnimationFrame(electricFrame);
+        electricFrame = mode === "summary" && !reduced() ? requestAnimationFrame(drawElectricTrace) : 0;
         try {
           localStorage.setItem("vantage_query_mode", mode);
         } catch (error) {
@@ -2934,6 +3046,7 @@ ${row.title}`;
               "Charts unavailable: could not load Chart.js. Entity data is available below.";
             return;
           }
+          Chart.defaults.font.family = "Manrope, system-ui, sans-serif";
           charts.forEach((c) => c.destroy());
           const labels = [...new Set(t.sources.map((s) => s.source))];
           charts = [

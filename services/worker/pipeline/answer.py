@@ -239,3 +239,44 @@ def format_answer(text, rows, *, require_generated=False):
         }]
     visuals = [item for item in plan_visuals(rows) if visual_types is None or item['type'] in visual_types]
     return {'visuals':visuals,'sections':result,'overview':result[0]['paragraphs'],'in_depth':depth,'sources':sources(rows),'consensus':evidence}
+
+
+
+def clean_model_prose(value):
+    """Discard structural fragments even when the outer object is valid."""
+    value = re.sub(r'```[^\n]*', '', value)
+    value = re.sub(r'\[S(\d+)\]', r' SOURCEID\1TOKEN ', value, flags=re.I)
+    value = re.sub(r'[\[{].*', '', value, flags=re.S)
+    value = re.sub(r'"[^"\n]+"\s*:\s*.*', '', value, flags=re.S)
+    value = re.sub(r'[{}\[\]\x60]', '', value)
+    value = re.sub(r'SOURCEID(\d+)TOKEN', r'[S\1]', value)
+    return plain(value).strip()
+
+
+def format_generated_json(text, rows):
+    text = text.strip()
+    text = re.sub(r'^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$', '', text, flags=re.I)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError('Model returned invalid JSON') from exc
+    if not isinstance(data, dict) or set(data) != {'overview', 'in_depth'}:
+        raise ValueError('Model returned an unexpected summary schema')
+    if not isinstance(data['overview'], str) or not isinstance(data['in_depth'], list):
+        raise ValueError('Model returned invalid summary fields')
+    lines = ['Overview', clean_model_prose(data['overview']), 'In-Depth']
+    for point in data['in_depth'][:4]:
+        if (not isinstance(point, dict) or set(point) != {'heading', 'body', 'sources'}
+                or not isinstance(point['heading'], str) or not isinstance(point['body'], str)
+                or not isinstance(point['sources'], list)):
+            raise ValueError('Model returned an invalid analysis point')
+        markers = []
+        for value in point['sources']:
+            if not isinstance(value, str) or not re.fullmatch(r'S[1-9]\d*', value, re.I):
+                raise ValueError('Model returned an invalid source ID')
+            markers.append(f'[{value.upper()}]')
+        heading = clean_model_prose(point['heading'])
+        body = clean_model_prose(point['body'])
+        if heading and body and markers:
+            lines.extend(['### ' + heading, body + ' ' + ''.join(markers)])
+    return format_answer('\n'.join(lines), rows, require_generated=True)

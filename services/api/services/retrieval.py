@@ -1,5 +1,5 @@
-import re
 """Hybrid BM25/vector retrieval, reciprocal rank fusion and neural reranking."""
+import re
 import os
 import math
 import time
@@ -36,7 +36,7 @@ def fuse(vector_rows, lexical_rows, k=60):
 FIELDS = "a.id,a.title,a.published_at::text AS published_at,e.sentiment_score,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
 
 
-def candidates(query, text, vector):
+def candidates(query, text, vector, *, lexical=None, limit=12):
     vector_rows = query('SELECT '+FIELDS+''' FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id
         ORDER BY e.embedding <=> %s::vector LIMIT 30''',
         (str(vector), str(vector)))
@@ -57,8 +57,8 @@ def candidates(query, text, vector):
         FROM unnest(a.search_tsv) t JOIN frequencies f ON f.term=t.lexeme
       ) bm WHERE a.search_tsv @@ websearch_to_tsquery('english',%s)
       ORDER BY bm.score DESC NULLS LAST,a.id LIMIT 30''',
-      (text, str(vector), text))
-    return fuse(vector_rows, lexical_rows)[:12]
+      (text, str(vector), lexical or text))
+    return fuse(vector_rows, lexical_rows)[:limit]
 
 
 def scores(text, pairs):
@@ -101,15 +101,43 @@ def event_matches(question, row):
     return not anchors or anchors <= corpus
 
 
+def suggested_headline(question):
+    match = re.fullmatch(r'How are outlets covering\s+["“](.+)["”]\s*\??', question.strip(), re.I)
+    return match[1].strip() if match else None
+
+
+def headline_anchors(headline):
+    acronyms = {word.casefold() for word in re.findall(r'\b[A-Z]{3,}\b', headline)}
+    amounts = {amount.replace(',', '') for amount in
+               re.findall(r'\b(?:Rs\.?\s*|PKR\s*)(\d[\d,]*)', headline, re.I)}
+    return acronyms, amounts
+
+
+def matches_headline(row, anchors):
+    acronyms, amounts = anchors
+    text = (row['title'] + ' ' + (row.get('body') or '')).casefold()
+    words = set(re.findall(r'[a-z]+', text))
+    values = {value.replace(',', '') for value in re.findall(r'\d[\d,]*', text)}
+    return acronyms <= words and (not amounts or bool(amounts & values))
+
+
 def retrieve(query, encoder, text, sentiment=None, limit=10):
     start = time.perf_counter()
-    vector = encoder(text)
-    rows = candidates(query, text, vector)
+    headline = suggested_headline(text)
+    topic = headline or text
+    anchors = headline_anchors(headline) if headline else (set(), set())
+    entity_query = ' '.join(sorted(anchors[0]))
+    vector = encoder(topic)
+    if headline:
+        rows = candidates(query, topic, vector, lexical=entity_query or None, limit=60)
+        rows = [row for row in rows if matches_headline(row, anchors)][:12]
+    else:
+        rows = candidates(query, topic, vector)
     candidate_count=len(rows)
     retrieved = time.perf_counter()
     if rows:
         pairs = tuple((row['id'], row['title']+' '+summary_snippet(row.get('body'),row['title'])) for row in rows)
-        values,cached = scores(text,pairs)
+        values,cached = scores(topic,pairs)
         for row,score in zip(rows,values):
             row['rerank_score'] = score
         rows.sort(key=lambda row: (-row['rerank_score'], -row['rrf_score']))
@@ -117,9 +145,12 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
         cached = False
     score_floor=float(os.getenv('SEARCH_MIN_RERANK_SCORE','0.0'))
     semantic_floor=float(os.getenv('SEARCH_MIN_SIMILARITY','0.35'))
+    if headline and all(anchors):
+        score_floor = min(score_floor, -1.5)
     rows=[row for row in rows if math.isfinite(row['rerank_score'])
           and row['rerank_score']>=score_floor and float(row.get('similarity') or 0)>=semantic_floor]
-    rows = [row for row in rows if event_matches(text, row)]
+    if not headline:
+        rows = [row for row in rows if event_matches(text, row)]
     eligible_count=len(rows)
     if sentiment is not None:
         rows=[row for row in rows if row['sentiment_label']==sentiment]

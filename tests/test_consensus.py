@@ -226,3 +226,30 @@ def test_generated_outlet_heading_and_mislabeled_marker_are_corrected():
     point = result['in_depth'][0]
     assert point['lead'] in {'Conflicting Details & Accounts', 'Casualties & Emergency Response'}
     assert [citation['article_id'] for citation in point['citations']] == [2]
+
+
+def test_json_summary_rejects_malformed_output_and_removes_nested_fragments():
+    import json
+    import pytest
+    from services.worker.pipeline.answer import format_generated_json
+
+    rows = [
+        article(1, 'dawn', 'Police opened an inquiry after the blast'),
+        article(2, 'bbc_world', 'Rescue workers transported the injured to hospital'),
+    ]
+    data = {
+        'overview': 'Police opened an inquiry after the blast. [S1] {"visuals": [',
+        'in_depth': [{
+            'heading': 'Emergency response',
+            'body': 'Rescue workers transported the injured to hospital. ["junk"]',
+            'sources': ['S2'],
+        }],
+    }
+    answer = format_generated_json(json.dumps(data), rows)
+    assert answer['overview'][0]['prose'] == 'Police opened an inquiry after the blast.'
+    assert answer['in_depth'][0]['prose'] == 'Rescue workers transported the injured to hospital.'
+    assert answer['in_depth'][0]['citations'][0]['article_id'] == 2
+    with pytest.raises(ValueError):
+        format_generated_json('{"overview":"unfinished"', rows)
+    with pytest.raises(ValueError):
+        format_generated_json(json.dumps({**data, 'visuals': []}), rows)
