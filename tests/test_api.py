@@ -57,6 +57,8 @@ def test_search_modes(monkeypatch):
     assert 'GPU busy' in result['status_note']
     monkeypatch.setattr(search, 'admission',lambda *args:('/synthesize?ticket=example',None))
     assert client.get('/search?q=GPU&mode=ai_brief').json()['mode_used']=='ai_brief'
+    assert client.get('/search?q=GPU&mode=summary').json()['mode_used']=='summary'
+    assert client.get('/search?q=GPU&mode=synthesis').json()['mode_used']=='summary'
 
 
 def test_sources_include_zero_count_feeds(monkeypatch):

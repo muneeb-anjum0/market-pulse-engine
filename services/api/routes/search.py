@@ -27,7 +27,7 @@ def search(
     sentiment: str | None = None,
     mode: str = 'instant',
 ):
-    if sentiment not in (None, 'positive', 'negative', 'neutral') or mode not in ('instant', 'ai_brief'):
+    if sentiment not in (None, 'positive', 'negative', 'neutral') or mode not in ('instant', 'summary', 'synthesis', 'ai_brief'):
         raise HTTPException(422, 'Invalid perspective or response mode')
     if not q.strip():
         raise HTTPException(422, 'A question is required')
@@ -60,13 +60,14 @@ def search(
         'timings': timings,
         'stream_url': None,
     }
-    if mode == 'ai_brief' and articles:
+    if mode in ('summary', 'synthesis', 'ai_brief') and articles:
         stream, note = admission(q, articles)
-        response.update(stream_url=stream, status_note=note, mode_used='ai_brief' if stream else 'instant')
+        response.update(stream_url=stream, status_note=note, mode_used=('ai_brief' if mode == 'ai_brief' else 'summary') if stream else 'instant')
     return response
 
 
-@router.get('/synthesize')
+@router.get('/synthesize', include_in_schema=False)
+@router.get('/summary')
 def synthesize(ticket: str = Query(..., min_length=20, max_length=100)):
     item = consume(ticket)
     if not item:

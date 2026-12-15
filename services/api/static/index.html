@@ -1673,7 +1673,7 @@
           transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
           border-color 0.3s;
       }
-      .mode-switch[data-mode="ai_brief"] .mode-slider {
+      .mode-switch[data-mode="summary"] .mode-slider {
         transform: translateX(100%);
         border-color: #b3e5d0;
       }
@@ -1803,53 +1803,56 @@
         font-size: 12px;
         letter-spacing: 0.01em;
       }
-      .coverage-tone { position: relative; display: inline-block; margin-top: 10px; }
-      .tone-trigger {
+      .response-meta { flex-wrap: wrap; }
+      .coverage-tone {
         display: inline-flex;
         align-items: center;
-        padding: 7px 12px;
-        border: 1px solid #A7F3D0;
+        max-width: 100%;
+        border: 1px solid rgba(16,185,129,0.28);
         border-radius: 999px;
-        background: #F4FAF7;
+        background: linear-gradient(135deg, rgba(236,253,245,0.92), rgba(209,250,229,0.78));
+        backdrop-filter: blur(12px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+        transition: border-radius 340ms cubic-bezier(0.22,1.15,0.36,1);
+      }
+      .coverage-tone:hover, .coverage-tone:focus-within { border-radius: 18px; }
+      .tone-trigger {
+        flex: none;
+        padding: 7px 11px;
         color: #065F46;
-        font: inherit;
         font-size: 12px;
         font-weight: 600;
         cursor: default;
       }
       .tone-popover {
-        position: absolute;
-        z-index: 4;
-        top: 100%;
-        left: 0;
-        width: min(290px, calc(100vw - 48px));
-        padding-top: 8px;
+        max-width: 0;
+        overflow: hidden;
         opacity: 0;
         visibility: hidden;
-        pointer-events: none;
-        transform: translateY(4px);
-        transition: opacity 180ms ease-out, transform 180ms ease-out,
-          visibility 180ms;
+        transform: scale(0.96);
+        transform-origin: left center;
+        transition: max-width 340ms cubic-bezier(0.22,1.15,0.36,1),
+          opacity 180ms ease-out, transform 340ms cubic-bezier(0.22,1.15,0.36,1), visibility 340ms;
       }
       .coverage-tone:hover .tone-popover,
       .coverage-tone:focus-within .tone-popover {
+        max-width: 236px;
         opacity: 1;
         visibility: visible;
-        pointer-events: auto;
-        transform: translateY(0);
+        transform: scale(1);
       }
-      .tone-content {
-        padding: 12px;
-        border: 1px solid #D1FAE5;
-        border-radius: 12px;
-        background: #F8FCFA;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+      .tone-content { padding: 5px 10px 5px 7px; width: 220px; box-sizing: border-box; }
+      @media (max-width: 520px) {
+        .tone-trigger { font-size: 10px; padding-inline: 7px; }
+        .tone-content { width: 155px; padding-inline: 4px; }
+        .coverage-tone:hover .tone-popover,
+        .coverage-tone:focus-within .tone-popover { max-width: 155px; }
       }
       .tone-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       .tone-stat { display: grid; gap: 4px; text-align: center; color: var(--tone-ink); font-size: 11px; }
       .tone-stat strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
-      .tone-matrix { display: grid; grid-template-columns: repeat(10, 12px); gap: 5px; justify-content: center; margin-top: 12px; }
-      .tone-pip { width: 12px; height: 12px; border-radius: 3px; background: var(--tone-pip); }
+      .tone-matrix { display: grid; grid-template-columns: repeat(10, 9px); gap: 4px; justify-content: center; margin-top: 12px; }
+      .tone-pip { width: 9px; height: 9px; border-radius: 3px; background: var(--tone-pip); }
       .tally-positive { --tone-ink: #047857; --tone-pip: #34B48B; }
       .tally-neutral { --tone-ink: #475569; --tone-pip: #94A3B8; }
       .tally-negative { --tone-ink: #9F314A; --tone-pip: #DF8194; }
@@ -2000,7 +2003,7 @@
                 aria-pressed="false"
                 title="Local Qwen on the GTX 1060, with verified source links and a fallback when busy."
               >
-                AI Synthesis
+                AI Summary
                 <small>(GTX 1060)</small>
               </button>
             </div>
@@ -2402,12 +2405,41 @@ ${row.title}`;
         section.append(node("h3", "", "Sources"), list);
         answer.append(section);
       }
+      async function renderParagraph(element, paragraph, current) {
+        const prose = paragraph.prose ?? (paragraph.segments || [])
+          .filter(segment => segment.type === "text").map(segment => segment.text).join("");
+        const cleaned = (prose || paragraph.claim || "").replace(/\s+([,.!?])/g, "$1").trim();
+        const text = node("span", "");
+        element.append(text);
+        await streamText(text, cleaned, current);
+        if (current !== session) return;
+        const links = [];
+        const seen = new Set();
+        for (const citation of paragraph.citations || []) {
+          const url = safeLink(citation.url);
+          if (!url || seen.has(url)) continue;
+          seen.add(url);
+          const link = node("a", "inline-citation", citation.source);
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.title = citation.title;
+          links.push(link);
+        }
+        if (!links.length) return;
+        if (cleaned && !/[.!?]$/.test(cleaned)) element.append(".");
+        element.append(" ");
+        links.forEach((link, index) => {
+          if (index) element.append(", ");
+          element.append(link);
+        });
+      }
       async function renderSynthesis(answer, payload, entities, current) {
         answer.replaceChildren(
           node(
             "p",
             "mode-note",
-            "AI Synthesis: checking shared facts in retrieved reporting.",
+            "AI Summary: checking shared facts in retrieved reporting.",
           ),
         );
         let sectionTarget = answer;
@@ -2468,28 +2500,7 @@ ${row.title}`;
                 const p = node("p", "stream-line");
                 sectionTarget.append(p);
                 if (message.lead) p.append(node("strong", "depth-lead", message.lead + ": "));
-                for (const segment of message.segments || [
-                  { type: "text", text: message.claim },
-                ]) {
-                  if (segment.type === "text") {
-                    const span = node("span", "");
-                    p.append(span);
-                    await streamText(span, segment.text, current);
-                  } else {
-                    const url = safeLink(segment.url);
-                    if (!url) continue;
-                    const link = node("a", "inline-citation", segment.source);
-                    link.href = url;
-                    link.target = "_blank";
-                    link.rel = "noopener noreferrer";
-                    link.title = segment.title;
-                    p.append(
-                      document.createTextNode(" "),
-                      link,
-                      document.createTextNode(" "),
-                    );
-                  }
-                }
+                await renderParagraph(p, message, current);
                 scrollThread();
               }
               if (message.event === "fallback") await fallback(message.note);
@@ -2540,17 +2551,7 @@ ${row.title}`;
             if (point.title) section.append(node("strong", "depth-lead", point.title));
             for (const paragraph of point.paragraphs || []) {
               const p = node("p", "stream-line"); section.append(p);
-              for (const segment of paragraph.segments || []) {
-                if (segment.type === "text") {
-                  const span = node("span", ""); p.append(span);
-                  await streamText(span, segment.text, current);
-                } else {
-                  const url = safeLink(segment.url); if (!url) continue;
-                  const link = node("a", "inline-citation", segment.source);
-                  link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
-                  p.append(document.createTextNode(" "), link, document.createTextNode(" "));
-                }
-              }
+              await renderParagraph(p, paragraph, current);
             }
           }
         }
@@ -2603,7 +2604,7 @@ ${row.title}`;
           ]);
           if (current !== session) return;
           clearTimeout(timer);
-          if (payload.mode_used === "ai_brief" && payload.stream_url)
+          if (payload.mode_used === "summary" && payload.stream_url)
             await renderSynthesis(answer, payload, entities, current);
           else {
             await renderNarrative(
@@ -2618,11 +2619,11 @@ ${row.title}`;
           }
           if (current === session && payload.articles.length) {
             const metadata = node("div", "response-meta");
-            const mode = answer.dataset.synthesized === "true" ? "AI Synthesis" : "Instant Brief";
+            const mode = answer.dataset.synthesized === "true" ? "AI Summary" : "Instant Brief";
             metadata.append(node("span", "response-mode-pill", mode),
               node("span", "", `${((performance.now() - started) / 1000).toFixed(1)} s · ${payload.articles.length} articles`));
             const drawer = coverageTone(payload.briefing);
-            if (drawer) answer.prepend(drawer);
+            if (drawer) metadata.append(drawer);
             answer.prepend(metadata);
             if (answer.dataset.synthesized !== "true") renderVisuals(answer, payload.briefing.visuals || []);
           }
@@ -2803,12 +2804,12 @@ ${row.title}`;
         );
         $("mode-toggle").setAttribute(
           "aria-pressed",
-          String(mode === "ai_brief"),
+          String(mode === "summary"),
         );
         resize();
       }
       $("instant-mode").onclick = () => setResponseMode("instant");
-      $("mode-toggle").onclick = () => setResponseMode("ai_brief");
+      $("mode-toggle").onclick = () => setResponseMode("summary");
       $("refresh-sources").onclick = async () => {
         const button = $("refresh-sources");
         button.disabled = true;

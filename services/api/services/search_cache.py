@@ -20,7 +20,7 @@ def key(query, sentiment, limit):
         os.getenv('SEARCH_MIN_SIMILARITY', '0.35'),
     )
     digest = hashlib.sha256('\0'.join(parts).encode()).hexdigest()
-    return 'search:event:v2:' + digest
+    return 'search:event:v3:' + digest
 
 
 def get(query, sentiment, limit):

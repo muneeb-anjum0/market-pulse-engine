@@ -99,3 +99,12 @@ def test_source_links_have_readable_sentiment_colors():
     assert '.source-tone-positive { color: #059669; }' in css
     assert '.source-tone-negative { color: #DC2626; }' in css
     assert '.source-tone-neutral { color: #4B5563; }' in css
+
+
+def test_summary_header_expands_the_tally_alongside_metadata():
+    source = TestClient(app).get('/').text
+    assert 'AI Summary' in source
+    assert 'AI Synthesis' not in source
+    assert 'metadata.append(drawer)' in source
+    assert 'max-width 340ms cubic-bezier(0.22,1.15,0.36,1)' in source
+    assert 'if (index) element.append(", ");' in source

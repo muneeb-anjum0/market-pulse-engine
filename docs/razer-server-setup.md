@@ -142,9 +142,9 @@ The RAM budget leaves space for the rest of the laptop:
 | postgres | 3 GiB |
 | redis | 512 MiB |
 | scraper | 1.5 GiB |
-| gpu-worker | 5.5 GiB |
+| gpu-worker | 10 GiB |
 | api | 2 GiB |
-| Combined | 12.5 GiB |
+| Combined | 17 GiB in configured limits |
 
 Compose also sets swap limits equal to those caps. Persistent volumes keep the
 database and model downloads across restarts. Start the stack with the

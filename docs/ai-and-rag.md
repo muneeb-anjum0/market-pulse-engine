@@ -103,7 +103,7 @@ backend and inference time so measurements can be made on the running host.
 ## 4. Local LLM: choose when a longer answer is worth it
 
 Instant Brief gives the retrieved reporting a readable structure without running
-a generative model. AI Synthesis sends the **same ordered article set**, up to ten
+a generative model. AI Summary sends the **same ordered article set**, up to ten
 passages, to Qwen inside the worker. There is no extra AI-only word filter or
 smaller eight-article cap.
 
@@ -147,3 +147,9 @@ resident by default.
 
 For request examples and the SSE events, continue to the
 [operations and API guide](operations-and-api.md#search-and-local-synthesis).
+
+Qwen uses Accelerate automatic placement with a 4,200 MiB GPU placement budget
+and a 10 GiB CPU budget. The offload directory is `/tmp/vantage_offload`.
+The worker packs retrieved excerpts into up to 6,144 prompt tokens and uses an
+offloaded KV cache above 4,096 prompt tokens. The 5.2 GiB device guard still
+includes the other resident inference models.

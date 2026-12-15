@@ -63,7 +63,7 @@ def test_prompt_includes_all_ten_passages_for_a_unified_overview():
     from services.worker.pipeline.prompting import messages
     rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(10)]
     prompt=messages('Compare reporting',rows)
-    assert 'not an outlet-by-outlet list' in prompt[0]['content']
+    assert 'one cohesive executive paragraph' in prompt[0]['content']
     assert 'OPTIONAL AGREEMENT HINTS' in prompt[1]['content']
     assert '[S10] Source: Outlet 9' in prompt[1]['content']
     assert all(row['url'] in prompt[1]['content'] for row in rows)

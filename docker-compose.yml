@@ -98,8 +98,8 @@ services:
       - models:/cache/huggingface
       - api_models:/cache/reranker:ro
       - /proc:/host/proc:ro
-    mem_limit: 5632m
-    memswap_limit: 5632m
+    mem_limit: ${QWEN_WORKER_MEMORY_LIMIT:-10g}
+    memswap_limit: ${QWEN_WORKER_MEMORY_LIMIT:-10g}
     depends_on:
       postgres:
         condition: service_healthy

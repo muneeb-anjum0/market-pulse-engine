@@ -184,3 +184,29 @@ def test_qwen_idle_expiry_is_disabled_at_zero():
     assert not idle_expired(0, 3600, 0)
     assert not idle_expired(10, 39, 30)
     assert idle_expired(10, 40, 30)
+
+
+def test_qwen_placement_budget_and_syndication_deduplication():
+    from services.worker.pipeline.prompting import deduplicate_context
+    from services.worker.pipeline.synthesis import offload_settings
+
+    assert offload_settings() == {
+        'device_map': 'auto', 'max_memory': {0: '4200MiB', 'cpu': '10GiB'},
+        'offload_folder': '/tmp/vantage_offload',
+    }
+    rows = [article(1, 'dawn', 'Cabinet opens investigation', summary='Same wire excerpt.'),
+            article(2, 'bbc_world', 'Investigation begins', summary='Same wire excerpt.')]
+    assert deduplicate_context(rows) == rows[:1]
+
+
+def test_generated_depth_drops_overview_sentence_repetition():
+    rows = [article(1, 'dawn', 'Police confirmed two people died.'),
+            article(2, 'bbc_world', 'Rescue crews transported eight injured people to hospital.')]
+    result = format_answer(
+        'Overview\nPolice confirmed two people died. [S1]\nIn-Depth\n'
+        '### Emergency response\nPolice confirmed two people died. '
+        'Rescue crews transported eight injured people to hospital. [S2]',
+        rows, require_generated=True,
+    )
+    assert result['in_depth'][0]['prose'] == 'Rescue crews transported eight injured people to hospital.'
+    assert result['in_depth'][0]['citations'][0]['article_id'] == 2

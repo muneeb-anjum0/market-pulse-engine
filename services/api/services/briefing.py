@@ -56,10 +56,11 @@ def editorial_sections(articles):
     def cite(index, detail):
         return resolve_passage(f'{detail} [S{index + 1}].', articles, link_names=False)
 
-    overview = [resolve_passage(' '.join(f'{detail} [S{index + 1}].' for index, detail in reported[:4]), articles, link_names=False)]
+    overview = [resolve_passage(' '.join(f'{articles[index]["title"].rstrip(".!?")} [S{index + 1}].' for index, _ in reported[:4]), articles, link_names=False)]
     chronological = sorted(reported, key=lambda item: articles[item[0]].get('published_at') or '9999')
-    points = [{'title': 'Core Developments & Timeline',
-               'paragraphs': [cite(index, detail) for index, detail in chronological]}]
+    points = []
+    title_only = {articles[index]['title'].strip().rstrip('.!?').casefold() for index, _ in reported[:4]}
+    remaining = [(index, detail) for index, detail in chronological if detail.casefold() not in title_only]
     topics = (
         ('Official Statements & Investigation', r'\b(?:police|investigation|inquiry|officials?|arrested|statement)\b'),
         ('Casualties & Emergency Response', r'\b(?:killed|injured|casualties|hospital|rescue|evacuated|wounded)\b'),
@@ -67,9 +68,14 @@ def editorial_sections(articles):
         ('Legal & Institutional Response', r'\b(?:court|charges?|hearing|lawsuit|committee|tribunal)\b'),
     )
     for title, pattern in topics:
-        paragraphs = [cite(index, detail) for index, detail in reported if re.search(pattern, detail, re.I)]
-        if paragraphs:
-            points.append({'title': title, 'paragraphs': paragraphs[:3]})
-        if len(points) == 4:
+        matches = [(index, detail) for index, detail in remaining if re.search(pattern, detail, re.I)]
+        if matches and len(matches) < len(remaining):
+            points.append({'title': title, 'paragraphs': [cite(index, detail) for index, detail in matches]})
+            consumed = {index for index, _ in matches}
+            remaining = [(index, detail) for index, detail in remaining if index not in consumed]
+        if len(points) == 3:
             break
-    return {'overview': overview, 'in_depth': points}
+    core = [cite(index, detail) for index, detail in remaining]
+    if core:
+        points.insert(0, {'title': 'Core Developments & Timeline', 'paragraphs': core})
+    return {'overview': overview, 'in_depth': [point for point in points if point['paragraphs']]}

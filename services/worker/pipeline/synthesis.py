@@ -1,5 +1,6 @@
 """Private, on-demand NF4 Qwen service sharing CUDA with batch enrichment."""
 import gc
+import logging
 import json
 import os
 import threading
@@ -11,7 +12,7 @@ from services.worker.runtime import GPU_LOCK, MODELS_READY
 from services.worker.pipeline.grounding import UnknownCitation, plain
 from services.worker.pipeline.prompting import messages
 from services.worker.pipeline.answer import format_answer
-from services.shared.evidence import unique_articles
+from services.worker.pipeline.prompting import deduplicate_context
 
 app = FastAPI(docs_url=None,redoc_url=None)
 STATE = {'state':'cold','error':None,'loaded':False}
@@ -34,6 +35,14 @@ def publish():
     Redis.from_url(os.environ['REDIS_URL']).set('synthesis:state',json.dumps({**STATE,'timestamp':time.time()}))
 
 
+def offload_settings():
+    return {
+        'device_map': 'auto',
+        'max_memory': {0: '4200MiB', 'cpu': '10GiB'},
+        'offload_folder': '/tmp/vantage_offload',
+    }
+
+
 def prepare_model():
     global MODEL, TOKENIZER, LAST_USED
     if STATE['loaded'] or not LOAD_LOCK.acquire(False):
@@ -42,7 +51,7 @@ def prepare_model():
         import torch
         from services.worker.models import registry
         if not registry.CUDA_ACTIVE or os.getenv('CUDA_AVAILABLE', 'auto').lower() == 'false' or not torch.cuda.is_available():
-            STATE.update(state='unavailable', error='AI Synthesis requires a CUDA device')
+            STATE.update(state='unavailable', error='AI Summary requires a CUDA device')
             publish()
             return
         from huggingface_hub import snapshot_download
@@ -59,10 +68,10 @@ def prepare_model():
             from services.worker.telemetry import snapshot
             if snapshot().get('vram_used_mb', 0)+2900>CEILING_MB:
                 STATE.update(state='deferred',error='Insufficient VRAM headroom');publish();return
-            config=BitsAndBytesConfig(load_in_4bit=True,bnb_4bit_quant_type='nf4',
+            config=BitsAndBytesConfig(load_in_4bit=True,llm_int8_enable_fp32_cpu_offload=True,bnb_4bit_quant_type='nf4',
                                      bnb_4bit_use_double_quant=True,bnb_4bit_compute_dtype=torch.float32)
             TOKENIZER=AutoTokenizer.from_pretrained(path)
-            MODEL=AutoModelForCausalLM.from_pretrained(path,device_map={'':'cuda:0'},
+            MODEL=AutoModelForCausalLM.from_pretrained(path,**offload_settings(),
                 quantization_config=config,torch_dtype=torch.float16,low_cpu_mem_usage=True,
                 attn_implementation='eager').eval()
             torch.cuda.empty_cache()
@@ -86,7 +95,8 @@ def prepare_model():
 @app.get('/status')
 def status():
     return {**STATE,'batch_ready':MODELS_READY.is_set(),'busy':GPU_LOCK.locked(),'startup_complete':STARTUP_COMPLETE.is_set(),
-            'idle_ttl_seconds':IDLE_TTL_SECONDS}
+            'idle_ttl_seconds':IDLE_TTL_SECONDS,
+            'model_devices': sorted({str(device) for device in getattr(MODEL, 'hf_device_map', {}).values()})}
 
 
 @app.post('/prepare')
@@ -106,6 +116,7 @@ class Article(BaseModel):
     id:int
     title:str=Field(max_length=1000)
     summary:str=Field(max_length=1000)
+    excerpt: str = Field(default="", max_length=3000)
     url:str=Field(max_length=3000)
     entities:list[dict]=Field(default_factory=list)
     source:str
@@ -143,16 +154,29 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
         import torch
         from transformers import TextIteratorStreamer, StoppingCriteriaList, MaxTimeCriteria, StoppingCriteria
         from services.worker.telemetry import snapshot
-        rows=unique_articles([article.model_dump() for article in request.articles])
+        rows = deduplicate_context([article.model_dump() for article in request.articles])
         try:
             torch.cuda.empty_cache()
             if snapshot().get('vram_used_mb', 0)+350>CEILING_MB:
                 yield event('fallback',{'note':'VRAM headroom is tight. Showing Instant Brief.'});return
-            prompt=TOKENIZER.apply_chat_template(messages(request.query,rows),tokenize=False,
-                add_generation_prompt=True,enable_thinking=False)
-            inputs=TOKENIZER(prompt,return_tensors='pt',truncation=False).to('cuda:0')
-            if inputs['input_ids'].shape[1]>6144:
-                yield event('fallback',{'note':'Source context exceeds the safe token budget. Showing Instant Brief.'});return
+            budget = 6144
+            excerpts = [TOKENIZER.encode(row.get('excerpt') or row['summary'], add_special_tokens=False) for row in rows]
+            allowance = max(map(len, excerpts))
+            while True:
+                context = [dict(row, excerpt=TOKENIZER.decode(ids[:allowance], skip_special_tokens=True))
+                           for row, ids in zip(rows, excerpts)]
+                prompt = TOKENIZER.apply_chat_template(messages(request.query, context), tokenize=False,
+                    add_generation_prompt=True, enable_thinking=False)
+                inputs = TOKENIZER(prompt, return_tensors='pt')
+                length = inputs['input_ids'].shape[1]
+                if length <= budget:
+                    break
+                if allowance <= 0:
+                    yield event('fallback', {'note': 'Source context exceeds the token budget. Showing Instant Brief.'})
+                    return
+                allowance = max(0, allowance - max(16, (length - budget + len(rows) - 1) // len(rows)))
+            inputs = inputs.to(MODEL.get_input_embeddings().weight.device)
+            cache_options = {'cache_implementation': 'offloaded'} if length > 4096 else {}
             streamer=TextIteratorStreamer(TOKENIZER,skip_prompt=True,skip_special_tokens=True,timeout=180)
             failure=[]
             class HardwareGuard(StoppingCriteria):
@@ -167,8 +191,8 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
             def forward():
                 try:
                     with torch.inference_mode():
-                        MODEL.generate(**inputs,streamer=streamer,max_new_tokens=950,do_sample=False,temperature=1.0,top_p=1.0,top_k=0,repetition_penalty=1.08,
-                                       pad_token_id=TOKENIZER.eos_token_id,stopping_criteria=StoppingCriteriaList([MaxTimeCriteria(120),guard]))
+                        MODEL.generate(**inputs,streamer=streamer,max_new_tokens=1200,do_sample=False,temperature=1.0,top_p=1.0,top_k=0,repetition_penalty=1.08,
+                                       **cache_options, pad_token_id=TOKENIZER.eos_token_id,stopping_criteria=StoppingCriteriaList([MaxTimeCriteria(120),guard]))
                 except Exception as exc:
                     failure.append(type(exc).__name__);streamer.end()
             thread=threading.Thread(target=forward,daemon=True);thread.start()
@@ -181,8 +205,9 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                 yield event('fallback',{'note':'Local generation was interrupted. Showing Instant Brief.'})
             else:
                 try:
-                    answer=format_answer(full,rows)
-                except (ValueError,UnknownCitation):
+                    answer=format_answer(full,context, require_generated=True)
+                except (ValueError,UnknownCitation) as exc:
+                    logging.getLogger(__name__).warning("Generated briefing rejected: %s", exc)
                     yield event('fallback',{'note':'Local answer was empty, refused, or cited an unavailable source. Showing Instant Brief.'});return
                 for section in answer['sections']:
                     yield event('section',{'title':section['title']})

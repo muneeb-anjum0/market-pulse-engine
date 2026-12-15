@@ -78,6 +78,7 @@ rotate the password of an already initialized PostgreSQL role.
 | `SENTIMENT_MODEL` | `ProsusAI/finbert` | Expected three-label sentiment model |
 | `NER_MODEL` | `dslim/bert-base-NER` | Expected BERT-style entity labels |
 | `RERANKER_MODEL` | `BAAI/bge-reranker-base` | Scorer runs in the worker on CUDA or CPU |
+| `QWEN_WORKER_MEMORY_LIMIT` | `10g` | Worker cgroup limit for host RAM offload |
 | `LLM_MODEL` | `Qwen/Qwen2.5-3B-Instruct` | NF4 synthesis preloaded on GPU startup |
 | `WORKER_URL` | `http://gpu-worker:8001` | Private worker service, not a published port |
 | `SYNTHESIS_TOKEN` | `change-me` | Shared private-service secret; replace it |
@@ -114,7 +115,7 @@ caches; it is not an upgrade step.
 | `GET /` | Daylight Emerald chat interface |
 | `GET /health` | Cached queue counts, scraper freshness, hardware and model state |
 | `GET /search` | Shared hybrid retrieval, optional perspective and response mode |
-| `GET /synthesize` | Single-use ticket stream for a prepared AI answer |
+| `GET /summary` | Single-use ticket stream for a prepared AI answer |
 | `GET /suggestions` | Up to 12 developing-story prompts with source/category metadata |
 | `GET /sources` | All configured source groups and their live counts |
 | `GET /trends` | DuckDB sentiment, hourly volume and momentum |
@@ -130,12 +131,12 @@ curl -fsSG http://localhost:8000/search \
 
 curl -fsSG http://localhost:8000/search \
   --data-urlencode 'q=GPU infrastructure' \
-  --data 'sentiment=negative' --data 'mode=ai_brief'
+  --data 'sentiment=negative' --data 'mode=summary'
 ```
 
 `q` must contain 1 to 1,000 characters and cannot be whitespace alone. `limit` is
 1 to 10, default 10. Sentiment is omitted for all perspectives, or one of `positive`,
-`neutral`, `negative`. Mode is `instant` or `ai_brief`.
+`neutral`, `negative`. Mode is `instant` or `summary`. The legacy `synthesis` and `ai_brief` values remain accepted.
 
 The response contains `articles`, `briefing`, `evidence`, `timings`, `mode_requested`,
 `mode_used`, `status_note` and `stream_url`. Each article includes a title, cleaned
@@ -148,10 +149,10 @@ limit against the same data. Relevance is checked before perspective selection a
 slicing. `timings` reports the scoring backend/cache state, effective cutoffs,
 candidate count, relevance-eligible count and perspective count.
 
-If `mode_used` is `ai_brief`, fetch the returned `stream_url` once:
+If `mode_used` is `summary`, fetch the returned `stream_url` once:
 
 ```bash
-curl -N 'http://localhost:8000/synthesize?ticket=THE_RETURNED_TICKET'
+curl -N 'http://localhost:8000/summary?ticket=THE_RETURNED_TICKET'
 ```
 
 This is Server-Sent Events: `status`, `section`, `sentence`, `done` or `fallback`.

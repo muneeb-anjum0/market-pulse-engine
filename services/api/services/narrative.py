@@ -45,7 +45,9 @@ def format_article(article):
     article['title'] = plain_text(article.get('title'))
     if isinstance(article.get('url'), str):
         article['url'] = article['url'].replace(chr(0x2014), '%E2%80%94').replace(chr(0x2013), '%E2%80%93')
-    article['summary'] = summary_snippet(article.pop('body', None), article['title'], maximum=550)
+    body = article.pop('body', None)
+    article['excerpt'] = summary_snippet(body, article['title'], maximum=3000)
+    article['summary'] = summary_snippet(body, article['title'], maximum=550)
     for entity in article.get('entities', []):
         entity['text'] = plain_text(entity['text'])
     return article

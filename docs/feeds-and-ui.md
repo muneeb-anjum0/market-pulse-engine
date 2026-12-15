@@ -83,7 +83,7 @@ The mist fades when a conversation starts.
 
 The composer grows with the question, keeps the send arrow upright and offers a
 color-coded Perspectives menu. The sliding mode control chooses Instant Brief or
-AI Synthesis on the GTX 1060. An emerald dot marks the AI selection. New chat resets
+AI Summary on the GTX 1060. New chat resets
 the conversation and mode; Enter sends, Shift+Enter adds a line.
 
 Three dynamic prompt suggestions sit below the composer. Reshuffle cycles through
@@ -112,7 +112,7 @@ The frosted bottom dock lets the conversation dissolve gently beneath the compos
 Assistant paragraphs and source rows reveal with a brief blur-in; reduced-motion
 preferences turn that motion off.
 
-AI Synthesis puts its Overview in a white callout with a 3px emerald left accent.
+AI Summary puts its Overview in a white callout with a 3px emerald left accent.
 Supporting details remain outside it. Both reply modes finish with a deduplicated
 Sources directory: original headline links, deterministic publisher monograms,
 brand tints and one color-coded outlet/sentiment tag per article. Examples include

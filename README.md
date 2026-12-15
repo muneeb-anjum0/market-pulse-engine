@@ -76,7 +76,7 @@ flowchart LR
     Sports --> Scraper
 ~~~
 
-The five containers share a 12.5 GB memory budget. GPU inference has a 5.2 GiB
+The worker can use up to 10 GiB of host memory for offloading. GPU inference has a 5.2 GiB
 VRAM ceiling and a 95 C thermal guard. Search embedding and reranking happen in
 the worker, alongside article enrichment, so the API does not keep extra copies
 of those models in RAM. On a machine without CUDA, the same pipeline runs on CPU.

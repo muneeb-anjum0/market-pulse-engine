@@ -14,7 +14,7 @@ def sources(rows):
 
 def grounded_prose(line,rows):
     """Drop unsupported additions against all retrieved text, not agreement hints."""
-    context=' '.join(row['title']+' '+row.get('summary','') for row in rows)
+    context=' '.join(row['title']+' '+(row.get('excerpt') or row.get('summary', '')) for row in rows)
     vocabulary=tokens(context)
     numbers=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',context))
     kept=[]
@@ -29,8 +29,27 @@ def grounded_prose(line,rows):
     return ' '.join(kept)
 
 
-def format_answer(text,rows):
+def distinct_prose(paragraph, seen):
+    text = ''.join(part['text'] for part in paragraph['segments'] if part['type'] == 'text')
+    text = re.sub(r'\s+([,.!?])', r'\1', text)
+    sentences = []
+    for sentence in re.split(r'(?<=[.!?])\s+', text.strip()):
+        words = tuple(re.findall(r'\w+', sentence.casefold()))
+        if not words or words in seen:
+            continue
+        seen.add(words)
+        sentences.append(sentence)
+    paragraph['prose'] = ' '.join(sentences)
+    return bool(sentences)
+
+
+def format_answer(text, rows, *, require_generated=False):
     if not text.strip() or is_refusal(text):raise ValueError('Empty answer or refusal')
+    text = re.sub(
+        r'\[(S\d+(?:\s*[,;/]\s*S\d+)+)\]',
+        lambda match: ''.join(f'[{marker}]' for marker in re.findall(r'S\d+', match[1], re.I)),
+        text, flags=re.I,
+    )
     for number in re.findall(r'\[S(\d+)\]',text,re.I):
         if not 1<=int(number)<=len(rows):raise UnknownCitation('Unavailable source')
     evidence=consensus_evidence(rows)
@@ -45,19 +64,31 @@ def format_answer(text,rows):
             except (ValueError, KeyError):
                 pass
             continue
-        is_heading = line.lstrip().startswith('### ')
+        line = re.sub(r'^\s*\d+[.)]\s+', '', line)
+        is_heading = bool(re.match(r'^\s*#{2,5}\s+', line)) or bool(re.fullmatch(r'\s*\*\*[^*]+\*\*\s*', line))
         line=plain(line).strip(' #*-')
         if not line:continue
         if re.match(r'^overview\s*:?',line,re.I):
             section='overview';line=re.sub(r'^overview\s*:?','',line,flags=re.I).strip()
-        elif re.match(r'^in.depth\s*:?$',line,re.I):
-            section='depth';continue
+        elif re.match(r'^(?:in[ -]depth|detailed analysis)\b', line, re.I):
+            section = 'depth'
+            remainder = re.sub(r'^(?:in[ -]depth(?: analysis)?|detailed analysis)\s*:?\s*', '', line, flags=re.I).strip('* ')
+            if remainder:
+                sections['depth'].append('### ' + remainder)
+            continue
         elif re.match(r'^(?:additional|distinct|single.source)',line,re.I):
             section='additional';continue
         elif re.match(r'^sources\s*:',line,re.I):break
         if section == 'depth' and is_heading:
             line = '### ' + line
         if line:sections[section].append(line)
+    if require_generated and not sections['depth']:
+        if sections['additional']:
+            sections['depth'] = sections['additional']
+            sections['additional'] = []
+        elif len(sections['overview']) > 1:
+            sections['depth'] = sections['overview'][1:]
+            sections['overview'] = sections['overview'][:1]
     overview=[]
     for line in sections['overview']:
         if 'do not establish multi-source consensus' in line.casefold():continue
@@ -70,12 +101,14 @@ def format_answer(text,rows):
         numbers=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',re.sub(r'\[S\d+\]','',line)))
         if re.search(r'\b(?:all sources|every outlet|unanimously)\b',line,re.I) and numbers:
             cited=[row for row in rows if row['id'] in ids]
-            if any(not numbers<=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',row['title']+' '+row.get('summary',''))) for row in cited):continue
+            if any(not numbers<=set(re.findall(r'\b\d+(?:[.,]\d+)*\b',row['title']+' '+(row.get('excerpt') or row.get('summary', '')))) for row in cited):continue
         if not checked['citations']:
             ranked=sorted(enumerate(rows),key=lambda item:len(tokens(line)&tokens(item[1]['title']+' '+item[1].get('summary',''))),reverse=True)
             indices=[index for index,row in ranked[:min(2,len(rows))]]
             line+=' '+''.join('[S'+str(index+1)+']' for index in indices)
         overview.append(line)
+    if not overview and require_generated:
+        raise ValueError("Summary omitted the Overview")
     if not overview:
         # Preserve actual source facts if the model omits a usable Overview.
         pieces=[]
@@ -107,28 +140,61 @@ def format_answer(text,rows):
             paragraph=resolve_passage(line,rows,link_names=False)
             paragraphs.append(paragraph)
         result.append({'title':name,'paragraphs':paragraphs})
-    depth=[]
-    lead=None
+    depth = []
+    blocks = {}
+    lead = 'Reported context'
     for line in sections['depth']:
         if line.startswith('### ') or re.match(r'^(Core Developments|Key Developments|Diverging Perspectives)', line, re.I):
-            lead = line.removeprefix('### ')
-            continue
-        if lead in {'Key Figures, Stakeholders & Reactions', 'Broader Implications & What to Watch'}:
-            continue
-        grounded=grounded_prose(line,rows)
-        if grounded:
-            paragraph=resolve_passage(grounded,rows,link_names=False)
-            if not paragraph or not paragraph['citations']:continue
-            paragraph['lead']=lead or 'Reported context'
+            heading, separator, remainder = line.removeprefix('### ').partition(': ')
+            lead = heading.strip('* ')
+            if not separator:
+                continue
+            line = remainder
+        else:
+            inline_heading = re.match(r'^(.{3,70}?):\*?\*?\s+(.+)$', line)
+            if inline_heading and ':' not in inline_heading[1]:
+                lead, line = inline_heading.groups()
+        if lead not in {'Key Figures, Stakeholders & Reactions', 'Broader Implications & What to Watch'}:
+            blocks.setdefault(lead, []).append(line)
+    for lead, lines in blocks.items():
+        raw = ' '.join(lines)
+        grounded = grounded_prose(raw, rows)
+        if require_generated and grounded and not re.search(r'\[S\d+\]', grounded, re.I):
+            original_markers = re.findall(r'\[S\d+\]', raw, re.I)
+            grounded += ' ' + ''.join(dict.fromkeys(original_markers))
+        paragraph = resolve_passage(grounded, rows, link_names=False) if grounded else None
+        if require_generated and paragraph and not paragraph['citations']:
+            words = tokens(grounded)
+            supported = [
+                (index, len(words & tokens(row['title'] + ' ' + (row.get('excerpt') or row.get('summary', '')))))
+                for index, row in enumerate(rows)
+            ]
+            supported.sort(key=lambda pair: pair[1], reverse=True)
+            markers = ''.join(f'[S{index + 1}]' for index, overlap in supported[:2]
+                              if overlap >= max(3, len(words) * 0.45))
+            if markers:
+                paragraph = resolve_passage(grounded + ' ' + markers, rows, link_names=False)
+        if paragraph and paragraph['citations']:
+            paragraph['lead'] = lead
             depth.append(paragraph)
-    from services.api.services.briefing import editorial_sections
-    fallback_points = editorial_sections(rows)['in_depth']
-    if not any(paragraph['lead'].startswith(('Core Developments', 'Key Developments')) for paragraph in depth):
-        core = fallback_points[0]
-        depth[:0] = [{**paragraph, 'lead': core['title']} for paragraph in core['paragraphs']]
-    if len({paragraph['lead'] for paragraph in depth}) < 2:
-        for point in fallback_points[1:]:
-            depth.extend({**paragraph, 'lead': point['title']} for paragraph in point['paragraphs'])
+    seen = set()
+    used_leads = set()
+    for paragraph in result[0]['paragraphs']:
+        distinct_prose(paragraph, seen)
+    unique_depth = []
+    for paragraph in depth:
+        if paragraph['lead'] not in used_leads and distinct_prose(paragraph, seen):
+            unique_depth.append(paragraph)
+            used_leads.add(paragraph['lead'])
+    depth = unique_depth[:4]
+    if require_generated and (not depth or not any(p['prose'] for p in result[0]['paragraphs'])):
+        raise ValueError(f"Summary omitted distinct analysis ({len(sections['depth'])} lines, {len(blocks)} topic blocks)")
     result.insert(1, {'title': 'In-Depth', 'paragraphs': depth})
+    if require_generated:
+        paragraphs = result[0]['paragraphs']
+        result[0]['paragraphs'] = [{
+            'prose': ' '.join(p['prose'] for p in paragraphs if p['prose']),
+            'citations': list({c['article_id']: c for p in paragraphs for c in p['citations']}.values()),
+        }]
     visuals = [item for item in plan_visuals(rows) if visual_types is None or item['type'] in visual_types]
     return {'visuals':visuals,'sections':result,'overview':result[0]['paragraphs'],'in_depth':depth,'sources':sources(rows),'consensus':evidence}
