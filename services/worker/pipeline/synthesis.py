@@ -95,6 +95,8 @@ def prepare(x_worker_token:str=Header(default='')):
 
 
 class Article(BaseModel):
+    published_at: str | None = None
+    sentiment_score: float | None = None
     id:int
     title:str=Field(max_length=1000)
     summary:str=Field(max_length=1000)
@@ -142,7 +144,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
             prompt=TOKENIZER.apply_chat_template(messages(request.query,rows),tokenize=False,
                 add_generation_prompt=True,enable_thinking=False)
             inputs=TOKENIZER(prompt,return_tensors='pt',truncation=False).to('cuda:0')
-            if inputs['input_ids'].shape[1]>4096:
+            if inputs['input_ids'].shape[1]>6144:
                 yield event('fallback',{'note':'Source context exceeds the safe token budget. Showing Instant Brief.'});return
             streamer=TextIteratorStreamer(TOKENIZER,skip_prompt=True,skip_special_tokens=True,timeout=180)
             failure=[]
@@ -158,7 +160,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
             def forward():
                 try:
                     with torch.inference_mode():
-                        MODEL.generate(**inputs,streamer=streamer,max_new_tokens=700,do_sample=False,temperature=1.0,top_p=1.0,top_k=0,repetition_penalty=1.08,
+                        MODEL.generate(**inputs,streamer=streamer,max_new_tokens=950,do_sample=False,temperature=1.0,top_p=1.0,top_k=0,repetition_penalty=1.08,
                                        pad_token_id=TOKENIZER.eos_token_id,stopping_criteria=StoppingCriteriaList([MaxTimeCriteria(120),guard]))
                 except Exception as exc:
                     failure.append(type(exc).__name__);streamer.end()
@@ -179,7 +181,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
                     yield event('section',{'title':section['title']})
                     for paragraph in section['paragraphs']:
                         yield event('sentence',paragraph)
-                yield event('done',{'sources':answer['sources'],'consensus':answer['consensus'],
+                yield event('done',{'sources':answer['sources'],'consensus':answer['consensus'],'visuals':answer['visuals'],
                     'supplied_article_count':len(rows),'checks':['retrieved source URL binding','shared retrieval context'],
                     'note':'The Overview synthesizes retrieved reporting. Source links do not independently verify model claims.'})
         except Exception:

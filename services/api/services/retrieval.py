@@ -32,7 +32,7 @@ def fuse(vector_rows, lexical_rows, k=60):
     return sorted(merged.values(), key=lambda row: (-row['rrf_score'], row['id']))
 
 
-FIELDS = "a.id,a.title,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
+FIELDS = "a.id,a.title,a.published_at::text AS published_at,e.sentiment_score,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
 
 
 def candidates(query, text, vector):

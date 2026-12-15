@@ -1945,6 +1945,32 @@
       .depth-lead { color: #111827; font-weight: 600; }
       .inline-citation { color: #059669 !important; background: transparent; padding: 0; border: 0; }
       .mode-note { max-width: 70ch; }
+
+      .chat .answer { background: transparent; border: 0; box-shadow: none; }
+      .response-meta { display: flex; gap: 9px; align-items: center; color: #64748B; font-size: 11px; font-variant-numeric: tabular-nums; }
+      .response-mode-pill { padding: 3px 8px; border-radius: 20px; background: #ecfdf5; color: #047857; }
+      .answer-summary:has(.framing-contrast) { border: 0; padding: 0; max-width: none; }
+      .answer-summary .framing-contrast { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: center; background: linear-gradient(135deg, #F4FAF7 0%, #FFFFFF 65%); border: 1px solid #D1FAE5; border-radius: 16px; padding: 20px 24px; box-shadow: 0 8px 24px #0596690a; }
+      .answer-summary .framing-ring, .answer-summary .framing-ring svg { width: 68px; height: 68px; min-width: 68px; }
+      .answer-summary .framing-center strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+      .answer-summary .framing-center small { display: block; font-size: 6px; text-transform: uppercase; }
+      .framing-distribution { flex: 1; min-width: 0; }
+      .framing-spectrum { display: flex; overflow: hidden; height: 8px; border-radius: 8px; margin-bottom: 6px; }
+      .framing-counts { font-variant-numeric: tabular-nums; }
+      .answer-summary .framing-detail > strong { font-size: 14px; color: #0F172A; }
+      .answer-summary .outlet-chip { padding: 3px 7px; border: 1px solid #D1FAE5; border-left: 3px solid var(--tone); border-radius: 5px; background: #ffffffcc; }
+      .answer-sources .source-rail { display: flex; gap: 12px; overflow-x: auto; padding: 8px 12px 12px; scroll-snap-type: x proximity; mask-image: linear-gradient(90deg, transparent, black 12px, black calc(100% - 12px), transparent); }
+      .answer-sources .source-row-entry { flex: 0 0 min(280px, 85%); box-sizing: border-box; min-width: 0; align-items: start; border: 1px solid #E2E8F0; border-radius: 12px; padding: 10px; margin: 0; scroll-snap-align: center; background: #fff; }
+      .source-content a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+      .source-rail .source-highlight { outline: 2px solid #059669; outline-offset: 2px; }
+      .depth-visual { margin: 18px 0; color: #0F172A; font-size: 12px; font-variant-numeric: tabular-nums; }
+      .depth-visual figcaption { font-weight: 650; padding-bottom: 6px; }
+      .visual-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #E2E8F0; }
+      .visual-row > :first-child { min-width: 25%; }
+      .visual-row svg { flex: 1; height: 8px; background: #ecfdf5; border-radius: 8px; }
+      .timeline .visual-body { display: flex; overflow-x: auto; gap: 12px; }
+      .timeline .visual-row { display: grid; align-content: start; flex: 0 0 160px; border-top: 2px solid #10B981; }
+      @media (max-width: 620px) { .answer-summary .framing-contrast { grid-template-columns: 1fr; gap: 12px; padding: 16px; } }
     </style>
   </head>
   <body>
@@ -2396,7 +2422,7 @@
         svg.setAttribute("viewBox", "0 0 120 120");
         const colors = {
           positive: "#059669",
-          neutral: "#64748B",
+          neutral: "#94A3B8",
           negative: "#E11D48",
         };
         let offset = 0;
@@ -2438,20 +2464,32 @@
           outlets = node("div", "framing-outlets");
         detail.append(
           node("strong", "", data.title),
-          node("p", "", data.basis),
+          node("p", "", "Coverage tone across retrieved outlets"),
         );
         for (const outlet of data.outlets || []) {
           const total = Object.values(outlet.counts).reduce((sum, n) => sum + n, 0);
-          const chip = node("button", "outlet-chip", `${outlet.name} (${total})`);
+          const chip = node("button", "outlet-chip", `${outlet.name} · ${total}`);
           chip.type = "button";
           chip.disabled = true;
           chip.dataset.publisher = publisherIdentity(outlet.source).id;
+          const tone = Object.entries(outlet.counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+          chip.style.setProperty("--tone", tone === "neutral" ? "#64748B" : colors[tone]);
           chip.onclick = () => highlightOutlet(panel.closest(".answer"), chip.dataset.publisher);
+          chip.onmouseenter = () => highlightOutlet(panel.closest(".answer"), chip.dataset.publisher);
           outlets.append(chip);
         }
         detail.append(outlets);
         const left = node("div", "framing-metrics");
-        left.append(ring, node("span", "framing-counts", data.ring.map(item => `${item.count} ${item.label}`).join(" · ")));
+        const distribution = node("div", "framing-distribution");
+        const spectrum = node("div", "framing-spectrum");
+        for (const item of data.ring) {
+          const segment = node("span", "");
+          segment.style.width = item.percentage + "%";
+          segment.style.background = colors[item.label];
+          spectrum.append(segment);
+        }
+        distribution.append(spectrum, node("span", "framing-counts", data.ring.map(item => `${item.count} ${item.label}`).join(" · ")));
+        left.append(ring, distribution);
         panel.append(left, detail);
         return panel;
       }
@@ -2518,11 +2556,7 @@
           row.classList.add("source-highlight");
           setTimeout(() => row.classList.remove("source-highlight"), 2000);
         }
-        matches[0].scrollIntoView({
-          behavior: reduced() ? "auto" : "smooth",
-          block: "center",
-        });
-        matches[0].focus({ preventScroll: true });
+        scrollSourceCard(matches[0]);
         answer.querySelector(".source-status").textContent =
           `${matches.length} matching ${sentiment || "source"} article${matches.length === 1 ? "" : "s"} highlighted.`;
       }
@@ -2551,10 +2585,64 @@
           );
         return bar;
       }
+      function scrollSourceCard(card) {
+        const rail = card.closest(".source-rail");
+        rail.scrollTo({
+          left: rail.scrollLeft + card.getBoundingClientRect().left - rail.getBoundingClientRect().left - 12,
+          behavior: reduced() ? "instant" : "smooth",
+        });
+      }
+      function bindCitation(link, answer, segment) {
+        link.addEventListener("click", (event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          const card = [...answer.querySelectorAll(".source-row-entry")].find(
+            row => row.dataset.articleId === String(segment.article_id),
+          );
+          if (!card) return;
+          event.preventDefault();
+          scrollSourceCard(card);
+          card.classList.add("source-highlight");
+          setTimeout(() => card.classList.remove("source-highlight"), 2000);
+        });
+      }
+      function renderVisuals(answer, visuals) {
+        const section = answer.querySelector(".in-depth");
+        if (!section) return;
+        for (const visual of visuals) {
+          const figure = node("figure", "depth-visual " + visual.type);
+          figure.append(node("figcaption", "", visual.title));
+          const body = node("div", "visual-body");
+          for (const item of visual.items) {
+            const row = node("div", "visual-row");
+            if (visual.type === "comparison_bar") {
+              const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+              svg.setAttribute("viewBox", "0 0 100 8");
+              const rect = document.createElementNS(svg.namespaceURI, "rect");
+              rect.setAttribute("width", Math.max(0, Math.min(100, item.value)));
+              rect.setAttribute("height", "8");
+              rect.setAttribute("rx", "2");
+              rect.setAttribute("fill", "#059669");
+              svg.append(rect);
+              row.append(node("span", "", item.source), svg, node("strong", "", item.value + visual.unit));
+            } else if (visual.type === "outlet_matrix") {
+              row.append(node("strong", "", item.source));
+              for (const label of ["positive", "neutral", "negative"])
+                row.append(node("span", label, `${item.counts[label] || 0} ${label}`));
+            } else if (visual.type === "timeline") {
+              row.append(node("strong", "", item.date), node("span", "", item.label), node("small", "", item.source));
+            }
+            body.append(row);
+          }
+          figure.append(body);
+          section.append(figure);
+        }
+      }
       function renderSources(answer, rows) {
         answer.querySelector(".answer-sources")?.remove();
         const section = node("section", "answer-sources"),
-          list = node("ul", "narrative-stories");
+          list = node("ul", "narrative-stories source-rail");
+        list.tabIndex = 0;
+        list.setAttribute("aria-label", "Retrieved articles");
         section.id = "answer-sources-" + ++sourceDirectoryCounter;
         section.append(node("h3", "", "Sources"));
         const ids = new Set(),
@@ -2583,6 +2671,7 @@
           item.dataset.publisher = publisher.id;
           item.dataset.sentiment = row.sentiment_label;
           item.dataset.articleId = id;
+          item.dataset.url = href;
           item.tabIndex = -1;
           item.style.setProperty(
             "--reveal-delay",
@@ -2591,12 +2680,18 @@
           monogram.setAttribute("aria-hidden", "true");
           monogram.style.setProperty("--brand-ink", publisher.ink);
           monogram.style.setProperty("--brand-tint", publisher.tint);
+          const published = Date.parse(row.published_at);
+          const days = Math.floor((Date.now() - published) / 86400000);
+          const hours = Math.floor((Date.now() - published) / 3600000);
+          const relative = Number.isFinite(published) && hours >= 0
+            ? new Intl.RelativeTimeFormat(undefined, {numeric: "auto"}).format(days ? -days : -hours, days ? "day" : "hour")
+            : "";
           content.append(
             link,
             node(
               "span",
               "source-caption inline-meta " + row.sentiment_label,
-              `${publisher.name} · ${row.sentiment_label}`,
+              `${publisher.name} · ${row.sentiment_label}${relative ? " · " + relative : ""}`,
             ),
           );
           item.append(monogram, content);
@@ -2694,6 +2789,7 @@
                     link.target = "_blank";
                     link.rel = "noopener noreferrer";
                     link.title = segment.title;
+                    bindCitation(link, answer, segment);
                     p.append(
                       document.createTextNode(" "),
                       link,
@@ -2706,9 +2802,10 @@
               if (message.event === "fallback") await fallback(message.note);
               if (message.event === "done") {
                 completed = true;
+                answer.dataset.synthesized = "true";
                 renderSources(answer, message.sources || payload.articles);
-                answer.firstChild.textContent =
-                  "AI Synthesis: consensus overview and attributed details.";
+                answer.firstChild.remove();
+                renderVisuals(answer, message.visuals || []);
               }
             }
           }
@@ -2731,6 +2828,7 @@
         briefing = {},
       ) {
         answer.replaceChildren();
+        delete answer.dataset.synthesized;
         if (!rows.length) {
           const p = node("p", "stream-line");
           answer.append(p);
@@ -2758,6 +2856,7 @@
                   const url = safeLink(segment.url); if (!url) continue;
                   const link = node("a", "inline-citation", segment.source);
                   link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+                  bindCitation(link, answer, segment);
                   p.append(document.createTextNode(" "), link, document.createTextNode(" "));
                 }
               }
@@ -2825,6 +2924,14 @@
             );
             if (payload.status_note)
               answer.prepend(node("p", "mode-note", payload.status_note));
+          }
+          if (current === session && payload.articles.length) {
+            const metadata = node("div", "response-meta");
+            const mode = answer.dataset.synthesized === "true" ? "AI Synthesis" : "Instant Brief";
+            metadata.append(node("span", "response-mode-pill", mode),
+              node("span", "", `${((performance.now() - started) / 1000).toFixed(1)} s · ${payload.articles.length} articles`));
+            answer.prepend(metadata);
+            if (answer.dataset.synthesized !== "true") renderVisuals(answer, payload.briefing.visuals || []);
           }
         } catch (error) {
           if (current === session && error.name !== "AbortError") {

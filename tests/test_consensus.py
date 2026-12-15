@@ -153,3 +153,18 @@ def test_in_depth_retains_grounded_subsections_and_resolved_links():
     assert depth['paragraphs'][0]['lead']=='Key Developments & Context'
     assert '[S2]' not in depth['paragraphs'][0]['markdown']
     assert 'https://example.com/2' in depth['paragraphs'][0]['markdown']
+
+
+def test_visuals_require_comparable_evidence_and_honor_model_selection():
+    from services.shared.visuals import plan_visuals
+
+    rows = [article(1, 'dawn', 'Cabinet approves an inquiry'),
+            article(2, 'bbc_world', 'Ministers announce an investigation')]
+    assert plan_visuals(rows) == []
+    rows[0]['summary'] = 'The survey reached 20% of eligible domestic voters.'
+    rows[1]['summary'] = 'The survey reached 35% of eligible domestic voters.'
+    chart, = plan_visuals(rows)
+    assert chart['type'] == 'comparison_bar'
+    assert [item['value'] for item in chart['items']] == [20, 35]
+    answer = format_answer('Overview\nCabinet approves an inquiry [S1].\n{"visuals":[]}', rows)
+    assert answer['visuals'] == []

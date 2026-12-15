@@ -20,10 +20,11 @@ Cite specific facts with [S1] through [S10], using only the supplied passage IDs
 Use citations from several distinct outlets throughout the Overview. Include differing
 figures with their respective citations rather than falsely merging them into consensus.
 In-Depth
-Write three substantive subsections, each with a heading on its own line:
-Key Developments & Context
-Diverging Perspectives & Framing
-What Stands Out / Implications
+Write four substantive subsections of 3 to 5 sentences each, using all relevant passages, each with a heading on its own line:
+Core Developments & Timeline
+Regional & Outlet Framing Split
+Key Figures, Stakeholders & Reactions
+Broader Implications & What to Watch
 Use specific supported details and citations in every subsection. Compare actual
 coverage, not sentiment labels as evidence of bias. Identify unresolved questions
 only when supported by excerpts. Do not repeat the Overview or invent impacts.
@@ -31,6 +32,10 @@ Additional reported details
 Only include this section if one outlet contributes a distinct relevant detail absent
 from the others. Attribute it using "According to [S3], ...". Do not repeat the Overview.
 Do not force unrelated tail topics into the core event. Do not infer editorial bias.
+After the prose, optionally write a single JSON line with this schema:
+{"visuals":["comparison_bar","outlet_matrix","timeline"]}
+Only list types that materially support the analysis. Use an empty array when none
+would help. The application checks available data and supplies exact chart values.
 No URLs or Sources section. The application resolves citations and appends all source links.'''
 
 
@@ -38,6 +43,6 @@ No URLs or Sources section. The application resolves citations and appends all s
 def messages(question, articles):
     passages=[]
     for index,article in enumerate(articles,1):
-        passages.append(f"[S{index}] Source: {source_name(article)} | Title: {plain(article['title'])} | URL: {article['url']} | Sentiment: {article.get('sentiment_label','neutral')} | Summary: {plain(article.get('summary',''))}")
+        passages.append(f"[S{index}] Source: {source_name(article)} | Title: {plain(article['title'])} | URL: {article['url']} | Sentiment: {article.get('sentiment_label','neutral')} | Published: {article.get('published_at')} | Tone score: {article.get('sentiment_score')} | Entities: {', '.join(plain(e.get('text', '')) for e in article.get('entities', [])[:4])} | Summary: {plain(article.get('summary',''))}")
     return [{'role':'system','content':SYSTEM},
             {'role':'user','content':'Question: '+plain(question)+'\nOPTIONAL AGREEMENT HINTS (not an exhaustive fact whitelist):\n'+json.dumps(consensus_evidence(articles),ensure_ascii=False)+'\nRETRIEVED PASSAGES:\n'+'\n\n'.join(passages)}]

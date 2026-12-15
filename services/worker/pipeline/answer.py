@@ -1,12 +1,14 @@
 """Consensus sections and a single verified article directory."""
+import json
 import re
+from services.shared.visuals import plan_visuals
 from services.shared.evidence import consensus_evidence, unique_articles, tokens, publisher
 from services.worker.pipeline.grounding import resolve_passage, plain, source_name, UnknownCitation, is_refusal
 
 
 def sources(rows):
     return [{'article_id':row['id'],'marker':'S'+str(index+1),'title':plain(row['title']),
-             'source':source_name(row),'url':row['url'],'sentiment_label':row.get('sentiment_label','neutral')}
+             'source':source_name(row),'url':row['url'],'published_at':row.get('published_at'),'sentiment_label':row.get('sentiment_label','neutral')}
             for index,row in enumerate(unique_articles(rows))]
 
 
@@ -33,7 +35,16 @@ def format_answer(text,rows):
         if not 1<=int(number)<=len(rows):raise UnknownCitation('Unavailable source')
     evidence=consensus_evidence(rows)
     sections={'overview':[],'additional':[],'depth':[]};section='overview'
+    visual_types = None
     for line in text.splitlines():
+        if line.lstrip().startswith('{"visuals"'):
+            try:
+                proposed_types = json.loads(line)['visuals']
+                if isinstance(proposed_types, list):
+                    visual_types = proposed_types
+            except (ValueError, KeyError):
+                pass
+            continue
         line=plain(line).strip(' #*-')
         if not line:continue
         if re.match(r'^overview\s*:?',line,re.I):
@@ -96,20 +107,22 @@ def format_answer(text,rows):
     depth=[]
     lead=None
     for line in sections['depth']:
-        if re.match(r'^(Key Developments|Diverging Perspectives|What Stands Out)',line,re.I):
+        if re.match(r'^(Core Developments|Regional & Outlet|Key Figures|Broader Implications|Key Developments|Diverging Perspectives|What Stands Out)',line,re.I):
             lead=line;continue
         grounded=grounded_prose(line,rows)
         if grounded:
             paragraph=resolve_passage(grounded,rows,link_names=False)
+            if not paragraph or not paragraph['citations']:continue
             paragraph['lead']=lead or 'Reported context'
             depth.append(paragraph)
-    if depth:
-        result.insert(1,{'title':'In-Depth','paragraphs':depth})
-    else:
-        from services.api.services.briefing import editorial_sections
-        for point in editorial_sections(rows)['in_depth']:
-            for paragraph in point['paragraphs']:
-                paragraph['lead']=point['title']
-                depth.append(paragraph)
-        result.insert(1,{'title':'In-Depth','paragraphs':depth})
-    return {'sections':result,'overview':result[0]['paragraphs'],'in_depth':depth,'sources':sources(rows),'consensus':evidence}
+    from services.api.services.briefing import editorial_sections
+    fallback_points = editorial_sections(rows)['in_depth']
+    headings = ('Core Developments', 'Regional & Outlet', 'Key Figures', 'Broader Implications')
+    for heading, point in zip(headings, fallback_points):
+        if any(paragraph['lead'].startswith(heading) for paragraph in depth):
+            continue
+        for paragraph in point['paragraphs']:
+            depth.append({**paragraph, 'lead': point['title']})
+    result.insert(1, {'title': 'In-Depth', 'paragraphs': depth})
+    visuals = [item for item in plan_visuals(rows) if visual_types is None or item['type'] in visual_types]
+    return {'visuals':visuals,'sections':result,'overview':result[0]['paragraphs'],'in_depth':depth,'sources':sources(rows),'consensus':evidence}

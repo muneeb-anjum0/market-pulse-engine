@@ -47,6 +47,7 @@ def admission(text,articles):
         for row in articles:
             feed=catalog.get(row['source'],{})
             contexts.append({**{key:row[key] for key in ('id','title','summary','url','sentiment_label','source','entities')},
+                             'published_at':row.get('published_at'), 'sentiment_score':row.get('sentiment_score'),
                              'source_name':feed.get('name',row['source']),
                              'aliases':list({feed.get('name',row['source']),feed.get('short_name',row['source'])}),
                              'region':regions.get(row['source'],'International / industry')})
