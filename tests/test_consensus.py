@@ -252,8 +252,7 @@ def test_json_summary_rejects_malformed_output_and_removes_nested_fragments():
     assert answer['in_depth'][0]['citations'][0]['article_id'] == 2
     with pytest.raises(ValueError):
         format_generated_json('{"overview":"unfinished"', rows)
-    with pytest.raises(ValueError):
-        format_generated_json(json.dumps({**data, 'visuals': []}), rows)
+    assert format_generated_json(json.dumps({**data, 'visuals': []}), rows)['in_depth']
 
 
 def test_summary_recovers_trailing_comma_without_json_leakage():

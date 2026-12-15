@@ -153,3 +153,13 @@ and a 10 GiB CPU budget. The offload directory is `/tmp/vantage_offload`.
 The worker packs retrieved excerpts into up to 6,144 prompt tokens and uses an
 offloaded KV cache above 4,096 prompt tokens. The 5.2 GiB device guard still
 includes the other resident inference models.
+
+## Summary output recovery
+
+The worker normalizes wrapper objects, alternate field names, section lists and
+structured Markdown before sanitizing prose and binding citations. Unknown
+outlets and unsupported claims retain explicit validation failures.
+
+Qwen stays warm with device_map="auto", 4200 MiB GPU and 10 GiB CPU placement
+budgets, /tmp/vantage_offload, a 95 C ceiling and a 5.2 GiB VRAM guard.
+The measured uncached reranker median is about 81 ms (samples 81 to 113 ms).

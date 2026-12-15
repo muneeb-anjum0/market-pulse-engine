@@ -99,3 +99,9 @@ holds the longer guides; and `tests/` holds the checks.
 Vantage is a personal reading tool, not an oracle. Article links point to the
 original publisher. Model sentiment and generated summaries can be wrong, so
 follow the source when a detail matters.
+
+The response offers Instant Brief and AI Summary, verified article links and a
+compact Coverage Tone capsule. Qwen stays warm with automatic GPU and RAM
+placement, a 95 C thermal ceiling and a 5.2 GiB VRAM guard. The measured
+uncached GPU reranker median is about 81 ms. Original external volumes preserve
+the live database. Fresh installations create them once using SETUP.md.

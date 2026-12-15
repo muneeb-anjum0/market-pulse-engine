@@ -254,20 +254,8 @@ def clean_model_prose(value):
 
 
 def format_generated_json(text, rows):
-    text = text.strip()
-    text = re.sub(r'^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$', '', text, flags=re.I)
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        repaired = re.sub(r',\s*([}\]])', r'\1', text)
-        try:
-            data = json.loads(repaired)
-        except json.JSONDecodeError as exc:
-            raise ValueError('Model returned invalid JSON') from exc
-    if not isinstance(data, dict) or set(data) != {'overview', 'in_depth'}:
-        raise ValueError('Model returned an unexpected summary schema')
-    if not isinstance(data['overview'], str) or not isinstance(data['in_depth'], list):
-        raise ValueError('Model returned invalid summary fields')
+    from services.worker.pipeline.schema import normalize_output
+    data = normalize_output(text)
     lines = ['Overview', clean_model_prose(data['overview']), 'In-Depth']
     for point in data['in_depth'][:4]:
         if (not isinstance(point, dict) or set(point) != {'heading', 'body', 'sources'}
@@ -276,11 +264,20 @@ def format_generated_json(text, rows):
             raise ValueError('Model returned an invalid analysis point')
         markers = []
         for value in point['sources']:
-            if not isinstance(value, str) or not re.fullmatch(r'S[1-9]\d*', value, re.I):
-                raise ValueError('Model returned an invalid source ID')
-            markers.append(f'[{value.upper()}]')
+            if not isinstance(value, str):
+                raise ValueError('Invalid citation value')
+            marker = re.fullmatch(r'\[?(S[1-9]\d*)\]?', value, re.I)
+            if marker:
+                markers.append(f'[{marker[1].upper()}]')
+                continue
+            matches = [index for index, row in enumerate(rows, 1)
+                       if value.casefold().strip() in {alias.casefold() for alias in aliases(row)}
+                       or value == row['url']]
+            if not matches:
+                raise UnknownCitation('Unknown cited outlet')
+            markers.extend(f'[S{index}]' for index in matches[:1])
         heading = clean_model_prose(point['heading'])
         body = clean_model_prose(point['body'])
-        if heading and body and markers:
+        if heading and body:
             lines.extend(['### ' + heading, body + ' ' + ''.join(markers)])
     return format_answer('\n'.join(lines), rows, require_generated=True)

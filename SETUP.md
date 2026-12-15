@@ -15,6 +15,9 @@ Clone the repository and create your local environment file:
     git clone https://github.com/muneeb-anjum0/vantage.git
     cd vantage
     cp .env.example .env
+    for volume in pgdata redisdata models api_models; do
+      docker volume create "market-pulse-engine_$volume"
+    done
 
 For a private server, change POSTGRES_PASSWORD and SYNTHESIS_TOKEN in .env
 before exposing the dashboard. Keep the token the same for the API and worker.

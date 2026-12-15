@@ -146,9 +146,13 @@ services:
 volumes:
   pgdata:
     name: market-pulse-engine_pgdata
+    external: true
   redisdata:
     name: market-pulse-engine_redisdata
+    external: true
   models:
     name: market-pulse-engine_models
+    external: true
   api_models:
     name: market-pulse-engine_api_models
+    external: true

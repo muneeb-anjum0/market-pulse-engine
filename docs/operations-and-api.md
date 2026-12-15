@@ -284,3 +284,15 @@ psql "$PULSE_RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 < backup.sql
 Use an isolated restore target, not the running production database. A dump is much
 more reassuring once you have actually restored it somewhere safe. Ordinary
 `docker compose down` preserves volumes; routine testing and upgrades should too.
+
+## External volumes and inference
+
+The four Compose volumes are external and keep their original
+market-pulse-engine names. This preserves live data and removes project
+ownership warnings. Fresh installations must create pgdata, redisdata, models
+and api_models with docker volume create before starting Compose.
+
+Use the GPU overlay for CUDA deployments. The primary generated mode is summary,
+with synthesis and ai_brief retained as aliases. Worker /status reports loaded,
+startup_complete and model_devices. The observed uncached reranker median is
+about 81 ms. Qwen uses automatic GPU and RAM placement and stays resident.

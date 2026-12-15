@@ -158,3 +158,16 @@ it. The main reading canvas stays uncluttered.
 The chart endpoints are [trends and entities](operations-and-api.md#analytics-endpoints).
 Chart.js loads from a CDN; the interface itself is one HTML file with no Node build.
 A chart-loading problem does not need to stop the conversation UI.
+
+## Current response interface
+
+Overview and In-Depth share locally served Manrope at 15px, line height 1.65
+and #1F2937. Paragraph citations open retrieved articles. Sources form a
+comma-separated paragraph with emerald, crimson and gray sentiment links.
+
+The metadata row stays horizontal and scrolls on narrow screens. Coverage Tone
+stays 28px tall and reveals inline counts to the right. Majority-positive tone
+uses pastel green, majority-negative uses pastel red, and balanced or neutral
+tone uses gray. The dock remembers Instant Brief or AI Summary in localStorage.
+AI Summary enables a restrained electric canvas trace. The send button stays
+stationary on hover. Hardware telemetry remains in the top header.

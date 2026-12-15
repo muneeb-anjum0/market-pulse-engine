@@ -1800,7 +1800,8 @@
         font-size: 12px;
         letter-spacing: 0.01em;
       }
-      .response-meta { flex-wrap: wrap; }
+      .response-meta { flex-wrap: nowrap; overflow-x: auto; padding-block: 2px; }
+      .response-meta > * { flex-shrink: 0; height: 28px; display: inline-flex; align-items: center; }
       .coverage-tone {
         display: inline-flex;
         align-items: center;
@@ -1860,10 +1861,6 @@
       .tone-count-positive { color: #059669; }
       .tone-count-neutral { color: #4B5563; }
       .tone-count-negative { color: #B91C1C; }
-      @media (max-width: 560px) {
-        .response-meta { display: grid; grid-template-columns: max-content 1fr; }
-        .response-meta .coverage-tone { grid-column: 1 / -1; justify-self: start; }
-      }
       .answer-sources .source-links .source-tone-positive { color: #059669; }
       .answer-sources .source-links .source-tone-negative { color: #DC2626; }
       .answer-sources .source-links .source-tone-neutral { color: #4B5563; }
