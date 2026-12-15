@@ -19,16 +19,17 @@ const {chromium}=require('playwright');
     const before = await capsule.boundingBox();
     await trigger.hover();
     await popup.waitFor();
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(275);
     const after = await capsule.boundingBox();
     assert(Math.abs(after.x - before.x) <= 1 && after.width > before.width);
-    assert.equal(await popup.locator('.tone-stat').count(),3);
-    assert.equal(await popup.locator('.tone-pip').count(),await page.locator('.source-links a').count());
+    assert.equal(before.height, 28);
+    assert.equal(after.height, 28);
+    assert.equal(await popup.locator('[class^=tone-count-]').count(), 3);
     assert.equal(await popup.locator('svg').count(),0);
     await page.mouse.move(0,0);
     await popup.waitFor({state:'hidden'});
     await trigger.focus();
-    await popup.waitFor(); await page.waitForTimeout(350);
+    await popup.waitFor(); await page.waitForTimeout(275);
     const paragraphs = await page.locator('.overview-callout p, .in-depth p').evaluateAll(nodes =>
       nodes.map(node => ({links: node.querySelectorAll('.inline-citation').length,
         endsInLink: node.lastElementChild?.matches('.inline-citation'),
@@ -37,6 +38,6 @@ const {chromium}=require('playwright');
     assert(paragraphs.every(({links, endsInLink, text}) => links && endsInLink && !/\s+[.!?]/.test(text)));
     assert.equal(new Set(paragraphs.map(p => p.text)).size, paragraphs.length);
     assert.deepEqual(errors,[]);
-    console.log('Live AI Summary completed. Hover and keyboard focus both revealed',await popup.locator('.tone-pip').count(),'article squares.');
+    console.log('Live AI Summary completed. Hover and keyboard focus revealed the inline counts.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -77,13 +77,14 @@ def test_overview_uses_editorial_type_and_a_hairline_divider():
     assert 'border-left: 3px solid var(--emerald)' not in css
 
 
-def test_coverage_tone_uses_a_focusable_tooltip_and_one_pip_per_article():
+def test_coverage_tone_uses_a_focusable_inline_count_strip():
     source = TestClient(app).get('/').text
     assert 'trigger.tabIndex = 0' in source
     assert 'popup.setAttribute("role", "tooltip")' in source
     assert '.coverage-tone:focus-within .tone-popover' in source
-    assert 'index < count' in source
-    assert 'tone-pip tally-' in source
+    assert 'max-width 240ms cubic-bezier(0.22,1.15,0.36,1)' in source
+    assert 'tone-count-positive { color: #059669; }' in source
+    assert 'tone-pip' not in source
     assert 'tone-spectrum' not in source
     assert 'tone-ring' not in source
 
@@ -106,7 +107,7 @@ def test_summary_header_expands_the_tally_alongside_metadata():
     assert 'AI Summary' in source
     assert 'AI Synthesis' not in source
     assert 'metadata.append(drawer)' in source
-    assert 'max-width 340ms cubic-bezier(0.22,1.15,0.36,1)' in source
+    assert 'max-width 240ms cubic-bezier(0.22,1.15,0.36,1)' in source
     assert 'if (index) element.append(", ");' in source
 
 
