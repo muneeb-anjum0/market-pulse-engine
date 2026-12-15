@@ -21,9 +21,9 @@ def test_overview_precedes_attributed_details_and_sources_are_unique():
     rows=[article(1,'dawn',title),article(2,'bbc_world',title),
           article(3,'geo_news','Pakistan coal mine rescue continues overnight')]
     result=format_answer('Overview\n'+title+' [S1][S2]\nAdditional reported details\nAccording to [S3], rescue continues overnight.',rows)
-    assert [s['title'] for s in result['sections']]==['Overview','Additional reported details']
+    assert [s['title'] for s in result['sections']]==['Overview','In-Depth','Additional reported details']
     assert '12 miners' in result['sections'][0]['paragraphs'][0]['claim']
-    assert result['sections'][1]['paragraphs'][0]['claim'].startswith('According to')
+    assert result['sections'][2]['paragraphs'][0]['claim'].startswith('According to')
     assert len(result['sources'])==3
     assert len({s['url'] for s in result['sources']})==3
 
@@ -144,3 +144,12 @@ def test_overview_omits_an_invented_duration_without_rejecting_shared_facts():
     overview=result['sections'][0]['paragraphs'][0]['claim']
     assert 'approved an inquiry' in overview
     assert 'months of deliberation' not in overview
+
+
+def test_in_depth_retains_grounded_subsections_and_resolved_links():
+    rows=[article(1,'dawn','Cabinet approves attack inquiry'),article(2,'bbc_world','Ministers investigate security failures surrounding the attack')]
+    result=format_answer('Overview\nCabinet approves attack inquiry [S1].\nIn-Depth\nKey Developments & Context\nMinisters investigate security failures surrounding the attack [S2].',rows)
+    depth=next(section for section in result['sections'] if section['title']=='In-Depth')
+    assert depth['paragraphs'][0]['lead']=='Key Developments & Context'
+    assert '[S2]' not in depth['paragraphs'][0]['markdown']
+    assert 'https://example.com/2' in depth['paragraphs'][0]['markdown']

@@ -9,7 +9,7 @@ Write a substantive cohesive briefing with these sections:
 Overview
 Use all the relevant passages to explain the shared event or topic as a unified narrative,
 not an outlet-by-outlet list. Include who, what, when, where, supported key numbers and
-significance when the excerpts establish it. Write about 120 to 180 words for this section.
+significance when the excerpts establish it. Write one concise paragraph of 3 to 4 sentences for this section.
 Merge corroborating facts even when outlets paraphrase them. Lexical agreement hints are
 optional aids, not a whitelist or a reason to refuse synthesis. Do not output a canned
 no-consensus disclaimer when multiple passages cover the event. With sparse evidence,
@@ -19,6 +19,14 @@ Never invent facts, motives, chronology or implications missing from the excerpt
 Cite specific facts with [S1] through [S10], using only the supplied passage IDs.
 Use citations from several distinct outlets throughout the Overview. Include differing
 figures with their respective citations rather than falsely merging them into consensus.
+In-Depth
+Write three substantive subsections, each with a heading on its own line:
+Key Developments & Context
+Diverging Perspectives & Framing
+What Stands Out / Implications
+Use specific supported details and citations in every subsection. Compare actual
+coverage, not sentiment labels as evidence of bias. Identify unresolved questions
+only when supported by excerpts. Do not repeat the Overview or invent impacts.
 Additional reported details
 Only include this section if one outlet contributes a distinct relevant detail absent
 from the others. Attribute it using "According to [S3], ...". Do not repeat the Overview.

@@ -75,3 +75,11 @@ def test_overview_uses_editorial_type_and_a_hairline_divider():
     assert '.overview-callout p {' in css
     assert 'line-height: 1.65' in css
     assert 'border-left: 3px solid var(--emerald)' not in css
+
+
+def test_editorial_framing_has_compact_gauge_and_deduplicated_outlet_counts():
+    source=TestClient(app).get('/').text
+    assert 'width: 48px; height: 48px' in source
+    assert '`${outlet.name} (${total})`' in source
+    assert 'briefing.in_depth || []' in source
+    assert '.overview-callout { border-bottom: 0;' in source

@@ -1927,6 +1927,24 @@
           box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
         }
       }
+
+      .answer { background: #FFFFFF; }
+      .answer-summary { background: transparent; border: 0; border-top: 1px solid #E5E7EB; border-bottom: 1px solid #E5E7EB; border-radius: 0; padding: 16px 0; max-width: 70ch; }
+      .answer-summary .framing-contrast { background: transparent; border: 0; padding: 0; display: flex; align-items: center; }
+      .framing-metrics { display: flex; align-items: center; gap: 10px; flex: 1; }
+      .framing-counts { font-size: 11px; color: #64748B; }
+      .answer-summary .framing-ring, .answer-summary .framing-ring svg { width: 48px; height: 48px; min-width: 48px; }
+      .answer-summary .framing-center strong { font-size: 12px; }
+      .answer-summary .framing-detail { flex: 1; }
+      .answer-summary .outlet-chip { background: transparent; color: #475569; border: 0; border-bottom: 1px solid #cbd5e1; border-radius: 0; padding: 2px 0; font-size: 11px; box-shadow: none; }
+      .answer-summary .framing-outlets { gap: 6px 12px; }
+      .overview-callout { border-bottom: 0; padding-bottom: 0; margin-bottom: 28px; }
+      .in-depth { max-width: 70ch; margin: 28px 0; }
+      .overview-callout .briefing-heading, .in-depth .briefing-heading { color: #64748B; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+      .in-depth p { color: #1F2937; font-size: 15px; line-height: 1.65; }
+      .depth-lead { color: #111827; font-weight: 600; }
+      .inline-citation { color: #059669 !important; background: transparent; padding: 0; border: 0; }
+      .mode-note { max-width: 70ch; }
     </style>
   </head>
   <body>
@@ -2422,30 +2440,19 @@
           node("strong", "", data.title),
           node("p", "", data.basis),
         );
-        for (const outlet of data.outlets || [])
-          for (const label of ["positive", "neutral", "negative"]) {
-            if (!outlet.counts[label]) continue;
-            const chip = node(
-              "button",
-              "inline-meta outlet-chip " + label,
-              `${outlet.name} · ${label} (${outlet.counts[label]})`,
-            );
-            chip.type = "button";
-            chip.disabled = true;
-            chip.dataset.publisher = publisherIdentity(outlet.source).id;
-            chip.dataset.sentiment = label;
-            chip.title =
-              "Source navigation becomes available when the answer finishes.";
-            chip.onclick = () =>
-              highlightOutlet(
-                panel.closest(".answer"),
-                chip.dataset.publisher,
-                label,
-              );
-            outlets.append(chip);
-          }
+        for (const outlet of data.outlets || []) {
+          const total = Object.values(outlet.counts).reduce((sum, n) => sum + n, 0);
+          const chip = node("button", "outlet-chip", `${outlet.name} (${total})`);
+          chip.type = "button";
+          chip.disabled = true;
+          chip.dataset.publisher = publisherIdentity(outlet.source).id;
+          chip.onclick = () => highlightOutlet(panel.closest(".answer"), chip.dataset.publisher);
+          outlets.append(chip);
+        }
         detail.append(outlets);
-        panel.append(ring, detail);
+        const left = node("div", "framing-metrics");
+        left.append(ring, node("span", "framing-counts", data.ring.map(item => `${item.count} ${item.label}`).join(" · ")));
+        panel.append(left, detail);
         return panel;
       }
       let sourceDirectoryCounter = 0;
@@ -2502,7 +2509,7 @@
         ].filter(
           (row) =>
             row.dataset.publisher === publisher &&
-            row.dataset.sentiment === sentiment,
+            (!sentiment || row.dataset.sentiment === sentiment),
         );
         if (!matches.length) return;
         for (const row of matches) {
@@ -2517,7 +2524,7 @@
         });
         matches[0].focus({ preventScroll: true });
         answer.querySelector(".source-status").textContent =
-          `${matches.length} matching ${sentiment} article${matches.length === 1 ? "" : "s"} highlighted.`;
+          `${matches.length} matching ${sentiment || "source"} article${matches.length === 1 ? "" : "s"} highlighted.`;
       }
       function briefingSummary(briefing) {
         const bar = node("section", "answer-summary"),
@@ -2531,7 +2538,7 @@
               `${briefing.sentiments[label]} ${label}`,
             ),
           );
-        bar.append(badges);
+        if (!briefing.framing_contrast) bar.append(badges);
         if (briefing.framing_contrast)
           bar.append(framingRing(briefing.framing_contrast));
         else
@@ -2660,8 +2667,8 @@
                 answer.firstChild.textContent = message.note;
               if (message.event === "section") {
                 sectionTarget = answer;
-                if (message.title === "Overview") {
-                  sectionTarget = node("section", "overview-callout");
+                if (["Overview", "In-Depth"].includes(message.title)) {
+                  sectionTarget = node("section", message.title === "Overview" ? "overview-callout" : "in-depth");
                   answer.append(sectionTarget);
                 }
                 sectionTarget.append(
@@ -2671,6 +2678,7 @@
               if (message.event === "sentence") {
                 const p = node("p", "stream-line");
                 sectionTarget.append(p);
+                if (message.lead) p.append(node("strong", "depth-lead", message.lead + ": "));
                 for (const segment of message.segments || [
                   { type: "text", text: message.claim },
                 ]) {
@@ -2733,79 +2741,30 @@
           );
           return;
         }
-        const counts = { positive: 0, neutral: 0, negative: 0 };
-        rows.forEach((r) => counts[r.sentiment_label]++);
-        const sourceCount = new Set(rows.map((r) => r.source)).size;
-        const intro = node("p", "stream-line");
-        answer.append(intro);
-        await streamText(
-          intro,
-          `Vantage found ${rows.length} relevant stories across ${sourceCount} sources in the Razer server's local index. The sentiment split is ${counts.positive} positive, ${counts.neutral} neutral and ${counts.negative} negative. Here's what the reporting covers:`,
-          current,
-        );
-        if (current !== session) return;
-        answer.append(
-          briefingSummary({
-            ...briefing,
-            sentiments: counts,
-            source_count: sourceCount,
-          }),
-        );
-        const list = node("ul", "narrative-stories");
-        answer.append(list);
-        for (const row of rows) {
-          if (current !== session) return;
-          const li = node("li", "stream-line"),
-            url = safeLink(row.url),
-            link = node(url ? "a" : "span", "");
-          if (url) {
-            link.href = url;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
+        answer.append(briefingSummary(briefing));
+        for (const [title, points] of [["Overview", [{paragraphs: briefing.overview || []}]], ["In-Depth", briefing.in_depth || []]]) {
+          const section = node("section", title === "Overview" ? "overview-callout" : "in-depth");
+          section.append(node("h3", "briefing-heading", title));
+          answer.append(section);
+          for (const point of points) {
+            if (point.title) section.append(node("strong", "depth-lead", point.title));
+            for (const paragraph of point.paragraphs || []) {
+              const p = node("p", "stream-line"); section.append(p);
+              for (const segment of paragraph.segments || []) {
+                if (segment.type === "text") {
+                  const span = node("span", ""); p.append(span);
+                  await streamText(span, segment.text, current);
+                } else {
+                  const url = safeLink(segment.url); if (!url) continue;
+                  const link = node("a", "inline-citation", segment.source);
+                  link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+                  p.append(document.createTextNode(" "), link, document.createTextNode(" "));
+                }
+              }
+            }
           }
-          li.append(link);
-          list.append(li);
-          await streamText(link, row.title, current);
-          if (current !== session) return;
-          if (row.summary && row.summary !== row.title) {
-            const description = node("span", "");
-            li.append(
-              document.createTextNode(/[.!?]$/.test(row.title) ? " " : ". "),
-              description,
-            );
-            await streamText(description, row.summary, current);
-          }
-          const feed = feedList.find((f) => f.id === row.source);
-          li.append(
-            node(
-              "span",
-              "inline-meta " + row.sentiment_label,
-              `${feed?.name || row.source.replaceAll("_", " ")} · ${row.sentiment_label}`,
-            ),
-          );
-        }
-        if (entities.length && current === session) {
-          const p = node("p", "stream-line");
-          answer.append(p);
-          await streamText(
-            p,
-            "The most-mentioned organizations this week include " +
-              entities
-                .slice(0, 6)
-                .map((e) => `${e.entity} (${e.mentions} mentions)`)
-                .join(", ") +
-              ".",
-            current,
-          );
         }
         if (current === session) {
-          answer.append(
-            node(
-              "p",
-              "note",
-              "This reply summarizes retrieved feed text. Follow-up questions search independently. Vantage keeps the models and database on the Razer laptop.",
-            ),
-          );
           renderSources(answer, rows);
           scrollThread();
         }

@@ -158,7 +158,7 @@ def synthesize(request:Request,x_worker_token:str=Header(default='')):
             def forward():
                 try:
                     with torch.inference_mode():
-                        MODEL.generate(**inputs,streamer=streamer,max_new_tokens=420,do_sample=False,temperature=1.0,top_p=1.0,top_k=0,repetition_penalty=1.08,
+                        MODEL.generate(**inputs,streamer=streamer,max_new_tokens=700,do_sample=False,temperature=1.0,top_p=1.0,top_k=0,repetition_penalty=1.08,
                                        pad_token_id=TOKENIZER.eos_token_id,stopping_criteria=StoppingCriteriaList([MaxTimeCriteria(120),guard]))
                 except Exception as exc:
                     failure.append(type(exc).__name__);streamer.end()

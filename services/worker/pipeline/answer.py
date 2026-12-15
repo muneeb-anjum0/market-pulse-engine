@@ -32,12 +32,14 @@ def format_answer(text,rows):
     for number in re.findall(r'\[S(\d+)\]',text,re.I):
         if not 1<=int(number)<=len(rows):raise UnknownCitation('Unavailable source')
     evidence=consensus_evidence(rows)
-    sections={'overview':[],'additional':[]};section='overview'
+    sections={'overview':[],'additional':[],'depth':[]};section='overview'
     for line in text.splitlines():
         line=plain(line).strip(' #*-')
         if not line:continue
         if re.match(r'^overview\s*:?',line,re.I):
             section='overview';line=re.sub(r'^overview\s*:?','',line,flags=re.I).strip()
+        elif re.match(r'^in.depth\s*:?$',line,re.I):
+            section='depth';continue
         elif re.match(r'^(?:additional|distinct|single.source)',line,re.I):
             section='additional';continue
         elif re.match(r'^sources\s*:',line,re.I):break
@@ -91,4 +93,23 @@ def format_answer(text,rows):
             paragraph=resolve_passage(line,rows,link_names=False)
             paragraphs.append(paragraph)
         result.append({'title':name,'paragraphs':paragraphs})
-    return {'sections':result,'sources':sources(rows),'consensus':evidence}
+    depth=[]
+    lead=None
+    for line in sections['depth']:
+        if re.match(r'^(Key Developments|Diverging Perspectives|What Stands Out)',line,re.I):
+            lead=line;continue
+        grounded=grounded_prose(line,rows)
+        if grounded:
+            paragraph=resolve_passage(grounded,rows,link_names=False)
+            paragraph['lead']=lead or 'Reported context'
+            depth.append(paragraph)
+    if depth:
+        result.insert(1,{'title':'In-Depth','paragraphs':depth})
+    else:
+        from services.api.services.briefing import editorial_sections
+        for point in editorial_sections(rows)['in_depth']:
+            for paragraph in point['paragraphs']:
+                paragraph['lead']=point['title']
+                depth.append(paragraph)
+        result.insert(1,{'title':'In-Depth','paragraphs':depth})
+    return {'sections':result,'overview':result[0]['paragraphs'],'in_depth':depth,'sources':sources(rows),'consensus':evidence}
