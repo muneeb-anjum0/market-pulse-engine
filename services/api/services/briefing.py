@@ -53,8 +53,12 @@ def editorial_sections(articles):
             continue
         seen.add(detail.casefold())
         reported.append((index, detail))
-    def cite(index, detail):
-        return resolve_passage(f'{detail} [S{index + 1}].', articles, link_names=False)
+    def cite_reports(reports):
+        prose = ' '.join(
+            f'{articles[index]["source_name"]} reported: {detail}. [S{index + 1}]'
+            for index, detail in reports
+        )
+        return resolve_passage(prose, articles, link_names=False)
 
     overview = [resolve_passage(' '.join(f'{articles[index]["title"].rstrip(".!?")} [S{index + 1}].' for index, _ in reported[:4]), articles, link_names=False)]
     chronological = sorted(reported, key=lambda item: articles[item[0]].get('published_at') or '9999')
@@ -70,12 +74,12 @@ def editorial_sections(articles):
     for title, pattern in topics:
         matches = [(index, detail) for index, detail in remaining if re.search(pattern, detail, re.I)]
         if matches and len(matches) < len(remaining):
-            points.append({'title': title, 'paragraphs': [cite(index, detail) for index, detail in matches]})
+            points.append({'title': title, 'paragraphs': [cite_reports(matches)]})
             consumed = {index for index, _ in matches}
             remaining = [(index, detail) for index, detail in remaining if index not in consumed]
         if len(points) == 3:
             break
-    core = [cite(index, detail) for index, detail in remaining]
+    core = [cite_reports(remaining)] if remaining else []
     if core:
-        points.insert(0, {'title': 'Core Developments & Timeline', 'paragraphs': core})
+        points.insert(0, {'title': 'What Happened', 'paragraphs': core})
     return {'overview': overview, 'in_depth': [point for point in points if point['paragraphs']]}

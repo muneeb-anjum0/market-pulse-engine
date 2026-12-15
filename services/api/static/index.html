@@ -1649,7 +1649,9 @@
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        width: 304px;
+        width: 174px;
+        height: 28px;
+        box-sizing: border-box;
         max-width: 100%;
         padding: 3px;
         border: 1px solid #e0e9e4;
@@ -1681,9 +1683,9 @@
       .mode-switch .mode-toggle[aria-pressed] {
         border: 0;
         background: transparent;
-        padding: 7px 5px;
-        color: #84948d;
-        font-size: 10px;
+        padding: 0 6px;
+        color: #64748b;
+        font-size: 11.5px;
         border-radius: 17px;
         display: flex;
         align-items: center;
@@ -1722,17 +1724,6 @@
         outline-color: var(--emerald);
       }
       @media (max-width: 640px) {
-        .mode-switch {
-          width: 270px;
-        }
-        .mode-switch button,
-        .mode-switch .mode-toggle[aria-pressed] {
-          font-size: 9px;
-          padding: 7px 4px;
-        }
-        .mode-switch small {
-          font-size: 7px;
-        }
         .composer-bottom {
           align-items: flex-end;
         }
@@ -1793,6 +1784,10 @@
       .send:hover:enabled { background-color: #263244; }
 
       .response-mode-pill {
+        display: inline-flex;
+        align-items: center;
+        box-sizing: border-box;
+        height: 28px;
         padding: 4px 10px;
         border: 1px solid #A7F3D0;
         border-radius: 999px;
@@ -1808,42 +1803,51 @@
         display: inline-flex;
         align-items: center;
         max-width: 100%;
-        border: 1px solid rgba(16,185,129,0.28);
+        border: 1px solid var(--tone-border);
         border-radius: 999px;
-        background: linear-gradient(135deg, rgba(236,253,245,0.92), rgba(209,250,229,0.78));
+        background: var(--tone-surface);
         backdrop-filter: blur(12px);
         box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
-        transition: border-radius 340ms cubic-bezier(0.22,1.15,0.36,1);
+        transition: border-radius 340ms cubic-bezier(0.22,1.15,0.36,1), background-color 340ms ease;
       }
-      .coverage-tone:hover, .coverage-tone:focus-within { border-radius: 18px; }
+      .coverage-tone.tone-negative { --tone-surface: #FEF2F2; --tone-border: #FECACA; --tone-text: #B91C1C; --tone-expanded: #FEE2E2; }
+      .coverage-tone.tone-positive { --tone-surface: #ECFDF5; --tone-border: #A7F3D0; --tone-text: #065F46; --tone-expanded: #D1FAE5; }
+      .coverage-tone.tone-neutral { --tone-surface: #F3F4F6; --tone-border: #E5E7EB; --tone-text: #4B5563; --tone-expanded: #E5E7EB; }
+      .coverage-tone:hover, .coverage-tone:focus-within { border-radius: 18px; background: var(--tone-expanded); }
       .tone-trigger {
         flex: none;
-        padding: 7px 11px;
-        color: #065F46;
+        display: inline-flex;
+        align-items: center;
+        box-sizing: border-box;
+        height: 26px;
+        padding: 4px 10px;
+        color: var(--tone-text);
         font-size: 12px;
         font-weight: 600;
         cursor: default;
       }
       .tone-popover {
         max-width: 0;
+        max-height: 0;
         overflow: hidden;
         opacity: 0;
         visibility: hidden;
         transform: scale(0.96);
         transform-origin: left center;
         transition: max-width 340ms cubic-bezier(0.22,1.15,0.36,1),
+          max-height 340ms cubic-bezier(0.22,1.15,0.36,1),
           opacity 180ms ease-out, transform 340ms cubic-bezier(0.22,1.15,0.36,1), visibility 340ms;
       }
       .coverage-tone:hover .tone-popover,
       .coverage-tone:focus-within .tone-popover {
         max-width: 236px;
+        max-height: 90px;
         opacity: 1;
         visibility: visible;
         transform: scale(1);
       }
       .tone-content { padding: 5px 10px 5px 7px; width: 220px; box-sizing: border-box; }
       @media (max-width: 520px) {
-        .tone-trigger { font-size: 10px; padding-inline: 7px; }
         .tone-content { width: 155px; padding-inline: 4px; }
         .coverage-tone:hover .tone-popover,
         .coverage-tone:focus-within .tone-popover { max-width: 155px; }
@@ -1863,6 +1867,25 @@
       .answer-sources .source-links a:hover, .answer-sources .source-links a:focus-visible { text-decoration: underline currentColor; }
       @media (prefers-reduced-motion: reduce) {
         .tone-popover { transition: none; }
+      }
+      .electric-filter { position: absolute; width: 0; height: 0; pointer-events: none; }
+      .composer { position: relative; }
+      .composer::before, .composer::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 240ms ease;
+      }
+      .composer::before { border: 1px solid #059669; box-shadow: 0 0 16px #10b98138, inset 0 0 8px #10b98118; }
+      .composer::after { border: 1px solid #10B981; filter: url(#emerald-electric); }
+      .composer[data-mode="summary"]::before { opacity: 0.65; }
+      .composer[data-mode="summary"]::after { opacity: 0.85; }
+      @media (prefers-reduced-motion: reduce) {
+        .composer::after { filter: none; }
+        .composer::before, .composer::after { transition: none; }
       }
     </style>
   </head>
@@ -1918,6 +1941,17 @@
       aria-label="Conversation"
     ></main>
     <section class="composer-wrap">
+      <svg class="electric-filter" width="0" height="0" aria-hidden="true" focusable="false">
+        <filter id="emerald-electric" x="-10%" y="-30%" width="120%" height="160%">
+          <feTurbulence type="fractalNoise" baseFrequency=".025 .16" numOctaves="2" seed="8" result="noise"/>
+          <feOffset in="noise" dy="0" result="movingNoise">
+            <animate attributeName="dy" values="0;9;0;-9;0" dur="1.8s" repeatCount="indefinite"/>
+          </feOffset>
+          <feDisplacementMap in="SourceGraphic" in2="movingNoise" scale="2.5" xChannelSelector="R" yChannelSelector="G">
+            <animate attributeName="scale" values="2.5;4;2.5" dur="1.3s" repeatCount="indefinite"/>
+          </feDisplacementMap>
+        </filter>
+      </svg>
       <form id="composer" class="composer">
         <textarea
           id="question"
@@ -2001,10 +2035,9 @@
                 type="button"
                 class="mode-toggle"
                 aria-pressed="false"
-                title="Local Qwen on the GTX 1060, with verified source links and a fallback when busy."
+                title="Generated reporting summary with linked sources."
               >
                 AI Summary
-                <small>(GTX 1060)</small>
               </button>
             </div>
             <button id="new-chat" type="button" class="quiet new-chat">
@@ -2318,7 +2351,8 @@
         const titleCase = label => label[0].toUpperCase() + label.slice(1);
         const summary = leaders.length > 1 ? `Mixed · ${percentage}% each` : `${percentage}% ${titleCase(leaders[0])}`;
 
-        const wrapper = node("div", "coverage-tone");
+        const tone = leaders.length === 1 && maximum * 2 > total ? leaders[0] : "neutral";
+        const wrapper = node("div", "coverage-tone tone-" + tone);
         const trigger = node("span", "tone-trigger", "Coverage Tone · " + summary);
         trigger.tabIndex = 0;
         const popup = node("div", "tone-popover");
@@ -2668,7 +2702,6 @@ ${row.title}`;
               String(item.dataset.value === ""),
             ),
           );
-        setResponseMode("instant");
         $("thread").replaceChildren();
         document.body.classList.remove("chat");
         $("question").closest(".composer-wrap").style.top = "";
@@ -2797,6 +2830,12 @@ ${row.title}`;
       };
       function setResponseMode(mode) {
         responseMode = mode;
+        $("composer").dataset.mode = mode;
+        try {
+          localStorage.setItem("vantage_query_mode", mode);
+        } catch (error) {
+          // The selected mode still works when storage is disabled.
+        }
         document.querySelector(".mode-switch").dataset.mode = mode;
         $("instant-mode").setAttribute(
           "aria-pressed",
@@ -2810,6 +2849,11 @@ ${row.title}`;
       }
       $("instant-mode").onclick = () => setResponseMode("instant");
       $("mode-toggle").onclick = () => setResponseMode("summary");
+      try {
+        if (localStorage.getItem("vantage_query_mode") === "summary") setResponseMode("summary");
+      } catch (error) {
+        // Instant Brief is the default when storage is disabled.
+      }
       $("refresh-sources").onclick = async () => {
         const button = $("refresh-sources");
         button.disabled = true;

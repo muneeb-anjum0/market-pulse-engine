@@ -11,7 +11,9 @@ Write one cohesive executive paragraph of 3 to 5 sentences about the event,
 including supported key figures and agreement or disagreement across reports.
 In-Depth
 Write 3 to 4 paragraphs, each under a different story-specific heading prefixed
-with ###. Add new facts or analysis in each paragraph. Do not repeat facts from
+with ###. Name each heading for the event or issue, never for a publisher.
+Compare outlet accounts inside the prose when they cover the same detail. Use
+the source IDs shown beside those exact publisher names. Add new facts or analysis in each paragraph. Do not repeat facts from
 the Overview or earlier paragraphs. Paraphrase the excerpts.
 End every paragraph with source markers such as [S1][S2] after the final period. Use only source
 markers from the supplied passages. Preserve conflicting figures and attribute

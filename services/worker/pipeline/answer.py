@@ -3,7 +3,7 @@ import json
 import re
 from services.shared.visuals import plan_visuals
 from services.shared.evidence import consensus_evidence, unique_articles, tokens, publisher
-from services.worker.pipeline.grounding import resolve_passage, plain, source_name, UnknownCitation, is_refusal
+from services.worker.pipeline.grounding import resolve_passage, plain, source_name, UnknownCitation, is_refusal, aliases
 
 
 def sources(rows):
@@ -41,6 +41,43 @@ def distinct_prose(paragraph, seen):
         sentences.append(sentence)
     paragraph['prose'] = ' '.join(sentences)
     return bool(sentences)
+
+
+def named_sources(text, rows):
+    return {
+        index for index, row in enumerate(rows, 1)
+        if any(re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', text, re.I)
+               for name in aliases(row) if len(name) >= 4)
+    }
+
+
+def align_attributions(text, rows):
+    sentences = re.split(r'(?<=[.!?])\s+', text)
+    explicit = set()
+    corrected = []
+    for sentence in sentences:
+        named = named_sources(sentence, rows)
+        if named:
+            explicit.update(named)
+            sentence = re.sub(r'\[S\d+\]', '', sentence, flags=re.I).strip()
+            sentence += ' ' + ''.join(f'[S{index}]' for index in sorted(named))
+        corrected.append(sentence)
+    if explicit:
+        corrected = [part for part in corrected if re.sub(r'\[S\d+\]', '', part, flags=re.I).strip()]
+    return ' '.join(corrected)
+
+
+def thematic_heading(heading, text, rows):
+    if not named_sources(heading, rows):
+        return heading
+    for pattern, title in (
+        (r'\b(?:differ|conflicting|disputed|figures)\b', 'Conflicting Details & Accounts'),
+        (r'\b(?:injured|hospital|rescue|casualties)\b', 'Casualties & Emergency Response'),
+        (r'\b(?:investigation|inquiry|officials?)\b', 'Official Response & Investigation'),
+    ):
+        if re.search(pattern, text, re.I):
+            return title
+    return 'What Happened'
 
 
 def format_answer(text, rows, *, require_generated=False):
@@ -94,6 +131,8 @@ def format_answer(text, rows, *, require_generated=False):
         if 'do not establish multi-source consensus' in line.casefold():continue
         line=grounded_prose(line,rows)
         if not line:continue
+        if require_generated:
+            line = align_attributions(line, rows)
         checked=resolve_passage(line,rows,link_names=False)
         if not checked:continue
         # A universal confirmation claim cannot silently merge conflicting figures.
@@ -162,6 +201,8 @@ def format_answer(text, rows, *, require_generated=False):
         if require_generated and grounded and not re.search(r'\[S\d+\]', grounded, re.I):
             original_markers = re.findall(r'\[S\d+\]', raw, re.I)
             grounded += ' ' + ''.join(dict.fromkeys(original_markers))
+        if require_generated and grounded:
+            grounded = align_attributions(grounded, rows)
         paragraph = resolve_passage(grounded, rows, link_names=False) if grounded else None
         if require_generated and paragraph and not paragraph['citations']:
             words = tokens(grounded)
@@ -175,7 +216,7 @@ def format_answer(text, rows, *, require_generated=False):
             if markers:
                 paragraph = resolve_passage(grounded + ' ' + markers, rows, link_names=False)
         if paragraph and paragraph['citations']:
-            paragraph['lead'] = lead
+            paragraph['lead'] = thematic_heading(lead, raw, rows)
             depth.append(paragraph)
     seen = set()
     used_leads = set()

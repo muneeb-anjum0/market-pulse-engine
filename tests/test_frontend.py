@@ -108,3 +108,13 @@ def test_summary_header_expands_the_tally_alongside_metadata():
     assert 'metadata.append(drawer)' in source
     assert 'max-width 340ms cubic-bezier(0.22,1.15,0.36,1)' in source
     assert 'if (index) element.append(", ");' in source
+
+
+def test_dock_has_compact_persisted_modes_and_summary_filter():
+    html = page()
+    assert html.select_one('#mode-toggle').get_text(strip=True) == 'AI Summary'
+    assert 'GTX 1060' not in html.select_one('#composer').get_text()
+    assert html.select_one('#emerald-electric fedisplacementmap animate')
+    source = TestClient(app).get('/').text
+    assert 'localStorage.setItem("vantage_query_mode", mode)' in source
+    assert 'localStorage.getItem("vantage_query_mode")' in source

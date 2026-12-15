@@ -210,3 +210,19 @@ def test_generated_depth_drops_overview_sentence_repetition():
     )
     assert result['in_depth'][0]['prose'] == 'Rescue crews transported eight injured people to hospital.'
     assert result['in_depth'][0]['citations'][0]['article_id'] == 2
+
+
+def test_generated_outlet_heading_and_mislabeled_marker_are_corrected():
+    rows = [
+        article(1, 'Business Recorder', 'Police opened an inquiry after the blast'),
+        article(2, 'The Express Tribune', 'Rescue workers moved the wounded to hospital'),
+    ]
+    result = format_answer(
+        'Overview\nPolice opened an inquiry after the blast. [S1]\n'
+        'In-Depth\n### The Express Tribune Report:\n'
+        'The Express Tribune reported rescue workers moved the wounded to hospital. [S1]',
+        rows, require_generated=True,
+    )
+    point = result['in_depth'][0]
+    assert point['lead'] in {'Conflicting Details & Accounts', 'Casualties & Emergency Response'}
+    assert [citation['article_id'] for citation in point['citations']] == [2]
