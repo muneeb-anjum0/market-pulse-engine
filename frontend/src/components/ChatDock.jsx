@@ -56,7 +56,7 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
     }
   }
   return <ElectricBorder theme="light" borderRadius={24} thickness={1.5} strands={3} speed={1}
-    chaos={0.5} spread={0.6} arcs={1} flicker={0.5} interactive={true}
+    chaos={0.5} spread={0.6} arcs={1} flicker={0.5} interactive={false}
     active={mode === 'summary'} color={color}>
     <form id="composer" className="composer" data-mode={mode} onSubmit={submit}>
     <div className="question-field">

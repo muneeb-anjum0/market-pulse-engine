@@ -46,5 +46,17 @@ def sources(domain: Literal['news', 'research'] = 'news'):
 
 @router.get('/api/suggestions')
 @router.get('/suggestions')
-def suggestions():
-    return story_suggestions(query)
+def suggestions(domain: Literal['news', 'research'] = Query('news')):
+    if domain == 'research':
+        rows = [
+            'Do overhead extensions grow triceps more than pushdowns?',
+            'How much daily creatine supports strength and muscle growth?',
+            'What does recent research say about sleep loss and muscle recovery?',
+            'Does protein timing change muscle growth?',
+            'How does resistance training frequency affect strength gains?',
+        ]
+        return {'suggestions': [{'text': text, 'category': 'Research'} for text in rows]}
+    result = story_suggestions(query)
+    result['suggestions'] = result.get('suggestions', [])[:5]
+    result['max_prompts'] = 5
+    return result

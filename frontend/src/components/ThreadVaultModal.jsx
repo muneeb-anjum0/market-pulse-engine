@@ -26,7 +26,7 @@ const ThreadRow = memo(function ThreadRow({ row, active, onSelect, mutate }) {
   </div>;
 });
 
-export default function ThreadVaultModal({ open, close, onSelect, onDelete, active }) {
+export default function ThreadVaultModal({ open, close, onSelect, onDelete, active, domain }) {
   const dialog = useRef(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
@@ -45,7 +45,7 @@ export default function ThreadVaultModal({ open, close, onSelect, onDelete, acti
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const data = await request('/api/threads?q=' + encodeURIComponent(query), { signal: controller.signal });
+        const data = await request('/api/threads?domain=' + domain + '&q=' + encodeURIComponent(query), { signal: controller.signal });
         setItems(data);
         setNotice('');
       } catch (error) {
@@ -53,7 +53,7 @@ export default function ThreadVaultModal({ open, close, onSelect, onDelete, acti
       }
     }, 120);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, query, revision]);
+  }, [open, query, revision, domain]);
   const mutate = useCallback(async (item, body, method = 'PATCH') => {
     try {
       await request('/api/threads/' + item.id, { method, body });
@@ -73,7 +73,7 @@ export default function ThreadVaultModal({ open, close, onSelect, onDelete, acti
   return <dialog ref={dialog} id="thread-vault" aria-labelledby="history-title" onClose={close}
     onClick={event => { if (event.target === dialog.current) close(); }}>
     <div className="modal-body">
-      <div className="modal-heading"><h2 id="history-title">History</h2><button className="quiet" onClick={close}>Close</button></div>
+      <div className="modal-heading"><h2 id="history-title">{domain === 'research' ? 'Research History' : 'News History'}</h2><button className="quiet" onClick={close}>Close</button></div>
       <input id="vault-search" autoFocus type="search" aria-label="Search conversations" placeholder="Find a conversation"
         maxLength={1000} value={query} onChange={event => setQuery(event.target.value)} />
       <div className="vault-filters" aria-label="Filter history">{['All', 'Pinned', 'AI Summary'].map(value =>

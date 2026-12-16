@@ -101,4 +101,4 @@ def suggestions(query):
             CACHE.update(suggestions=cluster(query(SQL)),at=time.time())
         return {'suggestions':CACHE['suggestions'],'generated_at':CACHE['at'],
                 'window_hours':12,'similarity_threshold':0.80,'max_prompts':12,
-                'note':'Only source-diverse clusters are shown; fewer than 12 means insufficient distinct developing storylines.'}
+                'note':'Only source-diverse clusters are shown; fewer than five means there are fewer distinct developing storylines right now.'}

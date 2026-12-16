@@ -10,6 +10,7 @@ router = APIRouter(prefix='/api/threads', tags=['threads'])
 
 
 class SaveThread(BaseModel):
+    domain: str = Field(default='news', pattern='^(news|research)$')
     thread_id: UUID | None = None
     turn_id: UUID = Field(default_factory=uuid4)
     title: str | None = Field(default=None, min_length=1, max_length=160)
@@ -24,7 +25,7 @@ class EditThread(BaseModel):
 
 
 @router.get('')
-def list_threads(q: str = Query('', max_length=1000)):
+def list_threads(q: str = Query('', max_length=1000), domain: str = Query('news', pattern='^(news|research)$')):
     with get_pool().connection() as conn:
         return conn.execute("""
             SELECT t.*, (SELECT count(*) FROM chat_messages m WHERE m.thread_id=t.id) AS message_count,
@@ -34,11 +35,11 @@ def list_threads(q: str = Query('', max_length=1000)):
                AND m.role='user' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS preview,
               (SELECT m.payload->>'tone' FROM chat_messages m WHERE m.thread_id=t.id
                AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS tone
-            FROM chat_threads t WHERE %s='' OR t.title ILIKE %s OR EXISTS (
-              SELECT 1 FROM chat_messages m WHERE m.thread_id=t.id AND m.content ILIKE %s)
+            FROM chat_threads t WHERE t.domain=%s AND (%s='' OR t.title ILIKE %s OR EXISTS (
+              SELECT 1 FROM chat_messages m WHERE m.thread_id=t.id AND m.content ILIKE %s))
             ORDER BY t.pinned DESC,t.updated_at DESC,t.id
             LIMIT 500
-        """, (q, '%' + q + '%', '%' + q + '%')).fetchall()
+        """, (domain, q, '%' + q + '%', '%' + q + '%')).fetchall()
 
 
 @router.post('')
@@ -53,9 +54,11 @@ def save_thread(body: SaveThread):
                 thread = conn.execute('SELECT * FROM chat_threads WHERE id=%s FOR UPDATE', (identifier,)).fetchone()
                 if thread is None:
                     raise HTTPException(404, 'Thread not found')
+                if thread.get('domain', 'news') != body.domain:
+                    raise HTTPException(409, 'Thread belongs to another domain')
             else:
-                thread = conn.execute('INSERT INTO chat_threads(id,title) VALUES (%s,%s) ON CONFLICT(id) DO UPDATE SET id=EXCLUDED.id RETURNING *',
-                                      (identifier, title)).fetchone()
+                thread = conn.execute('INSERT INTO chat_threads(id,title,domain) VALUES (%s,%s,%s) RETURNING *',
+                                      (identifier, title, body.domain)).fetchone()
             if body.prompt is not None:
                 inserted = conn.execute("""
                     INSERT INTO chat_messages(id,thread_id,role,content)
@@ -76,10 +79,12 @@ def save_thread(body: SaveThread):
 
 
 @router.get('/{thread_id}')
-def get_thread(thread_id: UUID):
+def get_thread(thread_id: UUID, domain: str | None = Query(None, pattern='^(news|research)$')):
     with get_pool().connection() as conn:
         thread = conn.execute('SELECT * FROM chat_threads WHERE id=%s', (thread_id,)).fetchone()
         if thread is None:
+            raise HTTPException(404, 'Thread not found')
+        if domain is not None and thread.get('domain', 'news') != domain:
             raise HTTPException(404, 'Thread not found')
         thread['messages'] = conn.execute(
             'SELECT * FROM chat_messages WHERE thread_id=%s ORDER BY created_at,id',

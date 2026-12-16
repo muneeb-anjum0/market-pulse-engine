@@ -55,3 +55,30 @@ def test_built_border_contains_webgl2_and_persistent_canvas():
     html = BeautifulSoup(client.get('/').text, 'html.parser')
     bundle = client.get(html.select_one('script[type=module]')['src']).text
     assert 'webgl2' in bundle and 'electric-border__canvas' in bundle and 'webglcontextrestored' in bundle
+
+
+def test_domain_scoped_history_and_noninteractive_electric_border():
+    source = (ROOT / 'frontend/src/components/ChatDock.jsx').read_text()
+    border = (ROOT / 'frontend/src/components/ElectricBorder.jsx').read_text()
+    app = (ROOT / 'frontend/src/App.jsx').read_text()
+    vault = (ROOT / 'frontend/src/components/ThreadVaultModal.jsx').read_text()
+    migration = (ROOT / 'infra/sql/migrations/005_chat_thread_domains.sql').read_text()
+    routes = (ROOT / 'services/api/routes/threads.py').read_text()
+    assert 'interactive={false}' in source
+    assert 'interactive = false' in border
+    assert 'vantage_active_thread_' in app
+    assert 'payload: result, domain' in app
+    assert 'domain={domain}' in app
+    assert "'/api/threads?domain=' + domain" in vault
+    assert "ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT 'news'" in migration
+    assert "t.domain=%s" in routes
+    assert "Thread belongs to another domain" in routes
+
+
+def test_history_modal_is_opaque_and_suggestions_have_a_carousel():
+    css = (ROOT / 'frontend/src/theme.css').read_text()
+    hero = (ROOT / 'frontend/src/components/HeroEmptyState.jsx').read_text()
+    assert 'background: #fff; box-shadow: 0 24px 75px' in css
+    assert '#thread-vault::backdrop { backdrop-filter: none; }' in css
+    assert '.suggestion-track' in css and 'requestAnimationFrame(tick)' in hero
+    assert 'speed += (target() - speed)' in hero

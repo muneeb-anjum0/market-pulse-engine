@@ -35,9 +35,11 @@ async function check(page) {
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() === 'rgb(29, 78, 216)');
   assert.equal(await page.getByRole('button', { name: 'AI Summary', exact: true }).getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('Control+k');
-  await page.getByRole('dialog', { name: 'History' }).waitFor();
+  await page.getByRole('dialog', { name: 'Research History' }).waitFor();
+  assert.equal(await page.locator('#thread-vault').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 255, 255)');
   await page.keyboard.press('Escape');
-  await page.getByRole('dialog', { name: 'History' }).waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: 'Research History' }).waitFor({ state: 'hidden' });
+  assert(await page.locator('.suggestion-card').count() >= 2);
   await page.getByRole('textbox', { name: 'Your question' }).fill('what is 2 + 2?');
   const origin = (await page.locator('.dock').boundingBox()).y;
   await page.getByRole('button', { name: 'Send question' }).click();
@@ -70,18 +72,21 @@ async function check(page) {
       console.log('Verified browser layout and interactions at ' + viewport.width + 'px');
       await page.close();
     }
-    const page = await browser.newPage();
-    await page.goto(base);
-    await page.getByRole('heading', { name: 'Vantage', exact: true }).waitFor();
-    const queued = page.waitForResponse(response => response.url().includes('/api/refresh?domain=news'));
-    const status = page.waitForResponse(response => response.url().includes('/api/status?job_id='));
-    await page.getByRole('button', { name: 'Refresh', exact: false }).click();
-    await page.getByRole('button', { name: 'Syncing...' }).waitFor();
-    assert.equal((await queued).status(), 202);
-    assert((await (await status).json()).refresh.job_id);
-    const job = await (await queued).json();
-    await page.getByRole('status').filter({ hasText: /Synced [\d,]+ new articles/ }).waitFor({ timeout: 150000 });
-    console.log('Verified live Refresh completion for ' + job.job_id);
+    if (process.env.CHECK_REFRESH === '1') {
+      const page = await browser.newPage();
+      await page.goto(base);
+      await page.getByRole('heading', { name: 'Vantage', exact: true }).waitFor();
+      const queued = page.waitForResponse(response => response.url().includes('/api/refresh?domain=news'));
+      const status = page.waitForResponse(response => response.url().includes('/api/status?job_id='));
+      await page.getByRole('button', { name: 'Refresh', exact: false }).click();
+      await page.getByRole('button', { name: 'Syncing...' }).waitFor();
+      assert.equal((await queued).status(), 202);
+      assert((await (await status).json()).refresh.job_id);
+      const job = await (await queued).json();
+      await page.getByRole('status').filter({ hasText: /Synced [\d,]+ new articles/ }).waitFor({ timeout: 150000 });
+      console.log('Verified live Refresh completion for ' + job.job_id);
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

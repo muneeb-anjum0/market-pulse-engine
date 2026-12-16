@@ -76,12 +76,20 @@ def test_suggestions_cluster_metadata(monkeypatch):
            'peer_id':i*2+2,'peer_title':f'Peer reporting {i}','peer_source':'npr_world','peer_event_at':now,'peer_sentiment_label':'neutral','similarity':.85} for i in range(14)]
     monkeypatch.setattr(analytics, 'query', lambda *args: rows)
     payload=client.get('/suggestions').json()
-    assert len(payload['suggestions'])==12
+    assert len(payload['suggestions'])==5
     assert all('How are outlets covering' not in row['text'] and row['text'].endswith('?')
                for row in payload['suggestions'])
     assert all(row['source_count']==2 for row in payload['suggestions'])
     assert all(chr(0x2014) not in row['text'] for row in payload['suggestions'])
     assert payload['similarity_threshold']==.8
+    assert payload['max_prompts']==5
+
+
+def test_research_suggestions_are_natural_and_limited_to_five():
+    prompts = client.get('/api/suggestions?domain=research').json()['suggestions']
+    assert len(prompts) <= 5
+    assert prompts[0]['text'] == 'Do overhead extensions grow triceps more than pushdowns?'
+    assert all('How are outlets covering' not in row['text'] for row in prompts)
 
 
 def test_suggestions_empty_database(monkeypatch):
