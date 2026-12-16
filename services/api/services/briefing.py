@@ -44,20 +44,41 @@ def editorial_sections(articles):
     if not articles:
         return {'overview': [], 'in_depth': []}
     names = {feed['id']: feed['name'] for feed in get_feeds()}
-    articles = [dict(row, source_name=row.get('source_name') or names.get(row['source'], row['source'])) for row in articles]
+    research = articles[0].get('domain') == 'research'
+    articles = [dict(row, source_name=(
+        row.get('source_name') or
+        (f"{row['journal']} ({row['publication_year']})" if research and row.get('journal') and row.get('publication_year') else None) or
+        (row.get('journal') if research else None) or names.get(row['source'], row['source']))) for row in articles]
+
+    def without_embedded_source(detail, row):
+        labels = {row.get('source_name'), row.get('journal'), row.get('source')}
+        if row.get('journal'):
+            detail = re.sub(r'\s*' + re.escape(row['journal']) + r'(?:\s*\([^)]*\))*[.!?]*\s*$',
+                            '', detail, flags=re.I)
+        if row.get('journal') and row.get('publication_year'):
+            labels.add(f"{row['journal']} ({row['publication_year']})")
+        for label in sorted((label for label in labels if label), key=len, reverse=True):
+            detail = re.sub(r'\s*(?:[,;|]\s*)?' + re.escape(label) + r'\s*[.!?]*\s*$', '', detail, flags=re.I)
+        return detail.strip().rstrip('.!?')
+
     reported = []
     seen = set()
     for index, row in enumerate(articles):
-        detail = (row.get('summary') or row['title']).strip().rstrip('.!?')
+        detail = without_embedded_source((row.get('summary') or row['title']).strip(), row)
+        if not detail:
+            detail = row['title'].strip().rstrip('.!?')
         if detail.casefold() in seen:
             continue
         seen.add(detail.casefold())
         reported.append((index, detail))
     def cite_reports(reports):
-        prose = ' '.join(
-            f'{articles[index]["source_name"]} reported: {detail}. [S{index + 1}]'
-            for index, detail in reports
-        )
+        if research:
+            prose = ' '.join(f'{detail}. [S{index + 1}]' for index, detail in reports)
+        else:
+            prose = ' '.join(
+                f'{articles[index]["source_name"]} reported: {detail}. [S{index + 1}]'
+                for index, detail in reports
+            )
         return resolve_passage(prose, articles, link_names=False)
 
     overview = [resolve_passage(' '.join(f'{articles[index]["title"].rstrip(".!?")} [S{index + 1}].' for index, _ in reported[:4]), articles, link_names=False)]
@@ -65,6 +86,15 @@ def editorial_sections(articles):
     points = []
     title_only = {articles[index]['title'].strip().rstrip('.!?').casefold() for index, _ in reported[:4]}
     remaining = [(index, detail) for index, detail in chronological if detail.casefold() not in title_only]
+    if research:
+        points = []
+        findings, study_details = remaining[:2], remaining[2:4]
+        if findings:
+            points.append({'title': 'Key Findings', 'paragraphs': [cite_reports(findings)]})
+        if study_details:
+            points.append({'title': 'Study Details', 'paragraphs': [cite_reports(study_details)]})
+        return {'overview': overview, 'in_depth': points}
+
     topics = (
         ('Official Statements & Investigation', r'\b(?:police|investigation|inquiry|officials?|arrested|statement)\b'),
         ('Casualties & Emergency Response', r'\b(?:killed|injured|casualties|hospital|rescue|evacuated|wounded)\b'),

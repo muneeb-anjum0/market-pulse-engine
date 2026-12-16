@@ -82,3 +82,15 @@ def test_history_modal_is_opaque_and_suggestions_have_a_carousel():
     assert '#thread-vault::backdrop { backdrop-filter: none; }' in css
     assert '.suggestion-track' in css and 'requestAnimationFrame(tick)' in hero
     assert 'speed += (target() - speed)' in hero
+
+
+def test_electric_border_canvas_has_visible_overhang_space():
+    border_css = (ROOT / 'frontend/src/components/ElectricBorder.css').read_text()
+    css = (ROOT / 'frontend/src/theme.css').read_text()
+    dock = (ROOT / 'frontend/src/components/ChatDock.jsx').read_text()
+    assert 'overflow-x: clip' not in border_css
+    assert '.landing > .dock { width: min(calc(100% - 128px), 760px); }' in css
+    assert 'width: min(calc(100% - 128px), 778px)' in css
+    assert '.chat .dock' in css and 'overflow: visible' in css
+    assert 'body { overflow-x: clip; }' not in css
+    assert 'interactive={false}' in dock

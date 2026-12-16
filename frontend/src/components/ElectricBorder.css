@@ -1,7 +1,6 @@
 .electric-border {
   position: relative;
   isolation: isolate;
-  overflow-x: clip;
 }
 
 .electric-border__canvas {

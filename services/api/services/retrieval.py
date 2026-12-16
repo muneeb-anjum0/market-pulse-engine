@@ -90,8 +90,17 @@ def event_matches(question, row):
 
 
 def suggested_headline(question):
-    match = re.fullmatch(r"How are outlets covering\s+[\"“‘'](.+)[\"”’']\s*\??", question.strip(), re.I)
-    return match[1].strip() if match else None
+    patterns = (
+        r'What happened with\s+"(.+)"\?',
+        r'What are the key details behind\s+"(.+)"\?',
+        r'What led to this development:\s+"(.+)"\?',
+        r"How are outlets covering\s+[\"“‘'](.+)[\"”’']\s*\??",
+    )
+    for pattern in patterns:
+        match = re.fullmatch(pattern, question.strip(), re.I)
+        if match:
+            return match[1].strip()
+    return None
 
 
 def headline_anchors(headline):
@@ -144,7 +153,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     semantic_floor=float(os.getenv('SEARCH_MIN_SIMILARITY','0.35'))
     if headline and all(anchors):
         score_floor = min(score_floor, -1.5)
-    short_research = domain == 'research' and 2 <= len(re.findall(r'[^\W_]+', topic)) <= 4
+    short_research = domain == 'research' and 2 <= len(terms(topic)) <= 4
     def relevant(row):
         if domain == 'research' and any('triceps brachii' in group for group in groups):
             if re.search(r'\btriceps surae\b', row['title'], re.I) and not re.search(

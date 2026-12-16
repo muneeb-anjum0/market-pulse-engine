@@ -31,23 +31,12 @@ def story_question(headline, anchor):
     topic = re.sub(r'\s+-\s+(?:Reuters|AP News|BBC|CBC|Dawn)$', '', topic, flags=re.I)
     topic = re.sub(r',\s*sources? say$', '', topic, flags=re.I)
     short = topic if len(topic) <= 135 else topic[:135].rsplit(' ', 1)[0]
-    passive = re.match(r"^(.{3,100}?)\s+(sued|charged|arrested|accused|killed)\s+(by|over|in|of)\s+(.+)$", short, re.I)
-    if passive:
-        subject, action, relation, detail = passive.groups()
-        plural = ', ' in subject or ' and ' in subject.casefold()
-        return f"Why {'were' if plural else 'was'} {subject} {action} {relation} {detail}?"
-    incident = re.match(r'^(.{5,100}?\b(?:strike|attack|crash|fire|outage)\b.*?)\s+(?:kills?|injures?|leaves?|disrupts?)\b', short, re.I)
-    if incident:
-        return f"What happened in the {incident[1]}?"
-    planned = re.match(r'^(.{2,70}?) to (pay|launch|release|buy|sell|cut|raise|hold|meet) (.+)$', short)
-    if planned:
-        return f"Why is {planned[1]} set to {planned[2]} {planned[3]}?"
-    questions = (
-        'What are the key details of this story?',
-        'What is the latest on this development?',
-        'What led to this?',
+    styles = (
+        f'What happened with "{short}"?',
+        f'What are the key details behind "{short}"?',
+        f'What led to this development: "{short}"?',
     )
-    return f'{short}. {questions[anchor % len(questions)]}'
+    return styles[anchor % len(styles)]
 
 
 def cluster(edges, limit=12):

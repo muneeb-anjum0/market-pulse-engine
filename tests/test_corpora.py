@@ -138,3 +138,81 @@ def test_expansion_is_shared_with_external_providers():
     europe, alex = provider_queries('how do triceps grow')
     assert '"triceps brachii"' in europe and '"hypertrophy" OR "muscle growth"' in europe
     assert alex == 'triceps brachii hypertrophy'
+
+
+def test_creatine_question_reduces_to_core_research_terms():
+    from services.shared.query_terms import terms, research_groups, provider_queries
+    question = 'How much daily creatine supports strength and muscle growth?'
+    assert terms(question) == ['creatine', 'strength', 'muscle', 'growth']
+    groups = research_groups(question)
+    assert ('muscle',) in groups
+    europe, alex = provider_queries(question)
+    assert '"creatine"' in europe and '"strength"' in europe and '"muscle"' in europe
+    assert '"hypertrophy" OR "muscle growth"' in europe
+    assert 'much' not in europe and 'daily' not in europe and 'supports' not in europe
+    assert alex == 'creatine strength muscle hypertrophy'
+
+
+def test_creatine_question_returns_grounded_studies_and_summary(monkeypatch):
+    article = {'id': 22, 'domain': 'research', 'source': 'pubmed', 'publication_year': 2024,
+               'journal': 'Sports Nutrition Review', 'title': 'Creatine supplementation and strength gains',
+               'url': 'https://doi.org/10.1000/creatine', 'body': 'Creatine supplementation improved strength and muscle growth in a training study.',
+               'entities': [], 'sentiment_label': 'neutral', 'similarity': .8, 'rrf_score': .03,
+               'summary': 'Creatine improved strength and muscle growth during resistance training.'}
+    def candidates(query, topic, embedding, **kwargs):
+        assert kwargs['domain'] == 'research'
+        assert all(word in kwargs['lexical'] for word in ('creatine', 'strength', 'muscle', 'hypertrophy'))
+        return [article.copy()]
+    monkeypatch.setattr(retrieval, 'candidates', candidates)
+    monkeypatch.setattr(retrieval, 'scores', lambda query, pairs: ([-1.2], False))
+    monkeypatch.setattr(search, 'encode_query', lambda query: [0] * 768)
+    monkeypatch.setattr(search, 'augment', lambda query: {'added': 0, 'providers_available': 2})
+    monkeypatch.setattr(search_cache, 'get', lambda *args: None)
+    monkeypatch.setattr(search_cache, 'put', lambda *args: None)
+    monkeypatch.setattr(search, 'admission', lambda query, rows: ('/summary?ticket=creatine', None))
+    result = TestClient(app).get('/api/search', params={
+        'q': 'How much daily creatine supports strength and muscle growth?',
+        'domain': 'research', 'mode': 'summary',
+    }).json()
+    assert result['articles'][0]['title'] == article['title']
+    assert result['mode_used'] == 'summary'
+    assert 'No matching studies found yet.' not in str(result)
+
+
+def test_research_instant_brief_uses_study_headings_and_deduplicates_journal_tail():
+    from services.api.services.briefing import editorial_sections
+    row = {'id': 4, 'domain': 'research', 'source': 'openalex', 'journal': 'Stirling Online Research Repository',
+           'publication_year': 2020, 'title': 'Creatine and strength training outcomes',
+           'summary': 'Participants gained strength during training. Stirling Online Research Repository (University of Stirling) (2020).',
+           'url': 'https://example.com/study', 'sentiment_label': 'neutral', 'entities': []}
+    result = editorial_sections([row])
+    assert result['in_depth'][0]['title'] == 'Key Findings'
+    claim = result['in_depth'][0]['paragraphs'][0]['claim']
+    assert claim.count('Stirling Online Research Repository') == 1
+    assert 'What Happened' not in str(result)
+
+
+def test_research_summary_context_caps_studies_and_abstract_size(monkeypatch):
+    from services.api.services import synthesis
+    class Response:
+        def raise_for_status(self): return self
+        def json(self): return {'loaded': True, 'busy': False, 'batch_ready': True}
+    class Client:
+        def __init__(self, *args, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def get(self, *args, **kwargs): return Response()
+    monkeypatch.setattr(synthesis, 'prioritize', lambda: None)
+    monkeypatch.setattr(synthesis.httpx, 'Client', Client)
+    monkeypatch.setattr(synthesis, 'TICKETS', {})
+    rows = [{'id': index, 'domain': 'research', 'title': f'Study {index}', 'summary': 'Abstract ' * 1200,
+             'excerpt': 'Abstract ' * 2000, 'url': f'https://example.com/{index}', 'sentiment_label': 'neutral',
+             'source': 'openalex', 'entities': [], 'journal': 'Stirling Online Research Repository',
+             'publication_year': 2020} for index in range(1, 7)]
+    stream, note = synthesis.admission('creatine strength muscle growth', rows)
+    assert note is None
+    ticket = stream.split('ticket=')[1]
+    context = synthesis.consume(ticket)
+    assert len(context['articles']) == 4
+    assert all(len(row['excerpt']) <= 1200 for row in context['articles'])
+    assert context['articles'][0]['source_name'] == 'Stirling Online Research Repository (2020)'

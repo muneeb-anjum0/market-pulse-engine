@@ -1,6 +1,6 @@
 import re
 
-FILLER = set('a an the and or not how do does did when what where why is are can to of about news latest update updates compare show studies study research say with on vs versus than better tell me behind recent reported happened'.split())
+FILLER = set('a an the and or not how much daily do does did when what where why is are can to of about news latest update updates compare show studies study research say with on vs versus than better tell me behind recent reported happened supports support'.split())
 
 RESEARCH_TERMS = {
     'grow': ('hypertrophy', 'muscle growth'),
@@ -22,8 +22,6 @@ def terms(text):
 
 def research_groups(text):
     words = terms(text)
-    if 'muscle' in words and any(ALIASES.get(word, word) == 'grow' for word in words):
-        words.remove('muscle')
     return list(dict.fromkeys(RESEARCH_TERMS.get(ALIASES.get(word, word), (word,)) for word in words))
 
 

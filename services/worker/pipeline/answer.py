@@ -3,7 +3,7 @@ import json
 import re
 from services.shared.visuals import plan_visuals
 from services.shared.evidence import consensus_evidence, unique_articles, tokens, publisher
-from services.worker.pipeline.grounding import resolve_passage, plain, source_name, UnknownCitation, is_refusal, aliases
+from services.worker.pipeline.grounding import resolve_passage, plain, source_name, UnknownCitation, is_refusal, aliases, match_reference
 
 
 def sources(rows):
@@ -147,7 +147,20 @@ def format_answer(text, rows, *, require_generated=False):
             line+=' '+''.join('[S'+str(index+1)+']' for index in indices)
         overview.append(line)
     if not overview and require_generated:
-        raise ValueError("Summary omitted the Overview")
+        for index, row in enumerate(rows):
+            excerpt = plain(row.get('excerpt') or row.get('summary') or row['title'])
+            for sentence in re.split(r'(?<=[.!?])\s+', excerpt):
+                sentence = sentence.strip()
+                if len(tokens(sentence)) < 6:
+                    continue
+                line = grounded_prose(sentence, rows)
+                if line:
+                    overview.append(line + f' [S{index + 1}]')
+                    break
+            if overview:
+                break
+        if not overview:
+            raise ValueError("Summary omitted the Overview")
     if not overview:
         # Preserve actual source facts if the model omits a usable Overview.
         pieces=[]
@@ -228,6 +241,23 @@ def format_answer(text, rows, *, require_generated=False):
             unique_depth.append(paragraph)
             used_leads.add(paragraph['lead'])
     depth = unique_depth[:4]
+    if require_generated and not depth:
+        for index, row in enumerate(rows):
+            excerpt = plain(row.get('excerpt') or row.get('summary') or '')
+            for sentence in re.split(r'(?<=[.!?])\s+', excerpt):
+                sentence = sentence.strip()
+                if len(tokens(sentence)) < 6:
+                    continue
+                grounded = grounded_prose(sentence, rows)
+                if not grounded:
+                    continue
+                paragraph = resolve_passage(grounded + f' [S{index + 1}]', rows, link_names=False)
+                if paragraph and paragraph['citations'] and distinct_prose(paragraph, seen):
+                    paragraph['lead'] = 'Key Findings'
+                    depth.append(paragraph)
+                    break
+            if depth:
+                break
     if require_generated and (not depth or not any(p['prose'] for p in result[0]['paragraphs'])):
         raise ValueError(f"Summary omitted distinct analysis ({len(sections['depth'])} lines, {len(blocks)} topic blocks)")
     result.insert(1, {'title': 'In-Depth', 'paragraphs': depth})
@@ -270,14 +300,16 @@ def format_generated_json(text, rows):
             if marker:
                 markers.append(f'[{marker[1].upper()}]')
                 continue
-            matches = [index for index, row in enumerate(rows, 1)
-                       if value.casefold().strip() in {alias.casefold() for alias in aliases(row)}
-                       or value == row['url']]
+            matches = [index + 1 for index in match_reference(value, rows)]
+            if value in {row['url'] for row in rows}:
+                matches = [index + 1 for index, row in enumerate(rows) if value == row['url']]
             if not matches:
                 raise UnknownCitation('Unknown cited outlet')
             markers.extend(f'[S{index}]' for index in matches[:1])
         heading = clean_model_prose(point['heading'])
         body = clean_model_prose(point['body'])
         if heading and body:
-            lines.extend(['### ' + heading, body + ' ' + ''.join(markers)])
+            existing = set(re.findall(r'\[S\d+\]', body, re.I))
+            markers = [marker for marker in dict.fromkeys(markers) if marker not in existing]
+            lines.extend(['### ' + heading, body + (' ' + ''.join(markers) if markers else '')])
     return format_answer('\n'.join(lines), rows, require_generated=True)

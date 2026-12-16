@@ -1,6 +1,6 @@
 import pytest
 from services.shared.evidence import consensus_evidence, unique_articles
-from services.worker.pipeline.answer import format_answer
+from services.worker.pipeline.answer import format_answer, format_generated_json
 
 
 def article(index,source,title,score=4,summary=None,url=None):
@@ -58,6 +58,38 @@ def test_matching_words_do_not_corroborate_a_different_named_location():
     a['entities']=[{'text':'Pakistan','label':'LOC'}]
     b['entities']=[{'text':'India','label':'LOC'}]
     assert consensus_evidence([a,b])==[]
+
+
+def test_generated_summary_accepts_long_repository_citations():
+    row = {
+        'id': 1, 'source': 'openalex', 'source_name': 'Stirling Online Research Repository (University of Stirling) (2020)',
+        'aliases': ['Stirling Online Research Repository (University of Stirling) (2020)'],
+        'journal': 'Stirling Online Research Repository', 'publication_year': 2020,
+        'title': 'Creatine improves strength during resistance training',
+        'summary': 'Participants taking creatine gained 5% greater strength during resistance training.',
+        'excerpt': 'Participants taking creatine gained 5% greater strength during resistance training.',
+        'url': 'https://example.com/study', 'sentiment_label': 'neutral', 'entities': [],
+    }
+    output = ('{"overview":"Participants taking creatine gained 5% greater strength during resistance training [S1].",'
+              '"in_depth":[{"heading":"Key Findings",'
+              '"body":"The study reported a 5% greater strength gain among participants taking creatine [S1].",'
+              '"sources":["Stirling Online Research Repository"]}]}')
+    result = format_generated_json(output, [row])
+    assert result['sections'][0]['paragraphs'][0]['citations'][0]['url'] == row['url']
+    assert result['in_depth'][0]['citations'][0]['source'] == row['source_name']
+
+
+def test_vague_model_overview_uses_grounded_abstract_instead_of_falling_back():
+    row = article(1, 'pubmed', 'Creatine supplementation and muscle strength')
+    row.update(domain='research', source_name='Sports Nutrition Journal (2024)',
+               journal='Sports Nutrition Journal', publication_year=2024,
+               excerpt='Creatine supplementation improved strength in resistance-trained adults. The review also examined changes in lean muscle mass across the training period.',
+               summary='Creatine supplementation improved strength in resistance-trained adults.')
+    result = format_generated_json(
+        '{"overview":"The evidence has several important implications for readers.","in_depth":[]}', [row]
+    )
+    assert result['overview'][0]['prose'].startswith('Creatine supplementation improved strength')
+    assert result['in_depth'][0]['lead'] == 'Key Findings'
 
 
 def test_disputed_counts_are_excluded_even_when_each_has_multiple_sources():

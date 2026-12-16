@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 
 const base = process.env.LIVE_API_URL || 'http://127.0.0.1:8000';
 
-async function check(page) {
+async function check(page, viewport) {
   const failures = [];
   page.on('pageerror', error => failures.push(error.message));
   // Keep the live search and history reads while leaving the database untouched.
@@ -48,6 +48,9 @@ async function check(page) {
   await page.waitForFunction(start => document.querySelector('.dock').getBoundingClientRect().top > start + 20, origin);
   await page.getByText('Vantage Research covers published studies and clearly identified preprints.').waitFor();
   assert.equal(await page.locator('.source-links a').count(), 0);
+  const canvas = await page.locator('.electric-border__canvas').boundingBox();
+  assert(canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= viewport.width && canvas.y + canvas.height <= viewport.height,
+    'ElectricBorder canvas should keep its full 64px drawing margin inside the viewport');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.getByRole('button', { name: '+ New Chat', exact: true }).click();
   await page.getByRole('button', { name: 'News', exact: true }).click();
@@ -68,7 +71,7 @@ async function check(page) {
   try {
     for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
       const page = await browser.newPage({ viewport });
-      await check(page);
+      await check(page, viewport);
       console.log('Verified browser layout and interactions at ' + viewport.width + 'px');
       await page.close();
     }

@@ -18,7 +18,16 @@ def source_name(article):
 
 def aliases(article):
     values={source_name(article),*(article.get('aliases') or [])}
+    if article.get('journal'):
+        values.add(article['journal'])
+        if article.get('publication_year'):
+            values.add(f"{article['journal']} ({article['publication_year']})")
     return {plain(value) for value in values if len(plain(value))>=3}
+
+
+def reference_key(value):
+    value = re.sub(r'\s*\([^)]*\)', ' ', plain(value))
+    return ' '.join(re.findall(r'[a-z0-9]+', value.casefold()))
 
 
 def match_reference(label, articles):
@@ -26,6 +35,22 @@ def match_reference(label, articles):
     exact=[index for index,article in enumerate(articles)
            if normalized in {value.casefold() for value in aliases(article)}]
     if exact:return exact[:1]
+    key = reference_key(label)
+    if key:
+        normalized_aliases = [
+            (index, reference_key(alias))
+            for index, article in enumerate(articles) for alias in aliases(article)
+        ]
+        exact = [index for index, alias in normalized_aliases if alias == key]
+        if exact:
+            return list(dict.fromkeys(exact))[:1]
+        matches = [(SequenceMatcher(None, key, alias).ratio(), index)
+                   for index, alias in normalized_aliases if len(alias) >= 8]
+        if matches:
+            best = max(score for score, _ in matches)
+            winners = list(dict.fromkeys(index for score, index in matches if score >= max(.82, best - .02)))
+            if best >= .82 and len(winners) == 1:
+                return winners
     scores=[SequenceMatcher(None,normalized,plain(article['title']).casefold()).ratio() for article in articles]
     if scores and max(scores)>=.58:return [scores.index(max(scores))]
     return []

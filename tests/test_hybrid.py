@@ -181,7 +181,13 @@ def test_headline_suggestion_matches_currency_and_entity_across_phrasing():
     assert not matches_headline({'title': 'Pension payments to increase to Rs18,000'}, anchors)
 
 
-@pytest.mark.parametrize('headline', ["How are outlets covering 'BISP payments rise'?", 'How are outlets covering “BISP payments rise”?'])
+@pytest.mark.parametrize('headline', [
+    "How are outlets covering 'BISP payments rise'?",
+    'How are outlets covering “BISP payments rise”?',
+    'What happened with "BISP payments rise"?',
+    'What are the key details behind "BISP payments rise"?',
+    'What led to this development: "BISP payments rise"?',
+])
 def test_wrapped_headline_quote_variants(headline):
     from services.api.services.retrieval import suggested_headline
     assert suggested_headline(headline) == 'BISP payments rise'
@@ -196,7 +202,14 @@ def test_bisp_update_uses_payment_context_without_losing_acronym(monkeypatch):
     assert retrieve(None, lambda text: text, 'BISP update')[0] == []
 
 
-def test_story_questions_rephrase_incidents_and_lawsuits():
+@pytest.mark.parametrize('headline', [
+    'Google to pay $1 billion, let schools opt out of AI mode in FTC settlement',
+    'Anthropic, OpenAI, Meta, SpaceX, Alphabet sued by four states over safety concerns',
+])
+def test_suggested_questions_preserve_the_indexed_headline(headline):
     from services.api.services.storylines import story_question
-    assert story_question('Israeli strike in Syria kills 2 Nepalese UN personnel', 1) == 'What happened in the Israeli strike in Syria?'
-    assert story_question('OpenAI and Meta sued by four states over safety concerns', 1) == 'Why were OpenAI and Meta sued by four states over safety concerns?'
+    from services.api.services.retrieval import suggested_headline
+    for anchor in range(3):
+        question = story_question(headline, anchor)
+        assert headline in question
+        assert suggested_headline(question) == headline

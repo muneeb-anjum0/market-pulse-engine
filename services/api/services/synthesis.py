@@ -28,7 +28,7 @@ def prioritize():
 def admission(text,articles):
     prioritize()
     base=os.getenv('WORKER_URL','http://gpu-worker:8001')
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 45
     try:
         with httpx.Client(timeout=3) as client:
             state = client.get(base + '/status').raise_for_status().json()
@@ -39,11 +39,11 @@ def admission(text,articles):
                     return None, 'Local synthesis is unavailable. Showing Instant Brief.'
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return None, 'Local synthesis did not become ready within 30 seconds. Showing Instant Brief.'
+                    return None, 'Local synthesis did not become ready within 45 seconds. Showing Instant Brief.'
                 time.sleep(min(0.25, remaining))
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return None, 'Local synthesis did not become ready within 30 seconds. Showing Instant Brief.'
+                    return None, 'Local synthesis did not become ready within 45 seconds. Showing Instant Brief.'
                 state = client.get(base + '/status', timeout=min(3, remaining)).raise_for_status().json()
             while state.get('busy') or not state.get('batch_ready'):
                 remaining = deadline - time.monotonic()
@@ -65,16 +65,22 @@ def admission(text,articles):
         catalog={feed['id']:feed for feed in get_feeds()}
         regions={'dawn':'Pakistan','dawn_sport':'Pakistan','geo_news':'Pakistan','express_tribune':'Pakistan','the_news':'Pakistan','business_recorder':'Pakistan','bbc_world':'United Kingdom','bbc_sport':'United Kingdom','npr_world':'United States','nyt_world':'United States','jerusalem_post':'Israel','al_jazeera':'Qatar / international','middle_east_eye':'United Kingdom / Middle East','middle_east_monitor':'United Kingdom / Middle East'}
         contexts=[]
-        for row in articles:
+        source_articles = articles[:4] if articles and articles[0].get('domain') == 'research' else articles
+        for row in source_articles:
             feed=catalog.get(row['source'],{})
             journal = row.get('journal')
             citation = f"{journal} ({row['publication_year']})" if journal and row.get('publication_year') else journal
+            excerpt = ' '.join(str(row.get('excerpt') or row['summary']).split())[:1200]
+            aliases = {feed.get('name', row['source']), feed.get('short_name', row['source'])}
+            if journal:
+                aliases.add(journal)
+                aliases.add(citation)
             contexts.append({**{key:row[key] for key in ('id','title','summary','url','sentiment_label','source','entities')},
-                             'excerpt':row.get('excerpt', row['summary']),
+                             'excerpt':excerpt,
                              'published_at':row.get('published_at'), 'sentiment_score':row.get('sentiment_score'),
                              'source_name':citation or feed.get('name',row['source']),
                              **{key:row.get(key) for key in ('domain','authors','publication_year','study_type','journal','doi')},
-                             'aliases':list({feed.get('name',row['source']),feed.get('short_name',row['source'])}),
+                             'aliases':sorted(aliases),
                              'region':regions.get(row['source'],'International / industry')})
         TICKETS[token]={'query':text,'articles':contexts,'expires':now+90}
     return '/summary?ticket='+token,None
@@ -90,7 +96,7 @@ async def proxy(item):
     def fallback(note):
         return 'data: '+json.dumps({'event':'fallback','note':note})+'\n\n'
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(240,connect=5)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(240, connect=5, write=45)) as client:
             async with client.stream('POST',os.getenv('WORKER_URL','http://gpu-worker:8001')+'/synthesize',
                 headers={'x-worker-token':os.environ['SYNTHESIS_TOKEN']},
                 json={key:item[key] for key in ('query','articles')}) as response:
