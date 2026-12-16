@@ -18,7 +18,7 @@ SCORING_CONTEXT = threading.local()
 @lru_cache(maxsize=1)
 def worker_client():
     import httpx
-    return httpx.Client(timeout=httpx.Timeout(8.0, connect=2.0))
+    return httpx.Client(timeout=httpx.Timeout(14.0, connect=2.0))
 
 
 def fuse(vector_rows, lexical_rows, k=60):
@@ -33,31 +33,18 @@ def fuse(vector_rows, lexical_rows, k=60):
     return sorted(merged.values(), key=lambda row: (-row['rrf_score'], row['id']))
 
 
-FIELDS = "a.id,a.title,a.published_at::text AS published_at,e.sentiment_score,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
+FIELDS = "a.id,a.domain,a.authors,a.publication_year,a.study_type,a.journal,a.doi,a.title,a.published_at::text AS published_at,e.sentiment_score,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
 
 
-def candidates(query, text, vector, *, lexical=None, limit=12):
-    vector_rows = query('SELECT '+FIELDS+''' FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id
-        ORDER BY e.embedding <=> %s::vector LIMIT 30''',
-        (str(vector), str(vector)))
-    # Exact BM25 term frequency comes from tsvector positions; GIN constrains
-    # web-search matches and each query-term document-frequency count.
-    lexical_rows = query('''WITH corpus AS (
-        SELECT count(*)::float AS n, greatest(avg(search_length),1)::float AS avgdl FROM raw_articles
-      ), terms AS (
-        SELECT unnest(tsvector_to_array(to_tsvector('english',%s))) AS term
-      ), frequencies AS (
-        SELECT term,(SELECT count(*)::float FROM raw_articles
-          WHERE search_tsv @@ to_tsquery('simple',quote_literal(term))) AS df FROM terms
-      ) SELECT '''+FIELDS+''',bm.score AS lexical_score
-      FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id CROSS JOIN corpus
-      CROSS JOIN LATERAL (
-        SELECT sum(ln(1+(corpus.n-f.df+0.5)/(f.df+0.5)) *
-          (cardinality(t.positions)*2.2)/(cardinality(t.positions)+1.2*(0.25+0.75*a.search_length/corpus.avgdl))) AS score
-        FROM unnest(a.search_tsv) t JOIN frequencies f ON f.term=t.lexeme
-      ) bm WHERE a.search_tsv @@ websearch_to_tsquery('english',%s)
-      ORDER BY bm.score DESC NULLS LAST,a.id LIMIT 30''',
-      (text, str(vector), lexical or text))
+def candidates(query, text, vector, *, lexical=None, limit=12, domain='news'):
+    vector_rows = query('SELECT '+FIELDS+""" FROM raw_articles a
+        JOIN enriched_insights e ON e.article_id=a.id WHERE a.domain=%s
+        ORDER BY e.embedding <=> %s::vector LIMIT 30""" , (str(vector), domain, str(vector)))
+    lexical_rows = query("""WITH phrase AS (SELECT websearch_to_tsquery('english',%s) AS terms)
+        SELECT """+FIELDS+""",ts_rank_cd(a.search_tsv, phrase.terms) AS lexical_score
+        FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id CROSS JOIN phrase
+        WHERE a.domain=%s AND a.search_tsv @@ phrase.terms
+        ORDER BY lexical_score DESC,a.id LIMIT 30""", (lexical or text, str(vector), domain))
     return fuse(vector_rows, lexical_rows)[:limit]
 
 
@@ -121,18 +108,23 @@ def matches_headline(row, anchors):
     return acronyms <= words and (not amounts or bool(amounts & values))
 
 
-def retrieve(query, encoder, text, sentiment=None, limit=10):
+def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     start = time.perf_counter()
     headline = suggested_headline(text)
-    topic = headline or text
+    topic = headline or re.sub(r"^(?:what happened with|latest news on|tell me about|do studies show)\s+", "", text, flags=re.I).strip(" ?") or text
+    scope = {} if domain == "news" else {"domain": domain}
     anchors = headline_anchors(topic)
     entity_query = ' '.join(sorted(anchors[0]))
     vector = encoder(topic)
-    if headline or anchors[0]:
-        rows = candidates(query, topic, vector, lexical=entity_query or None, limit=60)
+    if domain == 'research':
+        words = re.findall(r'[^\W_]+', topic)
+        lexical = ' OR '.join(word for word in words if len(word) > 3 and word.casefold() not in {'than', 'better', 'show', 'does', 'about', 'what'})
+        rows = candidates(query, topic, vector, lexical=lexical, **scope)
+    elif headline or anchors[0]:
+        rows = candidates(query, topic, vector, lexical=entity_query or None, limit=60, **scope)
         rows = [row for row in rows if matches_headline(row, anchors)][:12]
     else:
-        rows = candidates(query, topic, vector)
+        rows = candidates(query, topic, vector, **scope)
     candidate_count=len(rows)
     retrieved = time.perf_counter()
     if rows:
@@ -149,12 +141,15 @@ def retrieve(query, encoder, text, sentiment=None, limit=10):
         score_floor = min(score_floor, -1.5)
     rows=[row for row in rows if math.isfinite(row['rerank_score'])
           and row['rerank_score']>=score_floor and float(row.get('similarity') or 0)>=semantic_floor]
-    rows = [row for row in rows if event_matches(topic, row)]
+    rows = [row for row in rows if domain == "research" or event_matches(topic, row)]
     eligible_count=len(rows)
     if sentiment is not None:
         rows=[row for row in rows if row['sentiment_label']==sentiment]
     finished = time.perf_counter()
     for row in rows:
+        if domain == 'research':
+            journal = row.get('journal') or row['source']
+            row['source_name'] = journal + (f" ({row['publication_year']})" if row.get('publication_year') else '')
         row['entities'] = clean_entities(row.get('entities', []))
     return [format_article(row) for row in rows[:limit]], {
         'retrieval_ms':round((retrieved-start)*1000,2),

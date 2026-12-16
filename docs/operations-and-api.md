@@ -296,3 +296,22 @@ Use the GPU overlay for CUDA deployments. The primary generated mode is summary,
 with synthesis and ai_brief retained as aliases. Worker /status reports loaded,
 startup_complete and model_devices. The observed uncached reranker median is
 about 81 ms. Qwen uses automatic GPU and RAM placement and stays resident.
+
+### News and Research API
+
+`GET /api/search` and the existing `GET /search` accept `domain=news|research`
+(default `news`) and `mode=instant|summary`. Each hit includes its domain.
+Research hits also carry authors, journal, year, study type, and DOI when supplied
+by the provider. Preprints belong to Research and should be labeled as such.
+Use `out_of_scope` and `message` for abstentions and empty results, and follow
+`stream_url` once when AI Summary is available.
+
+`POST /api/refresh?domain=all` queues work and returns HTTP 202 and a `job_id`.
+Pass the ID to `GET /api/status?job_id=...` to follow ingestion and embedding.
+`GET /api/status` and `GET /api/telemetry` expose stored counts, searchable counts,
+and the last completed scrape time. The legacy UI continues to use News.
+
+The scraper polls News on the normal interval and Research hourly. Research uses
+Europe PMC, PubMed, OpenAlex, and arXiv. Sparse Research queries send the topic to
+Europe PMC and OpenAlex, embed available abstracts locally, and rank them with
+the same relevance checks as stored studies. Provider outages can limit recall.

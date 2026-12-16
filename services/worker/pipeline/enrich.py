@@ -1,3 +1,4 @@
+from services.shared.corpus import revisions
 import logging
 import os
 import signal
@@ -71,6 +72,10 @@ def run():
     cuda_available = os.getenv('CUDA_AVAILABLE', 'auto').lower() != 'false' and torch.cuda.is_available()
     lease_key = 'gpu:lease:' + str(torch.cuda.get_device_properties(0).uuid if cuda_available else socket.gethostname())
     cuda_active = claim_gpu_lease(redis, identifier, lease_key, cuda_available)
+    if cuda_available and os.getenv('CUDA_AVAILABLE', '').lower() == 'true':
+        deadline = time.monotonic() + 16
+        while not cuda_active and time.monotonic() < deadline and not STOP.wait(0.5):
+            cuda_active = claim_gpu_lease(redis, identifier, lease_key, cuda_available)
     device = 'cuda:0' if cuda_active else 'cpu'
     dtype = torch.float16 if cuda_active else torch.float32
     if cuda_active:
@@ -183,11 +188,11 @@ def run():
             next_rows, next_future, next_size = acquire_next()
             start = time.perf_counter()
             try:
+                while not STOP.is_set() and (redis.exists('gpu:interactive_priority') or (cuda_active and (snapshot().get('temp_c', 0) >= MAX_TEMP_C or snapshot().get('vram_used_mb', 0) >= MAX_VRAM_MB - 350))):
+                    STOP.wait(0.2)
+                if STOP.is_set():
+                    break
                 with GPU_LOCK, torch.inference_mode():
-                    while not STOP.is_set() and (redis.exists('gpu:interactive_priority') or (cuda_active and (snapshot().get('temp_c', 0) >= MAX_TEMP_C or snapshot().get('vram_used_mb', 0) >= MAX_VRAM_MB - 350))):
-                        STOP.wait(0.2)
-                    if STOP.is_set():
-                        break
                     precision = torch.autocast('cuda', dtype=torch.float16) if cuda_active else nullcontext()
                     with precision:
                         vectors = embedder.encode(
@@ -213,6 +218,10 @@ def run():
                             "UPDATE raw_articles SET status='done',error_message=NULL,claimed_at=NULL WHERE id=%s",
                             (row['id'],),
                         )
+                try:
+                    redis.mset(revisions({row.get('domain', 'news') for row in rows}))
+                except Exception:
+                    log.exception('Could not invalidate search cache')
                 window.append((len(rows), elapsed_ms))
                 docs_per_sec = sum(count for count, _ in window) * 1000 / sum(ms for _, ms in window)
                 redis.hset('telemetry:gpu_worker', mapping={

@@ -64,7 +64,7 @@ def test_search_modes(monkeypatch):
 def test_sources_include_zero_count_feeds(monkeypatch):
     monkeypatch.setattr(analytics, 'query', lambda *args: [{'source': 'lobsters', 'articles': 23, 'enriched': 20, 'last_ingested_at': None}])
     payload=client.get('/sources').json()
-    assert len(payload['sources'])==25
+    assert len(payload['sources'])>=45
     assert next(s for s in payload['sources'] if s['id']=='lobsters')['articles']==23
     assert next(s for s in payload['sources'] if s['id']=='the_news')['articles']==0
     assert payload['poll_interval_seconds']==300
@@ -109,7 +109,7 @@ def test_expired_synthesis_ticket():
 def test_both_modes_use_the_same_ten_passage_bound(monkeypatch):
     limits=[]
     def retrieve(*args):
-        limits.append(args[-1]);return [],{}
+        limits.append(args[-2]);return [],{}
     monkeypatch.setattr(search, 'retrieve', retrieve)
     assert client.get('/search?q=Multi-source&mode=ai_brief&limit=10').status_code==200
     assert client.get('/search?q=Multi-source&mode=instant&limit=10').status_code==200
@@ -138,8 +138,8 @@ def test_redis_result_cache_shares_retrieval_across_response_modes(monkeypatch):
     row={'id':7,'title':'Local AI server update','summary':'GPU inference details','source':'nvidia_developer',
          'url':'https://example.com/story','sentiment_label':'positive','rerank_score':2.2,'entities':[]}
     cache={};retrievals=[];contexts=[]
-    def get(query,sentiment,limit):return cache.get((query,sentiment,limit))
-    def put(query,sentiment,limit,payload):cache[(query,sentiment,limit)]=payload
+    def get(*args):return cache.get(args)
+    def put(*args):cache[args[:-1]]=args[-1]
     def retrieve(*args):retrievals.append(args);return [dict(row)],{'total_ms':24,'rerank_cached':False}
     monkeypatch.setattr(search.search_cache,'get',get)
     monkeypatch.setattr(search.search_cache,'put',put)

@@ -56,7 +56,7 @@ def prepare():
 def score(query, passages):
     if MODEL is None:
         return None
-    if not GPU_LOCK.acquire(timeout=2):
+    if not GPU_LOCK.acquire(timeout=8):
         return None
     try:
         import torch
@@ -67,6 +67,7 @@ def score(query, passages):
                 batch_size=min(12, len(passages)),
                 show_progress_bar=False,
                 convert_to_numpy=True,
+                activation_fct=torch.nn.Identity(),
             )
         return {
             'scores': [float(value) for value in values],

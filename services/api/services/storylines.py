@@ -11,7 +11,7 @@ SQL = """WITH recent AS MATERIALIZED (
  SELECT a.id,a.title,a.source,COALESCE(a.published_at,a.scraped_at) AS event_at,
         e.sentiment_label,e.embedding
  FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id
- WHERE COALESCE(a.published_at,a.scraped_at)>=NOW()-INTERVAL '12 hours'
+ WHERE a.domain='news' AND COALESCE(a.published_at,a.scraped_at)>=NOW()-INTERVAL '12 hours'
    AND COALESCE(a.published_at,a.scraped_at)<=NOW()+INTERVAL '10 minutes'
  ORDER BY event_at DESC,a.id DESC LIMIT 1200
 ) SELECT a.id,a.title,a.source,a.event_at,a.sentiment_label,

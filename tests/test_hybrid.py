@@ -167,7 +167,7 @@ def test_candidate_sql_never_restricts_sentiment():
     assert retrieval.candidates(query,'topic',[0.0]*768)==[]
     assert len(calls)==2
     assert all('e.sentiment_label=%s' not in sql for sql,_ in calls)
-    assert [len(params) for _,params in calls]==[2,3]
+    assert [len(params) for _,params in calls]==[3,3]
 
 
 def test_headline_suggestion_matches_currency_and_entity_across_phrasing():

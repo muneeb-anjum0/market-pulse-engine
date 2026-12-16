@@ -63,3 +63,11 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_chat_threads_recent ON chat_threads(pinned DESC, updated_at DESC);
+ALTER TABLE raw_articles
+    ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT 'news' CHECK (domain IN ('news', 'research')),
+    ADD COLUMN IF NOT EXISTS authors TEXT,
+    ADD COLUMN IF NOT EXISTS publication_year INT,
+    ADD COLUMN IF NOT EXISTS study_type TEXT,
+    ADD COLUMN IF NOT EXISTS journal TEXT,
+    ADD COLUMN IF NOT EXISTS doi TEXT;
+CREATE INDEX IF NOT EXISTS idx_raw_domain ON raw_articles(domain, id);

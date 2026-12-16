@@ -26,7 +26,7 @@ def entities(limit: int = Query(20, ge=1, le=100), hours: int = Query(24, ge=1, 
 def sources():
     counts = {row['source']: row for row in query(
         'SELECT a.source,count(*) AS articles,count(e.article_id) AS enriched,max(a.scraped_at) AS last_ingested_at '
-        'FROM raw_articles a LEFT JOIN enriched_insights e ON a.id=e.article_id GROUP BY a.source'
+        'FROM raw_articles a LEFT JOIN enriched_insights e ON a.id=e.article_id WHERE a.domain=\'news\' GROUP BY a.source'
     )}
     return {
         'poll_interval_seconds': int(os.getenv('SCRAPE_INTERVAL_SECONDS', '300')),
@@ -34,7 +34,7 @@ def sources():
             {**feed, 'articles': counts.get(feed['id'], {}).get('articles', 0),
              'enriched': counts.get(feed['id'], {}).get('enriched', 0),
              'last_ingested_at': counts.get(feed['id'], {}).get('last_ingested_at')}
-            for feed in get_feeds()
+            for feed in get_feeds() if feed.get('domain', 'news') == 'news'
         ],
     }
 

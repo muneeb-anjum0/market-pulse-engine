@@ -1,3 +1,4 @@
+from typing import Literal
 """Private, on-demand NF4 Qwen service sharing CUDA with batch enrichment."""
 import gc
 import logging
@@ -111,6 +112,12 @@ from services.worker.governor import MAX_TEMP_C
 
 
 class Article(BaseModel):
+    domain: Literal['news', 'research'] | None = None
+    authors: str | None = None
+    publication_year: int | None = None
+    study_type: str | None = None
+    journal: str | None = None
+    doi: str | None = None
     published_at: str | None = None
     sentiment_score: float | None = None
     id:int
@@ -245,21 +252,26 @@ class EmbedRequest(BaseModel):
     text: str = Field(min_length=1, max_length=12000)
 
 
+def prioritize_interactive():
+    try:
+        from redis import Redis
+        with Redis.from_url(os.environ['REDIS_URL'], socket_timeout=0.5) as redis:
+            redis.set('gpu:interactive_priority', os.getenv('WORKER_ID', 'worker'), px=3000)
+    except Exception:
+        pass
+
+
 @app.post('/embed')
 def embed(request: EmbedRequest, x_worker_token: str = Header(default='')):
     authorize(x_worker_token)
     from services.worker.models import registry
     if registry.EMBEDDER is None:
         raise HTTPException(503, 'Embedding model is warming up')
-    if not GPU_LOCK.acquire(timeout=2):
+    prioritize_interactive()
+    if not GPU_LOCK.acquire(timeout=8):
         raise HTTPException(503, 'Inference worker is busy')
     try:
         import torch
-        try:
-            from redis import Redis
-            Redis.from_url(os.environ['REDIS_URL']).set('gpu:interactive_priority', os.getenv('WORKER_ID', 'worker'), px=1500)
-        except Exception:
-            pass
         with torch.inference_mode():
             vector = registry.EMBEDDER.encode(
                 [request.text], normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False
@@ -314,6 +326,7 @@ def rerank(request:RerankRequest,x_worker_token:str=Header(default='')):
     if reranking.MODEL is None:
         threading.Thread(target=reranking.prepare, daemon=True).start()
         raise HTTPException(503, 'Reranker is warming up')
+    prioritize_interactive()
     result=reranking.score(request.query,request.passages)
     if result is None:raise HTTPException(503, 'Inference worker is busy')
     return result

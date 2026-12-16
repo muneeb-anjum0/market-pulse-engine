@@ -1,0 +1,106 @@
+from fastapi.testclient import TestClient
+import pytest
+
+from services.api.main import app
+from services.api.routes import corpus, search
+from services.api.services import research, retrieval, search_cache
+from services.scraper.research import abstract_text, europe_pmc, openalex
+from services.worker.pipeline.prompting import messages
+
+
+@pytest.mark.parametrize('question', ['what is 2 + 2?', 'calculate 15% of 400', 'write python code', 'hello', 'recipe for soup'])
+def test_intent_gate_skips_retrieval(monkeypatch, question):
+    monkeypatch.setattr(search, 'retrieve', lambda *args: pytest.fail('Unexpected retrieval'))
+    response = TestClient(app).get('/api/search', params={'q': question}).json()
+    assert response['out_of_scope'] and response['articles'] == []
+
+
+@pytest.mark.parametrize('domain', ['news', 'research'])
+def test_both_rankers_are_scoped(domain):
+    def query(sql, args):
+        assert 'WHERE a.domain=%s' in sql
+        assert domain in args
+        return []
+    assert retrieval.candidates(query, 'triceps training', [0.0] * 768, domain=domain) == []
+
+
+def test_live_research_retry(monkeypatch):
+    attempts = []
+    stored = []
+    article = {'id': 1, 'domain': 'research', 'title': 'Triceps training', 'url': 'https://doi.org/10.1000/test',
+               'source': 'europe_pmc', 'sentiment_label': 'neutral', 'entities': [], 'summary': 'A training trial.'}
+    def retrieve(*args):
+        attempts.append(args[-1])
+        return stored, {}
+    def augment(query):
+        stored.append(article)
+        return {'added': 1, 'providers_available': 2}
+    monkeypatch.setattr(search, 'retrieve', retrieve)
+    monkeypatch.setattr(search, 'augment', augment)
+    monkeypatch.setattr(search_cache, 'version', lambda _: 'a')
+    monkeypatch.setattr(search_cache, 'get', lambda *args: None)
+    monkeypatch.setattr(search_cache, 'put', lambda *args: None)
+    response = TestClient(app).get('/search', params={'q': 'triceps hypertrophy', 'domain': 'research'}).json()
+    assert attempts == ['research', 'research']
+    assert response['articles'] == [article]
+    assert response['research_augmentation']['added'] == 1
+
+
+def test_refresh_enqueues_and_changes_both_versions(monkeypatch):
+    class Pipeline:
+        commands = []
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: self.commands.append((name, args, kwargs))
+    pipe = Pipeline()
+    monkeypatch.setattr(corpus, 'redis_client', lambda: type('Redis', (), {'pipeline': lambda self: pipe})())
+    client = TestClient(app)
+    response = client.post('/api/refresh')
+    assert response.status_code == 202
+    assert set(pipe.commands[0][1][0]) == {'rag:version:news', 'rag:version:research'}
+    assert ('rpush', ('refresh:jobs', response.json()['job_id']), {}) in pipe.commands
+    assert client.post('/api/refresh?domain=bad').status_code == 422
+
+
+def test_cache_namespaces_and_versions(monkeypatch):
+    values = {}
+    class Cache:
+        def get(self, key): return values.get(key)
+        def set(self, key, value, ex): values[key] = value
+    monkeypatch.setattr(search_cache, 'client', Cache)
+    params = ('topic', None, 10)
+    search_cache.put(*params, 'news', 'instant', 'v1', {'articles': [1]})
+    assert search_cache.get(*params, 'news', 'instant', 'v1') == {'articles': [1]}
+    for scope in [('research', 'instant', 'v1'), ('news', 'instant', 'v2'), ('news', 'summary', 'v1')]:
+        assert search_cache.get(*params, *scope) is None
+
+
+def test_research_provider_dispatch_and_prompt(monkeypatch):
+    monkeypatch.setattr(research, 'harvest', lambda jobs: [None, []]
+                        if [provider for provider, _ in jobs] == [europe_pmc, openalex] else pytest.fail('Wrong providers'))
+    assert research.augment('tricep pushdowns vs overhead extension hypertrophy')['providers_available'] == 1
+    assert abstract_text({'world': [1], 'hello': [0, 2]}) == 'hello world hello'
+    passage = {'domain': 'research', 'source': 'arxiv', 'title': 'Abstract', 'url': 'https://arxiv.org'}
+    assert 'Methodology & Sample Context' in messages('What do studies show?', [passage])[0]['content']
+
+
+def test_refresh_status_reports_searchable_counts(monkeypatch):
+    monkeypatch.setattr(corpus, 'health', lambda: {'last_refreshed_at': '2026-12-16T12:00:00Z'})
+    def query(sql, args=()):
+        if args:
+            assert args[-1] == ['research']
+            return [{'pending': 1, 'failed': 1}]
+        return [{'domain': 'news', 'total': 80, 'searchable': 79},
+                {'domain': 'research', 'total': 12, 'searchable': 10}]
+    monkeypatch.setattr(corpus, 'query', query)
+    class Redis:
+        def hgetall(self, name):
+            return {'domain': 'research', 'state': 'ingested', 'started_at': '2026-12-16T11:00:00Z',
+                    'last_id': '92'}
+    monkeypatch.setattr(corpus, 'redis_client', Redis)
+    response = TestClient(app).get('/api/telemetry', params={'job_id': '1' * 32}).json()
+    assert response['news_count'] == 80
+    assert response['research_searchable'] == 10
+    assert response['refresh']['state'] == 'completed'
+    assert response['refresh']['embedding_failed'] == 1

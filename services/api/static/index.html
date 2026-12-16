@@ -2699,7 +2699,7 @@ ${row.title}`;
           answer.append(p);
           await streamText(
             p,
-            "No relevant stories matched this perspective yet. Try a broader question or another sentiment.",
+            briefing.message || "No relevant stories matched this perspective yet. Try a broader question or another sentiment.",
             current,
           );
           return;
@@ -3072,8 +3072,15 @@ ${row.title}`;
       $("refresh-sources").onclick = async () => {
         const button = $("refresh-sources");
         button.disabled = true;
-        await sources();
-        button.disabled = false;
+        try {
+          const response = await fetch("/api/refresh?domain=news", { method: "POST" });
+          if (!response.ok) throw new Error("Refresh request failed");
+          button.title = "Refresh queued";
+        } catch {
+          button.title = "Could not queue refresh. Try again.";
+        } finally {
+          button.disabled = false;
+        }
       };
       $("reshuffle").onclick = reshuffle;
       async function health() {

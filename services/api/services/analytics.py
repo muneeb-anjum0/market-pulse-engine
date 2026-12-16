@@ -17,7 +17,7 @@ def trends(hours):
             cur = connection.execute(sql, parameters)
             names = [c[0] for c in cur.description]
             return [dict(zip(names, row)) for row in cur.fetchall()]
-        base = " FROM pg.public.raw_articles a JOIN pg.public.enriched_insights e ON a.id=e.article_id WHERE a.scraped_at >= current_timestamp - ? * INTERVAL '1 hour' "
+        base = " FROM pg.public.raw_articles a JOIN pg.public.enriched_insights e ON a.id=e.article_id WHERE a.domain='news' AND a.scraped_at >= current_timestamp - ? * INTERVAL '1 hour' "
         return {
             'sources': rows('SELECT source,sentiment_label,count(*) AS count' + base + 'GROUP BY 1,2', [hours]),
             'hourly': rows("SELECT CAST(date_trunc('hour',scraped_at) AS VARCHAR) AS hour,count(*) AS count,avg(sentiment_score) AS sentiment" + base.replace(' JOIN ', ' LEFT JOIN ') + 'GROUP BY 1 ORDER BY 1', [hours]),
@@ -33,7 +33,7 @@ def entity_leaderboard(query, limit, hours):
             trim(regexp_replace(ent->>'text', '\s*##\s*', '', 'g')) AS name
           FROM enriched_insights e JOIN raw_articles a ON a.id=e.article_id
           CROSS JOIN LATERAL jsonb_array_elements(e.entities) ent
-          WHERE ent->>'label' IN ('ORG','MISC')
+          WHERE a.domain='news' AND ent->>'label' IN ('ORG','MISC')
             AND ent->>'text' NOT LIKE '##%%'
             AND a.scraped_at >= NOW() - %s * INTERVAL '1 hour'
         )

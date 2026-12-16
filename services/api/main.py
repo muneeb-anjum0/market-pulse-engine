@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from services.api.db import migrate
-from services.api.routes import analytics, health, search, threads
+from services.api.routes import analytics, corpus, health, search, threads
 
 
 @asynccontextmanager
@@ -21,3 +21,4 @@ app.include_router(health.router)
 app.include_router(search.router)
 app.include_router(threads.router)
 app.include_router(analytics.router)
+app.include_router(corpus.router)

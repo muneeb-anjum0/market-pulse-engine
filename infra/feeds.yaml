@@ -5,6 +5,7 @@ feeds:
   urls:
   - https://hnrss.org/newest?points=15
   - https://hnrss.org/frontpage
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -14,6 +15,7 @@ feeds:
   short_name: Hugging Face
   urls:
   - https://huggingface.co/blog/feed.xml
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -23,6 +25,7 @@ feeds:
   short_name: NVIDIA Blog
   urls:
   - https://developer.nvidia.com/blog/feed/
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -32,6 +35,7 @@ feeds:
   short_name: TechCrunch
   urls:
   - https://techcrunch.com/feed/
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -41,6 +45,7 @@ feeds:
   short_name: Ars Technica
   urls:
   - https://feeds.arstechnica.com/arstechnica/technology-lab
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -50,6 +55,7 @@ feeds:
   short_name: The Verge
   urls:
   - https://www.theverge.com/rss/index.xml
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -60,6 +66,7 @@ feeds:
   urls:
   - https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910
   - https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664
+  domain: news
   category: Markets
   enabled: true
   rate_limit_seconds: 1.0
@@ -69,6 +76,7 @@ feeds:
   short_name: MarketWatch
   urls:
   - https://feeds.content.dowjones.io/public/rss/mw_topstories
+  domain: news
   category: Markets
   enabled: true
   rate_limit_seconds: 1.0
@@ -78,6 +86,7 @@ feeds:
   short_name: Lobsters
   urls:
   - https://lobste.rs/rss
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -87,6 +96,7 @@ feeds:
   short_name: Dev.to
   urls:
   - https://dev.to/feed/tag/ai
+  domain: news
   category: Tech
   enabled: true
   rate_limit_seconds: 1.0
@@ -94,6 +104,7 @@ feeds:
 - id: dawn
   name: Dawn
   short_name: Dawn
+  domain: news
   category: Pakistan
   urls:
   - https://www.dawn.com/feeds/home
@@ -103,6 +114,7 @@ feeds:
 - id: geo_news
   name: Geo News
   short_name: Geo News
+  domain: news
   category: Pakistan
   urls:
   - https://www.geo.tv/rss/1/1
@@ -112,6 +124,7 @@ feeds:
 - id: express_tribune
   name: The Express Tribune
   short_name: Express Tribune
+  domain: news
   category: Pakistan
   urls:
   - https://tribune.com.pk/feed/home
@@ -121,6 +134,7 @@ feeds:
 - id: the_news
   name: The News International
   short_name: The News
+  domain: news
   category: Pakistan
   urls:
   - https://www.thenews.com.pk/rss/1/1
@@ -130,6 +144,7 @@ feeds:
 - id: business_recorder
   name: Business Recorder
   short_name: Business Recorder
+  domain: news
   category: Pakistan
   urls:
   - https://www.brecorder.com/feeds/latest-news
@@ -139,6 +154,7 @@ feeds:
 - id: al_jazeera
   name: Al Jazeera English
   short_name: Al Jazeera
+  domain: news
   category: World/Middle East
   urls:
   - https://www.aljazeera.com/xml/rss/all.xml
@@ -148,6 +164,7 @@ feeds:
 - id: bbc_world
   name: BBC World
   short_name: BBC World
+  domain: news
   category: World/Middle East
   urls:
   - https://feeds.bbci.co.uk/news/world/rss.xml
@@ -157,6 +174,7 @@ feeds:
 - id: npr_world
   name: NPR World
   short_name: NPR World
+  domain: news
   category: World/Middle East
   urls:
   - https://feeds.npr.org/1004/rss.xml
@@ -166,6 +184,7 @@ feeds:
 - id: nyt_world
   name: New York Times World
   short_name: NYT World
+  domain: news
   category: World/Middle East
   urls:
   - https://rss.nytimes.com/services/xml/rss/nyt/World.xml
@@ -175,6 +194,7 @@ feeds:
 - id: jerusalem_post
   name: The Jerusalem Post
   short_name: Jerusalem Post
+  domain: news
   category: World/Middle East
   urls:
   - https://www.jpost.com/rss/rssfeedsfrontpage.aspx
@@ -184,6 +204,7 @@ feeds:
 - id: middle_east_monitor
   name: Middle East Monitor
   short_name: Middle East Monitor
+  domain: news
   category: World/Middle East
   urls:
   - https://www.middleeastmonitor.com/feed/
@@ -193,6 +214,7 @@ feeds:
 - id: middle_east_eye
   name: Middle East Eye
   short_name: Middle East Eye
+  domain: news
   category: World/Middle East
   urls:
   - https://www.middleeasteye.net/rss
@@ -202,6 +224,7 @@ feeds:
 - id: espn
   name: ESPN Top Headlines
   short_name: ESPN
+  domain: news
   category: Sports
   urls:
   - https://www.espn.com/espn/rss/news
@@ -211,6 +234,7 @@ feeds:
 - id: bbc_sport
   name: BBC Sport
   short_name: BBC Sport
+  domain: news
   category: Sports
   urls:
   - https://feeds.bbci.co.uk/sport/rss.xml
@@ -220,9 +244,234 @@ feeds:
 - id: dawn_sport
   name: Dawn Sport
   short_name: Dawn Sport
+  domain: news
   category: Sports
   urls:
   - https://www.dawn.com/feeds/sport
   enabled: true
   rate_limit_seconds: 1.0
   headers_profile: standard
+- id: ary
+  name: ARY News
+  short_name: ARY News
+  domain: news
+  category: Pakistan
+  urls: ["https://arynews.tv/feed/"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: samaa
+  name: Samaa
+  short_name: Samaa
+  domain: news
+  category: Pakistan
+  urls: ["https://news.google.com/rss/search?q=site%3Asamaa.tv&hl=en&gl=US&ceid=US%3Aen"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: profit
+  name: Profit by Pakistan Today
+  short_name: Profit by Pakistan Today
+  domain: news
+  category: Markets
+  urls: ["https://news.google.com/rss/search?q=site%3Aprofit.pakistantoday.com.pk&hl=en&gl=US&ceid=US%3Aen"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: propakistani
+  name: ProPakistani
+  short_name: ProPakistani
+  domain: news
+  category: Tech
+  urls: ["https://propakistani.pk/feed/"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: techjuice
+  name: TechJuice
+  short_name: TechJuice
+  domain: news
+  category: Tech
+  urls: ["https://www.techjuice.pk/feed/"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: reuters
+  name: Reuters
+  short_name: Reuters
+  domain: news
+  category: World
+  urls: ["https://news.google.com/rss/search?q=site%3Areuters.com&hl=en&gl=US&ceid=US%3Aen"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: ap_news
+  name: AP News
+  short_name: AP News
+  domain: news
+  category: World
+  urls: ["https://flipboard.com/@AssociatedPress.rss"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: bbc_tech
+  name: BBC Technology
+  short_name: BBC Technology
+  domain: news
+  category: Tech
+  urls: ["https://feeds.bbci.co.uk/news/technology/rss.xml"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: wired
+  name: Wired
+  short_name: Wired
+  domain: news
+  category: Tech
+  urls: ["https://www.wired.com/feed/rss"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: mit_review
+  name: MIT Technology Review
+  short_name: MIT Technology Review
+  domain: news
+  category: Tech
+  urls: ["https://www.technologyreview.com/feed/"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: nikkei
+  name: Nikkei Asia
+  short_name: Nikkei Asia
+  domain: news
+  category: Markets
+  urls: ["https://asia.nikkei.com/rss/feed/nar"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: gulf_news
+  name: Gulf News
+  short_name: Gulf News
+  domain: news
+  category: World
+  urls: ["https://news.google.com/rss/search?q=site%3Agulfnews.com&hl=en&gl=US&ceid=US%3Aen"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: arab_news
+  name: Arab News
+  short_name: Arab News
+  domain: news
+  category: World
+  urls: ["https://www.arabnews.com/rss.xml"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: guardian_world
+  name: The Guardian
+  short_name: The Guardian
+  domain: news
+  category: World
+  urls: ["https://www.theguardian.com/world/rss"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: dw
+  name: DW
+  short_name: DW
+  domain: news
+  category: World
+  urls: ["https://rss.dw.com/rdf/rss-en-all"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: cbc
+  name: CBC
+  short_name: CBC
+  domain: news
+  category: World
+  urls: ["https://www.cbc.ca/webfeed/rss/rss-world"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: france24
+  name: France 24
+  short_name: France 24
+  domain: news
+  category: World
+  urls: ["https://www.france24.com/en/rss"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: science_daily
+  name: ScienceDaily
+  short_name: ScienceDaily
+  domain: news
+  category: Tech
+  urls: ["https://www.sciencedaily.com/rss/all.xml"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: phys_org
+  name: Phys.org
+  short_name: Phys.org
+  domain: news
+  category: Tech
+  urls: ["https://phys.org/rss-feed/"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: nature_news
+  name: Nature News
+  short_name: Nature News
+  domain: news
+  category: Tech
+  urls: ["https://www.nature.com/nature.rss"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: engadget
+  name: Engadget
+  short_name: Engadget
+  domain: news
+  category: Tech
+  urls: ["https://www.engadget.com/rss.xml"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: register
+  name: The Register
+  short_name: The Register
+  domain: news
+  category: Tech
+  urls: ["https://www.theregister.com/headlines.atom"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: investing
+  name: Investing.com
+  short_name: Investing.com
+  domain: news
+  category: Markets
+  urls: ["https://www.investing.com/rss/news.rss"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: ars_science
+  name: Ars Technica Science
+  short_name: Ars Technica Science
+  domain: news
+  category: Tech
+  urls: ["https://feeds.arstechnica.com/arstechnica/science"]
+  enabled: true
+  rate_limit_seconds: 1.0
+- id: arxiv_cs_ai
+  name: arXiv cs.AI
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: [https://rss.arxiv.org/rss/cs.AI]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: arxiv_cs_lg
+  name: arXiv cs.LG
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: [https://rss.arxiv.org/rss/cs.LG]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: arxiv_cs_cl
+  name: arXiv cs.CL
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: [https://rss.arxiv.org/rss/cs.CL]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: arxiv_q_bio
+  name: arXiv q-bio
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: [https://rss.arxiv.org/rss/q-bio]
+  enabled: true
+  rate_limit_seconds: 3.0

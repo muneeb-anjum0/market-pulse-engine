@@ -1,10 +1,14 @@
-from functools import lru_cache
+import logging
+import os
+import re
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 import httpx
 
 from services.api import db
+from services.api.services.research import augment
 from services.api.services.briefing import instant_brief
 from services.api.services.inference import embed_query
 from services.api.services.retrieval import retrieve
@@ -13,11 +17,27 @@ from services.api.services.synthesis import admission, consume, proxy
 from services.shared.evidence import consensus_evidence, unique_articles
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
-@lru_cache(maxsize=128)
 def encode_query(text):
-    return embed_query(text)
+    key = 'embed:' + search_cache.digest(os.getenv('EMBEDDING_MODEL', 'BAAI/bge-base-en-v1.5'), text)
+    vector = search_cache.read(key)
+    if vector is None:
+        vector = embed_query(text)
+        search_cache.write(key, vector, 86400)
+    return vector
+
+
+def outside_scope(question):
+    text = question.strip().casefold().rstrip('?! .')
+    return bool(re.fullmatch(r'(?:what is |calculate |solve )?[\d\s.+*/%()-]+(?: of [\d.]+)?', text)
+                or re.fullmatch(r'hi|hello|hey|good (?:morning|evening)|how are you|thanks|thank you', text)
+                or re.match(r'(?:please )?(?:write|generate|show me|give me|create) (?:me )?(?:a |some )?(?:python|javascript|code|script|sql|recipe)\b', text)
+                or re.match(r'(?:how (?:do i|to) (?:cook|bake|make)|recipe for|what is the capital of|who invented|how many planets)\b', text))
+
+
+@router.get('/api/search')
 
 
 @router.get('/search')
@@ -26,12 +46,19 @@ def search(
     limit: int = Query(10, ge=1, le=10),
     sentiment: str | None = None,
     mode: str = 'instant',
+    domain: Literal['news', 'research'] = 'news',
 ):
     if sentiment not in (None, 'positive', 'negative', 'neutral') or mode not in ('instant', 'summary', 'synthesis', 'ai_brief'):
         raise HTTPException(422, 'Invalid perspective or response mode')
     if not q.strip():
         raise HTTPException(422, 'A question is required')
-    cached = search_cache.get(q, sentiment, limit)
+    rejected = outside_scope(q)
+    canonical_mode = 'instant' if mode == 'instant' else 'summary'
+    args = (q, sentiment, limit, domain, canonical_mode, search_cache.version(domain)) if not rejected else ()
+    cached = search_cache.get(*args) if args else None
+    augmentation = None
+    if cached is None and args and canonical_mode == 'summary':
+        cached = search_cache.get(*args[:4], 'instant', args[-1])
     if cached is not None:
         articles = cached['articles']
         timings = {
@@ -42,18 +69,34 @@ def search(
             'rerank_cached': True,
             'search_cache_hit': True,
         }
+    elif rejected:
+        articles, timings = [], {}
     else:
         try:
-            articles, timings = retrieve(db.query, encode_query, q.strip(), sentiment, limit)
+            articles, timings = retrieve(db.query, encode_query, q.strip(), sentiment, limit, domain)
+            if domain == 'research' and len(articles) < min(3, limit):
+                augmentation = augment(q.strip())
+                if augmentation['added']:
+                    articles, timings = retrieve(db.query, encode_query, q.strip(), sentiment, limit, domain)
         except (OSError, ValueError, httpx.HTTPError) as exc:
+            log.warning('Search inference failed: %s', exc)
             raise HTTPException(503, 'The local inference worker is not ready') from exc
         articles = unique_articles(articles)
         timings['search_cache_hit'] = False
-        search_cache.put(q, sentiment, limit, {'articles': articles, 'timings': timings})
+        if augmentation is None or augmentation['providers_available'] == 2:
+            search_cache.put(*args, {'articles': articles, 'timings': timings})
+    message = None
+    if rejected:
+        message = ('Vantage News covers verified news reporting.' if domain == 'news'
+                   else 'Vantage Research covers published studies and clearly identified preprints.')
+    elif not articles:
+        message = 'No matching reporting found yet.' if domain == 'news' else 'No matching studies found yet.'
     response = {
+        'domain': domain, 'out_of_scope': rejected, 'message': message,
+        'research_augmentation': augmentation,
         'evidence': {'consensus': consensus_evidence(articles)},
         'articles': articles,
-        'briefing': instant_brief(articles),
+        'briefing': {**instant_brief(articles), **({'message': message} if message else {})},
         'mode_requested': mode,
         'mode_used': 'instant',
         'status_note': None,

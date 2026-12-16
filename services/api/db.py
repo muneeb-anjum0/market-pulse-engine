@@ -9,6 +9,7 @@ def get_pool():
 def query(sql, args=()):
     with get_pool().connection() as conn:
         conn.execute('SET LOCAL hnsw.ef_search = 64')
+        conn.execute('SET LOCAL hnsw.iterative_scan = strict_order')
         return conn.execute(sql, args).fetchall()
 
 
