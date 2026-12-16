@@ -2,6 +2,7 @@ from uuid import uuid4
 
 DOMAINS = ('news', 'research')
 REFRESH_QUEUE = 'refresh:jobs'
+REFRESH_PRIORITY = 'refresh:priority:'
 
 
 def version_key(domain):

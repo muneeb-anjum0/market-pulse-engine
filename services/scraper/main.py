@@ -12,7 +12,7 @@ from redis.asyncio import Redis
 
 from services.scraper.fetcher import fetch_feed, isolated_poll
 from services.scraper.research import INSERT_STUDY, LIFE_SCIENCES, TECH, europe_pmc, harvest, openalex, pubmed
-from services.shared.corpus import REFRESH_QUEUE, revisions
+from services.shared.corpus import DOMAINS, REFRESH_PRIORITY, REFRESH_QUEUE, revisions
 from services.scraper.registry import INTERVAL, registry
 
 log = logging.getLogger(__name__)
@@ -89,7 +89,11 @@ async def main():
                     continue
                 started_at = datetime.now(timezone.utc).isoformat()
                 if job_key and target:
-                    await redis.hset(job_key, mapping={'state': 'ingesting', 'started_at': started_at})
+                    async with redis.pipeline() as pipe:
+                        pipe.hset(job_key, mapping={'state': 'ingesting', 'started_at': started_at})
+                        for domain in DOMAINS if target == 'all' else (target,):
+                            pipe.set(REFRESH_PRIORITY + domain, started_at, ex=900)
+                        await pipe.execute()
                 poll_research = target in ('research', 'all') or (not target and now >= next_research)
                 if poll_research:
                     next_research = now + 3600

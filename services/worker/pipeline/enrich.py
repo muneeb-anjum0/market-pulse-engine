@@ -1,4 +1,4 @@
-from services.shared.corpus import revisions
+from services.shared.corpus import DOMAINS, REFRESH_PRIORITY, revisions
 import logging
 import os
 import signal
@@ -147,6 +147,7 @@ def run():
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='tokenize')
 
     def claim(batch_size):
+        news_since, research_since = redis.mget([REFRESH_PRIORITY + domain for domain in DOMAINS])
         with pool.connection() as conn:
             conn.execute(
                 "UPDATE raw_articles SET status='pending',claimed_at=NULL "
@@ -154,9 +155,11 @@ def run():
             )
             return conn.execute(
                 "UPDATE raw_articles SET status='processing',claimed_at=NOW() WHERE id IN "
-                "(SELECT id FROM raw_articles WHERE status='pending' ORDER BY scraped_at ASC "
+                "(SELECT id FROM raw_articles WHERE status='pending' "
+                "ORDER BY CASE WHEN (domain='news' AND scraped_at >= %s::timestamptz) "
+                "OR (domain='research' AND scraped_at >= %s::timestamptz) THEN 0 ELSE 1 END, scraped_at ASC "
                 "LIMIT %s FOR UPDATE SKIP LOCKED) RETURNING *",
-                (batch_size,),
+                (news_since, research_since, batch_size),
             ).fetchall()
 
     def acquire_next():
