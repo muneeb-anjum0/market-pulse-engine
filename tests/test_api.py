@@ -153,10 +153,11 @@ def test_redis_result_cache_shares_retrieval_across_response_modes(monkeypatch):
     assert synthesis['timings']['search_cache_hit'] is True
 
 
-@pytest.mark.parametrize("warming", [False, True])
-def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch, warming):
+@pytest.mark.parametrize("warming,busy", [(False, False), (True, False), (False, True)])
+def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch, warming, busy):
     from services.api.services import synthesis
     states = iter(([{'state': 'loading', 'loaded': False}] if warming else []) +
+                  ([{'loaded': True, 'busy': True, 'batch_ready': True}] if busy else []) +
                   [{'loaded': True, 'busy': False, 'batch_ready': True}])
 
     class Response:

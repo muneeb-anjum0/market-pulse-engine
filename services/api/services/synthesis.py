@@ -18,11 +18,15 @@ def redis_client():
     return Redis.from_url(os.environ['REDIS_URL'])
 
 
-def admission(text,articles):
+def prioritize():
     try:
-        redis_client().set('gpu:interactive_priority', os.getenv('WORKER_ID', 'api'), px=1500)
+        redis_client().set('gpu:interactive_priority', os.getenv('WORKER_ID', 'api'), px=3000)
     except Exception:
         pass
+
+
+def admission(text,articles):
+    prioritize()
     base=os.getenv('WORKER_URL','http://gpu-worker:8001')
     deadline = time.monotonic() + 30
     try:
@@ -41,8 +45,14 @@ def admission(text,articles):
                 if remaining <= 0:
                     return None, 'Local synthesis did not become ready within 30 seconds. Showing Instant Brief.'
                 state = client.get(base + '/status', timeout=min(3, remaining)).raise_for_status().json()
-            if state.get('busy') or not state.get('batch_ready'):
-                return None, 'The GPU is busy with an enrichment or synthesis job. Showing Instant Brief.'
+            while state.get('busy') or not state.get('batch_ready'):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None, 'The GPU is busy with an enrichment or synthesis job. Showing Instant Brief.'
+                prioritize()
+                time.sleep(min(0.5, remaining))
+                state = client.get(base + '/status', timeout=min(3, remaining)).raise_for_status().json()
+            prioritize()
     except Exception:
         return None, 'Local synthesis is unavailable. Showing Instant Brief.'
     with LOCK:
