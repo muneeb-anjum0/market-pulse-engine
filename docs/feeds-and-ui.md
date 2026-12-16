@@ -40,3 +40,15 @@ through a restricted set of elements and safe source URLs.
 The Razer GTX 1060 menu shows hardware telemetry and opens the live trends panel.
 The landing page, composer, response typography, and controls use the same
 theme tokens. Semantic sentiment colors remain stable across both domains.
+
+Casual questions such as `triceps grow when?` use the same hybrid ranking as
+longer prompts. Research query expansion adds terms such as triceps brachii and
+hypertrophy for lexical retrieval and external searches. Short queries with
+matching evidence can clear a lower reranker cutoff. The original question
+stays in the conversation.
+
+The composer uses the upstream [React Bits Electric Border](https://www.reactbits.dev/animations/electric-border)
+with a persistent WebGL2 canvas. The [upstream license](../frontend/src/components/ReactBits-LICENSE.txt)
+ships with the component. Reduced motion hides the canvas and preserves the
+regular focus ring. Refresh reports the number of new documents. RSS failures
+are listed under `scraper.feed_failures` in telemetry.

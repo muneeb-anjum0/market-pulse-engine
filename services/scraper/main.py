@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import json
 import os
 import signal
 import socket
@@ -104,11 +105,13 @@ async def main():
                          if (feed.get('domain', 'news') == 'news' and target != 'research')
                          or (feed.get('domain') == 'research' and poll_research)]
                 tasks = []
+                targets = []
                 for feed in feeds:
                     for url in feed['urls']:
                         poll = lambda source, target, current=feed: fetch_feed(
                             client, pool, redis, current, target, semaphores, next_request
                         )
+                        targets.append({'source': feed['id'], 'url': url})
                         tasks.append(asyncio.create_task(isolated_poll(poll, feed['id'], url)))
                 science = asyncio.create_task(research_poll()) if poll_research else None
                 results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -130,6 +133,8 @@ async def main():
                     'inserted': inserted,
                     'sources_ok': succeeded,
                     'sources_failed': failed,
+                    'feed_failures': json.dumps([target for target, result in zip(targets, results)
+                                                 if result is None or isinstance(result, Exception)]),
                     'batch_latency_ms': (time.monotonic() - started) * 1000,
                     'docs_per_sec': inserted / max(time.monotonic() - started, 0.001),
                 }

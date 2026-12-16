@@ -1,4 +1,5 @@
 """Source-diverse breaking-story clusters using PostgreSQL cosine comparisons."""
+import re
 import threading
 import time
 from collections import Counter, defaultdict
@@ -23,6 +24,32 @@ SQL = """WITH recent AS MATERIALIZED (
  ORDER BY similarity DESC,a.id,b.id"""
 
 
+def story_question(headline, anchor):
+    topic = plain_text(headline).strip(' .!?')
+    topic = re.sub(r'^(?:live updates?|breaking news|analysis|exclusive)[: ]+', '', topic, flags=re.I)
+    topic = re.split(r'\s+\|\s+', topic, maxsplit=1)[0]
+    topic = re.sub(r'\s+-\s+(?:Reuters|AP News|BBC|CBC|Dawn)$', '', topic, flags=re.I)
+    topic = re.sub(r',\s*sources? say$', '', topic, flags=re.I)
+    short = topic if len(topic) <= 135 else topic[:135].rsplit(' ', 1)[0]
+    passive = re.match(r"^(.{3,100}?)\s+(sued|charged|arrested|accused|killed)\s+(by|over|in|of)\s+(.+)$", short, re.I)
+    if passive:
+        subject, action, relation, detail = passive.groups()
+        plural = ', ' in subject or ' and ' in subject.casefold()
+        return f"Why {'were' if plural else 'was'} {subject} {action} {relation} {detail}?"
+    incident = re.match(r'^(.{5,100}?\b(?:strike|attack|crash|fire|outage)\b.*?)\s+(?:kills?|injures?|leaves?|disrupts?)\b', short, re.I)
+    if incident:
+        return f"What happened in the {incident[1]}?"
+    planned = re.match(r'^(.{2,70}?) to (pay|launch|release|buy|sell|cut|raise|hold|meet) (.+)$', short)
+    if planned:
+        return f"Why is {planned[1]} set to {planned[2]} {planned[3]}?"
+    questions = (
+        'What are the key details of this story?',
+        'What is the latest on this development?',
+        'What led to this?',
+    )
+    return f'{short}. {questions[anchor % len(questions)]}'
+
+
 def cluster(edges, limit=12):
     records, neighbors = {}, defaultdict(set)
     for edge in edges:
@@ -44,7 +71,8 @@ def cluster(edges, limit=12):
         dominant = Counter(row['sentiment_label'] for row in rows).most_common(1)[0][0]
         category = Counter(categories.get(row['source'],'Tech') for row in rows).most_common(1)[0][0]
         newest = max(rows,key=lambda row:row['event_at'])
-        ranked.append({'text':'How are outlets covering "'+plain_text(newest['title'])[:150]+'"?',
+        ranked.append({'text':story_question(newest['title'], anchor),
+                       'headline_key':plain_text(newest['title']).casefold(),
                        'source_count':source_count,'category':category,'dominant_sentiment':dominant,
                        'article_ids':sorted(ids),'sources':sorted({row['source'] for row in rows}),
                        'latest_at':newest['event_at'],'anchor_id':anchor})
@@ -54,7 +82,7 @@ def cluster(edges, limit=12):
         # A new prompt must introduce at least two unseen members, preventing
         # near-identical star clusters from flooding the radar.
         ids=set(item['article_ids'])
-        title=item['text'].casefold()
+        title=item.pop('headline_key')
         overlaps=any(len(ids & set(previous['article_ids']))/len(ids | set(previous['article_ids']))>=.5 for previous in selected)
         if title in titles or overlaps or len(ids-covered)<2:
 

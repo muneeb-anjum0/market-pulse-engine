@@ -44,6 +44,7 @@ def sources(domain: Literal['news', 'research'] = 'news'):
     }
 
 
+@router.get('/api/suggestions')
 @router.get('/suggestions')
 def suggestions():
     return story_suggestions(query)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import HeroEmptyState, { FeedMarquee } from './components/HeroEmptyState.jsx';
 import ChatDock from './components/ChatDock.jsx';
@@ -8,9 +8,9 @@ import TrendsModal from './components/TrendsModal.jsx';
 import { preference, remember, request, summary, turnId } from './api.js';
 
 const researchPrompts = [
-  'How does overhead elbow extension affect triceps hypertrophy?',
-  'What do studies say about creatine and resistance training?',
-  'How does sleep affect athletic recovery?',
+  'Do overhead extensions grow triceps more than pushdowns?',
+  'How much daily creatine supports strength and muscle growth?',
+  'What does recent research say about sleep loss and muscle recovery?',
   'How are small language models evaluated for retrieval?',
   'What does research say about protein timing?',
   'What changes running economy in trained runners?',
@@ -41,6 +41,8 @@ export default function App() {
   const refreshPending = useRef(false);
   const latestDomain = useRef(domain);
   const end = useRef(null);
+  const dock = useRef(null);
+  const dockOrigin = useRef(null);
   const landing = messages.length === 0;
 
   useEffect(() => {
@@ -100,6 +102,17 @@ export default function App() {
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: 'instant' });
   }, [messages]);
+
+  useLayoutEffect(() => {
+    const origin = dockOrigin.current;
+    dockOrigin.current = null;
+    if (landing || !origin || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const destination = dock.current.getBoundingClientRect();
+    dock.current.animate([
+      { transform: 'translate3d(0,' + (origin.top - destination.top) + 'px,0)' },
+      { transform: 'translate3d(0,0,0)' },
+    ], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }, [landing]);
 
   function useThread(value) {
     setThread(value);
@@ -166,7 +179,7 @@ export default function App() {
           await reloadFeeds(latestDomain.current, signal).catch(() => {});
         }
         if (details?.state === 'completed') {
-          setSync(current => ({ ...current, message: details.failed_sources > 0 ? 'Synced with some unavailable sources.' : 'Sync complete.' }));
+          setSync(current => ({ ...current, message: 'Synced ' + Number(details.inserted || 0).toLocaleString() + ' new ' + (target === 'news' ? 'articles' : 'studies') }));
           return;
         }
         if (details?.state === 'failed') throw new Error('The refresh job failed.');
@@ -183,6 +196,7 @@ export default function App() {
 
   async function send(prompt) {
     if (active.current) return;
+    if (landing) dockOrigin.current = dock.current.getBoundingClientRect();
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
@@ -265,11 +279,11 @@ export default function App() {
           : <ResponseCard key={item.id} item={item} feeds={feeds} />)}
         <div ref={end} />
       </div>}
-      <div className="dock">
+      <div className="dock" ref={dock}>
         <ChatDock onSend={send} {...{ busy, mode, setMode, sentiment, setSentiment, domain }} />
       </div>
       {landing && <>
-        {visible.length > 0 && <div className="suggestions">
+        {visible.length > 0 && <div className="suggestions theme-enter" key={domain}>
           {visible.map(prompt => <button className="quiet" key={prompt} onClick={() => send(prompt)} disabled={busy}>{prompt}</button>)}
           <button className="quiet reshuffle" onClick={() => {
             if (promptOffset + 3 >= prompts.length) { setPromptOffset(0); if (domain === 'news') suggestions(); }

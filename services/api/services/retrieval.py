@@ -7,6 +7,7 @@ import threading
 from functools import lru_cache
 from collections import OrderedDict
 from services.shared.entities import clean_entities
+from services.shared.query_terms import lexical_query, research_context, research_groups, terms
 from services.api.services.narrative import format_article, summary_snippet
 
 STATE = {'ready': True, 'error': None}
@@ -115,21 +116,25 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     scope = {} if domain == "news" else {"domain": domain}
     anchors = headline_anchors(topic)
     entity_query = ' '.join(sorted(anchors[0]))
-    vector = encoder(topic)
+    groups = research_groups(topic) if domain == 'research' else [(word,) for word in terms(topic)]
     if domain == 'research':
-        words = re.findall(r'[^\W_]+', topic)
-        lexical = ' OR '.join(word for word in words if len(word) > 3 and word.casefold() not in {'than', 'better', 'show', 'does', 'about', 'what'})
-        rows = candidates(query, topic, vector, lexical=lexical, **scope)
-    elif headline or anchors[0]:
-        rows = candidates(query, topic, vector, lexical=entity_query or None, limit=60, **scope)
+        model_topic = research_context(topic, groups)
+    elif not headline and groups == [('bisp',)]:
+        model_topic = 'BISP payments'
+    else:
+        model_topic = topic
+    vector = encoder(model_topic)
+    lexical = lexical_query(groups)
+    if domain == 'news' and (headline or anchors[0]):
+        rows = candidates(query, topic, vector, lexical=lexical or entity_query or None, limit=60)
         rows = [row for row in rows if matches_headline(row, anchors)][:12]
     else:
-        rows = candidates(query, topic, vector, **scope)
+        rows = candidates(query, topic, vector, lexical=lexical or None, **scope)
     candidate_count=len(rows)
     retrieved = time.perf_counter()
     if rows:
         pairs = tuple((row['id'], row['title']+' '+summary_snippet(row.get('body'),row['title'])) for row in rows)
-        values,cached = scores(topic,pairs)
+        values,cached = scores(model_topic,pairs)
         for row,score in zip(rows,values):
             row['rerank_score'] = score
         rows.sort(key=lambda row: (-row['rerank_score'], -row['rrf_score']))
@@ -139,9 +144,23 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     semantic_floor=float(os.getenv('SEARCH_MIN_SIMILARITY','0.35'))
     if headline and all(anchors):
         score_floor = min(score_floor, -1.5)
-    rows=[row for row in rows if math.isfinite(row['rerank_score'])
-          and row['rerank_score']>=score_floor and float(row.get('similarity') or 0)>=semantic_floor]
-    rows = [row for row in rows if domain == "research" or event_matches(topic, row)]
+    short_research = domain == 'research' and 2 <= len(re.findall(r'[^\W_]+', topic)) <= 4
+    def relevant(row):
+        if domain == 'research' and any('triceps brachii' in group for group in groups):
+            if re.search(r'\btriceps surae\b', row['title'], re.I) and not re.search(
+                r'\btriceps brachii\b', row['title'], re.I
+            ):
+                return False
+        floor = score_floor
+        if short_research and len(groups) >= 2:
+            evidence = row['title'] + ' ' + (row.get('body') or '')
+            if all(any(re.search(r'(?<!\w)' + re.escape(term) + r's?(?!\w)', evidence, re.I)
+                       for term in group) for group in groups):
+                floor = min(floor, -2.0)
+        return (math.isfinite(row['rerank_score']) and row['rerank_score'] >= floor
+                and float(row.get('similarity') or 0) >= semantic_floor
+                and (domain == 'research' or event_matches(topic, row)))
+    rows = [row for row in rows if relevant(row)]
     eligible_count=len(rows)
     if sentiment is not None:
         rows=[row for row in rows if row['sentiment_label']==sentiment]

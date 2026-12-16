@@ -26,7 +26,7 @@ def digest(*parts):
 
 
 def key(query, sentiment, limit, domain, mode, revision):
-    fingerprint = digest("logit-rank-v1", query.strip().casefold(), sentiment, limit,
+    fingerprint = digest("keyword-expansion-v3", query.strip().casefold(), sentiment, limit,
                          os.getenv('SEARCH_MIN_RERANK_SCORE', '0.0'),
                          os.getenv('SEARCH_MIN_SIMILARITY', '0.35'))
     return f'rag:{domain}:{mode}:{revision}:{fingerprint}'

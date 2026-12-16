@@ -1,5 +1,4 @@
 import logging
-import re
 
 import httpx
 
@@ -7,6 +6,7 @@ from services.api import db
 from services.api.services.inference import embed_document
 from services.scraper.research import INSERT_STUDY, europe_pmc, harvest, openalex
 from services.shared.corpus import revisions
+from services.shared.query_terms import provider_queries
 from services.api.services.search_cache import client
 from redis import RedisError
 
@@ -14,12 +14,8 @@ log = logging.getLogger(__name__)
 
 
 def augment(question):
-    topic = re.sub(r'^(?:do studies show|what does (?:the )?research say about)\s+', '', question, flags=re.I)
-    topic = re.sub(r'\btriceps?\s+pushdowns?\b', 'triceps extension', topic, flags=re.I)
-    words = re.findall(r'[\w-]+', topic.casefold())
-    filler = {'a', 'an', 'the', 'for', 'vs', 'versus', 'better', 'than', 'are', 'is', 'more', 'most'}
-    topic = ' '.join(list(dict.fromkeys(word for word in words if word not in filler))[:20])
-    batches = harvest([(europe_pmc, topic), (openalex, topic)])
+    europe_topic, alex_topic = provider_queries(question)
+    batches = harvest([(europe_pmc, europe_topic), (openalex, alex_topic)])
     rows = {row['external_id']: row for batch in reversed(batches) if batch for row in batch}
     inserted = 0
     for row in rows.values():

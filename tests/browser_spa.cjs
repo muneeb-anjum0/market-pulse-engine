@@ -12,22 +12,38 @@ async function check(page) {
   await page.goto(base);
   await page.getByRole('heading', { name: 'Vantage', exact: true }).waitFor();
   const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase());
-  assert.equal(await accent(), '#059669');
+  assert.equal(await accent(), 'rgb(5, 150, 105)');
   const heights = await page.locator('.perspectives summary, .mode-switch').evaluateAll(nodes => nodes.map(node => node.offsetHeight));
   assert.deepEqual(heights, [36, 36]);
   await page.getByRole('button', { name: 'Research', exact: true }).click();
-  assert.equal(await accent(), '#1d4ed8');
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() === 'rgb(29, 78, 216)');
   await page.getByRole('button', { name: 'AI Summary', exact: true }).click();
-  await page.locator('.electric-border feTurbulence').waitFor({ state: 'attached' });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.electric-border__canvas');
+    const gl = canvas?.getContext('webgl2');
+    if (!gl || gl.isContextLost() || !canvas.style.width) return false;
+    window.borderCheck = { canvas, gl };
+    return true;
+  });
+  await page.getByRole('button', { name: 'News', exact: true }).click();
+  await page.getByRole('button', { name: 'Research', exact: true }).click();
+  assert(await page.evaluate(() => {
+    const canvas = document.querySelector('.electric-border__canvas');
+    return canvas === window.borderCheck.canvas && canvas.getContext('webgl2') === window.borderCheck.gl;
+  }));
   await page.reload();
-  assert.equal(await accent(), '#1d4ed8');
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toLowerCase() === 'rgb(29, 78, 216)');
   assert.equal(await page.getByRole('button', { name: 'AI Summary', exact: true }).getAttribute('aria-pressed'), 'true');
   await page.keyboard.press('Control+k');
   await page.getByRole('dialog', { name: 'History' }).waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'History' }).waitFor({ state: 'hidden' });
   await page.getByRole('textbox', { name: 'Your question' }).fill('what is 2 + 2?');
+  const origin = (await page.locator('.dock').boundingBox()).y;
   await page.getByRole('button', { name: 'Send question' }).click();
+  assert(await page.locator('.dock').evaluate(dock => dock.getAnimations().some(
+    animation => animation.effect.getTiming().duration === 420)));
+  await page.waitForFunction(start => document.querySelector('.dock').getBoundingClientRect().top > start + 20, origin);
   await page.getByText('Vantage Research covers published studies and clearly identified preprints.').waitFor();
   assert.equal(await page.locator('.source-links a').count(), 0);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -45,7 +61,7 @@ async function check(page) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--no-sandbox'],
+  const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
   try {
     for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
@@ -63,7 +79,9 @@ async function check(page) {
     await page.getByRole('button', { name: 'Syncing...' }).waitFor();
     assert.equal((await queued).status(), 202);
     assert((await (await status).json()).refresh.job_id);
-    console.log('Verified live Refresh job admission and status polling');
+    const job = await (await queued).json();
+    await page.getByRole('status').filter({ hasText: /Synced [\d,]+ new articles/ }).waitFor({ timeout: 150000 });
+    console.log('Verified live Refresh completion for ' + job.job_id);
   } finally {
     await browser.close();
   }

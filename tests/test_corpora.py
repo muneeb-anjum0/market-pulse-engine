@@ -104,3 +104,37 @@ def test_refresh_status_reports_searchable_counts(monkeypatch):
     assert response['research_searchable'] == 10
     assert response['refresh']['state'] == 'completed'
     assert response['refresh']['embedding_failed'] == 1
+
+
+@pytest.mark.parametrize('question', ['triceps grow when?', 'how do triceps grow'])
+def test_casual_research_queries_link_the_relevant_study(monkeypatch, question):
+    article = {'id': 8, 'domain': 'research', 'source': 'pubmed', 'publication_year': 2023,
+               'journal': 'Training Journal', 'title': 'Triceps brachii hypertrophy after elbow extension',
+               'url': 'https://doi.org/10.1000/sample', 'body': 'Overhead elbow extension increased triceps muscle growth.',
+               'entities': [], 'sentiment_label': 'neutral', 'similarity': .75, 'rrf_score': .03}
+    distractor = {**article, 'id': 9, 'title': 'Triceps surae hypertrophy after calf raises',
+                  'body': 'This compares with triceps brachii muscle growth.', 'rrf_score': .02}
+
+    def candidates(query, topic, embedding, **kwargs):
+        assert kwargs['domain'] == 'research'
+        assert 'triceps' in kwargs['lexical'] and 'hypertrophy' in kwargs['lexical']
+        return [article.copy(), distractor.copy()]
+
+    monkeypatch.setattr(retrieval, 'candidates', candidates)
+    monkeypatch.setattr(retrieval, 'scores', lambda query, pairs: ([-1.5, -1.5], False))
+    monkeypatch.setattr(search, 'encode_query', lambda query: [0] * 768)
+    monkeypatch.setattr(search, 'augment', lambda query: {'added': 0, 'providers_available': 2})
+    monkeypatch.setattr(search_cache, 'get', lambda *args: None)
+    monkeypatch.setattr(search_cache, 'put', lambda *args: None)
+    monkeypatch.setattr(search, 'admission', lambda query, rows: ('/summary?ticket=sample', None))
+    response = TestClient(app).get('/api/search', params={'q': question, 'domain': 'research', 'mode': 'summary'}).json()
+    assert [row['id'] for row in response['articles']] == [8]
+    assert response['mode_used'] == 'summary'
+    assert response['briefing']['overview'][0]['citations'][0]['url'] == article['url']
+
+
+def test_expansion_is_shared_with_external_providers():
+    from services.shared.query_terms import provider_queries
+    europe, alex = provider_queries('how do triceps grow')
+    assert '"triceps brachii"' in europe and '"hypertrophy" OR "muscle growth"' in europe
+    assert alex == 'triceps brachii hypertrophy'

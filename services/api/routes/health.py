@@ -17,6 +17,12 @@ def redis_client():
 def parse_metrics(values):
     parsed = {}
     for field, value in values.items():
+        if field == 'feed_failures':
+            try:
+                parsed[field] = json.loads(value)
+            except (TypeError, ValueError):
+                parsed[field] = []
+            continue
         if field in {'last_refreshed_at', 'worker_id', 'role'}:
             parsed[field] = value
             continue

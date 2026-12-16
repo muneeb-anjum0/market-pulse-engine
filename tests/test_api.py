@@ -77,6 +77,8 @@ def test_suggestions_cluster_metadata(monkeypatch):
     monkeypatch.setattr(analytics, 'query', lambda *args: rows)
     payload=client.get('/suggestions').json()
     assert len(payload['suggestions'])==12
+    assert all('How are outlets covering' not in row['text'] and row['text'].endswith('?')
+               for row in payload['suggestions'])
     assert all(row['source_count']==2 for row in payload['suggestions'])
     assert all(chr(0x2014) not in row['text'] for row in payload['suggestions'])
     assert payload['similarity_threshold']==.8

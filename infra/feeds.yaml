@@ -157,7 +157,7 @@ feeds:
   domain: news
   category: World/Middle East
   urls:
-  - https://www.aljazeera.com/xml/rss/all.xml
+  - https://news.google.com/rss/search?q=site%3Aaljazeera.com&hl=en&gl=US&ceid=US%3Aen
   enabled: true
   rate_limit_seconds: 1.0
   headers_profile: browser
@@ -264,7 +264,7 @@ feeds:
   short_name: Samaa
   domain: news
   category: Pakistan
-  urls: ["https://news.google.com/rss/search?q=site%3Asamaa.tv&hl=en&gl=US&ceid=US%3Aen"]
+  urls: ["https://news.google.com/rss/search?q=site%3Asamaa.tv+when%3A7d&hl=en-PK&gl=PK&ceid=PK%3Aen"]
   enabled: true
   rate_limit_seconds: 1.0
 - id: profit
@@ -368,7 +368,7 @@ feeds:
   short_name: DW
   domain: news
   category: World
-  urls: ["https://rss.dw.com/rdf/rss-en-all"]
+  urls: ["https://news.google.com/rss/search?q=site%3Adw.com%2Fen&hl=en&gl=US&ceid=US%3Aen"]
   enabled: true
   rate_limit_seconds: 1.0
 - id: cbc
@@ -376,7 +376,7 @@ feeds:
   short_name: CBC
   domain: news
   category: World
-  urls: ["https://www.cbc.ca/webfeed/rss/rss-world"]
+  urls: ["https://news.google.com/rss/search?q=site%3Acbc.ca%2Fnews%2Fworld&hl=en&gl=US&ceid=US%3Aen"]
   enabled: true
   rate_limit_seconds: 1.0
 - id: france24

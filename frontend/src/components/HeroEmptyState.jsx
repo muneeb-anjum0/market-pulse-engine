@@ -1,7 +1,7 @@
 export default function HeroEmptyState({ domain }) {
   return <div className="hero">
     <h1>Vantage</h1>
-    <p>{domain === 'news'
+    <p className="theme-enter" key={domain}>{domain === 'news'
       ? 'Real-time regional & tech news intelligence across 45+ verified outlets.'
       : 'Peer-reviewed sports science, biomechanics, nutrition & tech research intelligence.'}</p>
   </div>;

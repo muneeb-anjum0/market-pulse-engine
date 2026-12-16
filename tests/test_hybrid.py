@@ -15,7 +15,7 @@ def test_rrf_rewards_overlap_and_preserves_rank():
 
 def test_reranker_reorders_fused_candidates(monkeypatch):
     rows=[{'id':i,'title':str(i),'body':'Source report','entities':[],'similarity':.8,'rrf_score':1/(61+i)} for i in range(3)]
-    monkeypatch.setattr(retrieval,'candidates',lambda *args:rows)
+    monkeypatch.setattr(retrieval,'candidates',lambda *args, **kwargs:rows)
     class Scores:
         def __call__(self,*args):return ((1,5,2),False)
         def cache_info(self):return type('Cache',(),{'hits':0})()
@@ -116,7 +116,7 @@ def test_gpu_scores_are_used_and_pair_cache_avoids_duplicate_requests(monkeypatc
 
 def test_retrieval_reports_uncached_scoring_time(monkeypatch):
     rows=[{'id':1,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01,'similarity':.8}]
-    monkeypatch.setattr(retrieval,'candidates',lambda *args:rows)
+    monkeypatch.setattr(retrieval,'candidates',lambda *args, **kwargs:rows)
     monkeypatch.setattr(retrieval,'scores',lambda *args:((1.0,),False))
     ticks=iter([10.0,10.025,10.145])
     monkeypatch.setattr(retrieval.time,'perf_counter',lambda:next(ticks))
@@ -136,7 +136,7 @@ def test_relevance_is_shared_before_perspective_and_limit(monkeypatch):
               *[('negative',.7)]*7],1)]
     values=(4,3,2,-1,5,*[-5]*7)
     calls=[]
-    def candidates(query,text,vector):
+    def candidates(query,text,vector,**kwargs):
         calls.append((text,vector));return [dict(row) for row in rows]
     monkeypatch.setattr(retrieval,'candidates',candidates)
     monkeypatch.setattr(retrieval,'scores',lambda *args:(values,False))
@@ -154,7 +154,7 @@ def test_relevance_is_shared_before_perspective_and_limit(monkeypatch):
 def test_low_similarity_rows_are_removed_before_limit(monkeypatch):
     rows=[{'id':i,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01,
            'similarity':.1 if i<11 else .8,'sentiment_label':'negative'} for i in range(1,13)]
-    monkeypatch.setattr(retrieval,'candidates',lambda *args:rows)
+    monkeypatch.setattr(retrieval,'candidates',lambda *args, **kwargs:rows)
     monkeypatch.setattr(retrieval,'scores',lambda *args:((9,8,7,6,5,4,3,2,1,.5,.4,.3),False))
     result,_=retrieve(None,lambda _:[], 'topic','negative',limit=1)
     assert [r['id'] for r in result]==[11]
@@ -185,3 +185,18 @@ def test_headline_suggestion_matches_currency_and_entity_across_phrasing():
 def test_wrapped_headline_quote_variants(headline):
     from services.api.services.retrieval import suggested_headline
     assert suggested_headline(headline) == 'BISP payments rise'
+
+
+def test_bisp_update_uses_payment_context_without_losing_acronym(monkeypatch):
+    def candidates(query, topic, vector, **kwargs):
+        assert kwargs['lexical'] == 'bisp'
+        assert vector == 'BISP payments'
+        return []
+    monkeypatch.setattr(retrieval, 'candidates', candidates)
+    assert retrieve(None, lambda text: text, 'BISP update')[0] == []
+
+
+def test_story_questions_rephrase_incidents_and_lawsuits():
+    from services.api.services.storylines import story_question
+    assert story_question('Israeli strike in Syria kills 2 Nepalese UN personnel', 1) == 'What happened in the Israeli strike in Syria?'
+    assert story_question('OpenAI and Meta sued by four states over safety concerns', 1) == 'Why were OpenAI and Meta sued by four states over safety concerns?'

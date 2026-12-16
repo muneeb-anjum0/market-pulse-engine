@@ -1,15 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { relativeTime, request } from '../api.js';
+
+const ThreadRow = memo(function ThreadRow({ row, active, onSelect, mutate }) {
+  const [title, setTitle] = useState(null);
+  return <div className="vault-row" data-active={active}>
+    {title !== null ? <form onSubmit={async event => {
+      event.preventDefault();
+      if (title.trim() && await mutate(row, { title: title.trim() })) setTitle(null);
+    }}>
+      <input autoFocus aria-label="Conversation title" maxLength={160} value={title}
+        onChange={event => setTitle(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setTitle(null); } }} />
+      <button className="quiet">Save</button>
+    </form> : <button className="vault-open" onClick={() => onSelect(row.id)}>
+      <strong>{row.title}</strong>
+      <small><span className="vault-mode">{row.last_mode === 'summary' ? 'AI Summary' : 'Instant Brief'}</span> · {relativeTime(row.updated_at)}</small>
+    </button>}
+    <div className="vault-actions">
+      <button className="quiet" onClick={() => mutate(row, { pinned: !row.pinned })}>{row.pinned ? 'Unpin' : 'Pin'}</button>
+      <button className="quiet" onClick={() => setTitle(row.title)}>Rename</button>
+      <button className="quiet" onClick={() => {
+        if (window.confirm('Delete this conversation?')) mutate(row, undefined, 'DELETE');
+      }}>Delete</button>
+    </div>
+  </div>;
+});
 
 export default function ThreadVaultModal({ open, close, onSelect, onDelete, active }) {
   const dialog = useRef(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
   const [items, setItems] = useState([]);
-  const [editing, setEditing] = useState(null);
-  const [title, setTitle] = useState('');
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(0);
+  const callbacks = useRef({});
+  callbacks.current = { onSelect, onDelete };
+  const select = useCallback(id => callbacks.current.onSelect(id), []);
   useEffect(() => {
     if (open && !dialog.current.open) dialog.current.showModal();
     if (!open && dialog.current.open) dialog.current.close();
@@ -25,22 +51,23 @@ export default function ThreadVaultModal({ open, close, onSelect, onDelete, acti
       } catch (error) {
         if (error.name !== 'AbortError') setNotice('Could not load history.');
       }
-    }, 140);
+    }, 120);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [open, query, revision]);
-  async function mutate(item, body, method = 'PATCH') {
+  const mutate = useCallback(async (item, body, method = 'PATCH') => {
     try {
       await request('/api/threads/' + item.id, { method, body });
       if (method === 'DELETE') {
         setItems(rows => rows.filter(row => row.id !== item.id));
-        onDelete(item.id);
+        callbacks.current.onDelete(item.id);
       }
-      setEditing(null);
       setRevision(value => value + 1);
+      return true;
     } catch {
       setNotice('Could not update the conversation.');
+      return false;
     }
-  }
+  }, []);
   const rows = items.filter(row => filter === 'All' || (filter === 'Pinned' ? row.pinned : row.last_mode === 'summary'));
   const groups = [['Pinned', rows.filter(row => row.pinned)], ['Recent', rows.filter(row => !row.pinned)]];
   return <dialog ref={dialog} id="thread-vault" aria-labelledby="history-title" onClose={close}
@@ -53,20 +80,8 @@ export default function ThreadVaultModal({ open, close, onSelect, onDelete, acti
         <button className="quiet" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}</div>
       <div className="vault-list">{groups.filter(([, list]) => list.length).map(([name, list]) => <section key={name}>
         <h3>{name}</h3>
-        {list.map(row => <div className="vault-row" data-active={active === row.id} key={row.id}>
-          {editing === row.id ? <form onSubmit={event => { event.preventDefault(); if (title.trim()) mutate(row, { title: title.trim() }); }}>
-            <input autoFocus aria-label="Conversation title" maxLength={160} value={title} onChange={event => setTitle(event.target.value)}
-              onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setEditing(null); } }} />
-            <button className="quiet">Save</button>
-          </form> : <button className="vault-open" onClick={() => onSelect(row.id)}>
-            <strong>{row.title}</strong><small>{row.last_mode === 'summary' ? 'AI Summary' : 'Instant Brief'} · {relativeTime(row.updated_at)}</small>
-          </button>}
-          <div className="vault-actions">
-            <button className="quiet" onClick={() => mutate(row, { pinned: !row.pinned })}>{row.pinned ? 'Unpin' : 'Pin'}</button>
-            <button className="quiet" onClick={() => { setTitle(row.title); setEditing(row.id); }}>Rename</button>
-            <button className="quiet" onClick={() => { if (window.confirm('Delete this conversation?')) mutate(row, undefined, 'DELETE'); }}>Delete</button>
-          </div>
-        </div>)}
+        {list.map(row => <ThreadRow key={row.id} row={row} active={active === row.id}
+          onSelect={select} mutate={mutate} />)}
       </section>)}</div>
       <p role="status">{notice || (!rows.length && 'No conversations found.')}</p>
     </div>

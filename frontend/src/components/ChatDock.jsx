@@ -4,6 +4,32 @@ import ElectricBorder from './ElectricBorder.jsx';
 const perspectives = [['', 'All perspectives'], ['positive', 'Positive'], ['neutral', 'Neutral'], ['negative', 'Negative']];
 
 export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSentiment, domain }) {
+  const targetColor = domain === 'research' ? '#2563EB' : '#059669';
+  const [color, setColor] = useState(targetColor);
+  const previousColor = useRef(targetColor);
+  useEffect(() => {
+    const start = performance.now();
+    const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+    const from = rgb(previousColor.current);
+    const to = rgb(targetColor);
+    let frame;
+    function paint(now) {
+      const progress = Math.min(1, (now - start) / 350);
+      const weight = 1 - (1 - progress) ** 3;
+      const next = '#' + to.map((channel, index) =>
+        Math.round(from[index] + weight * (channel - from[index])).toString(16).padStart(2, '0')).join('');
+      previousColor.current = next;
+      setColor(next);
+      if (progress < 1) frame = requestAnimationFrame(paint);
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      previousColor.current = targetColor;
+      setColor(targetColor);
+    } else if (previousColor.current !== targetColor) {
+      frame = requestAnimationFrame(paint);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [targetColor]);
   const [value, setValue] = useState('');
   const textarea = useRef(null);
   const menu = useRef(null);
@@ -29,14 +55,21 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
       setValue('');
     }
   }
-  return <form id="composer" className="composer" data-mode={mode} onSubmit={submit}>
-    {mode === 'summary' && <ElectricBorder />}
+  return <ElectricBorder theme="light" borderRadius={24} thickness={1.5} strands={3} speed={1}
+    chaos={0.5} spread={0.6} arcs={1} flicker={0.5} interactive={true}
+    active={mode === 'summary'} color={color}>
+    <form id="composer" className="composer" data-mode={mode} onSubmit={submit}>
+    <div className="question-field">
     <textarea id="question" ref={textarea} rows={1} maxLength={1000} value={value}
-      aria-label="Your question" placeholder={domain === 'news' ? 'Ask about the news' : 'Ask about the research'}
+      aria-label="Your question"
       onChange={event => setValue(event.target.value)}
       onKeyDown={event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
       }} />
+    {!value && <span key={domain} className="question-placeholder theme-enter" aria-hidden="true">
+      {domain === 'news' ? 'Ask about the news' : 'Ask about the research'}
+    </span>}
+    </div>
     <div className="composer-controls">
       {domain === 'news' && <details ref={menu} className="perspectives">
         <summary className="quiet">{perspectives.find(([key]) => key === sentiment)?.[1]} <span aria-hidden="true">⌄</span></summary>
@@ -53,5 +86,6 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
         {busy ? <span className="spinner" /> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" /></svg>}
       </button>
     </div>
-  </form>;
+    </form>
+  </ElectricBorder>;
 }

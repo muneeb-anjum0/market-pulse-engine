@@ -48,3 +48,10 @@ def test_research_sources_are_scoped(monkeypatch):
     response = TestClient(app).get('/sources?domain=research').json()
     assert all(feed['domain'] == 'research' for feed in response['sources'])
     assert next(feed for feed in response['sources'] if feed['id'] == 'pubmed')['articles'] == 8
+
+
+def test_built_border_contains_webgl2_and_persistent_canvas():
+    client = TestClient(app)
+    html = BeautifulSoup(client.get('/').text, 'html.parser')
+    bundle = client.get(html.select_one('script[type=module]')['src']).text
+    assert 'webgl2' in bundle and 'electric-border__canvas' in bundle and 'webglcontextrestored' in bundle

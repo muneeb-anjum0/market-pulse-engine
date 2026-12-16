@@ -15,6 +15,7 @@ from services.api.services.retrieval import retrieve
 from services.api.services import search_cache
 from services.api.services.synthesis import admission, consume, proxy
 from services.shared.evidence import consensus_evidence, unique_articles
+from services.shared.query_terms import provider_queries, terms
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ def search(
     else:
         try:
             articles, timings = retrieve(db.query, encode_query, q.strip(), sentiment, limit, domain)
-            if domain == 'research' and len(articles) < min(3, limit):
+            if domain == 'research' and timings.get('eligible_count', len(articles)) < 3:
                 augmentation = augment(q.strip())
                 if augmentation['added']:
                     articles, timings = retrieve(db.query, encode_query, q.strip(), sentiment, limit, domain)
@@ -104,7 +105,12 @@ def search(
         'stream_url': None,
     }
     if mode in ('summary', 'synthesis', 'ai_brief') and articles:
-        stream, note = admission(q, articles)
+        prompt = q
+        if domain == 'research' and len(terms(q)) <= 4:
+            _, academic_topic = provider_queries(q)
+            prompt = ('What did the studies find about ' + academic_topic +
+                      '? Keep the JSON brief under 180 words with one or two distinct analysis points.')
+        stream, note = admission(prompt, articles)
         response.update(stream_url=stream, status_note=note, mode_used=('ai_brief' if mode == 'ai_brief' else 'summary') if stream else 'instant')
     return response
 
