@@ -1,4 +1,5 @@
 import os
+from typing import Literal
 
 from fastapi import APIRouter, Query
 
@@ -23,18 +24,22 @@ def entities(limit: int = Query(20, ge=1, le=100), hours: int = Query(24, ge=1, 
 
 
 @router.get('/sources')
-def sources():
+def sources(domain: Literal['news', 'research'] = 'news'):
     counts = {row['source']: row for row in query(
         'SELECT a.source,count(*) AS articles,count(e.article_id) AS enriched,max(a.scraped_at) AS last_ingested_at '
-        'FROM raw_articles a LEFT JOIN enriched_insights e ON a.id=e.article_id WHERE a.domain=\'news\' GROUP BY a.source'
+        'FROM raw_articles a LEFT JOIN enriched_insights e ON a.id=e.article_id WHERE a.domain=%s GROUP BY a.source', (domain,)
     )}
+    feeds = [feed for feed in get_feeds() if feed.get('domain', 'news') == domain]
+    if domain == 'research':
+        feeds.extend({'id': key, 'name': name, 'short_name': name, 'domain': domain, 'category': 'Research'}
+                     for key, name in [('europe_pmc', 'Europe PMC'), ('pubmed', 'PubMed'), ('openalex', 'OpenAlex')])
     return {
-        'poll_interval_seconds': int(os.getenv('SCRAPE_INTERVAL_SECONDS', '300')),
+        'poll_interval_seconds': 3600 if domain == 'research' else int(os.getenv('SCRAPE_INTERVAL_SECONDS', '300')),
         'sources': [
             {**feed, 'articles': counts.get(feed['id'], {}).get('articles', 0),
              'enriched': counts.get(feed['id'], {}).get('enriched', 0),
              'last_ingested_at': counts.get(feed['id'], {}).get('last_ingested_at')}
-            for feed in get_feeds() if feed.get('domain', 'news') == 'news'
+            for feed in feeds
         ],
     }
 

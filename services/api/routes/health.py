@@ -2,10 +2,8 @@ import json
 import os
 import time
 from functools import lru_cache
-from pathlib import Path
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
 from redis import Redis
 
 router = APIRouter()
@@ -14,11 +12,6 @@ router = APIRouter()
 @lru_cache(maxsize=1)
 def redis_client():
     return Redis.from_url(os.environ['REDIS_URL'], decode_responses=True)
-
-
-@router.get('/')
-def index():
-    return FileResponse(Path(__file__).resolve().parents[1] / 'static' / 'index.html')
 
 
 def parse_metrics(values):

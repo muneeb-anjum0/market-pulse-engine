@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from 'react';
+import { relativeTime, request } from '../api.js';
+
+export default function ThreadVaultModal({ open, close, onSelect, onDelete, active }) {
+  const dialog = useRef(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [items, setItems] = useState([]);
+  const [editing, setEditing] = useState(null);
+  const [title, setTitle] = useState('');
+  const [notice, setNotice] = useState('');
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (open && !dialog.current.open) dialog.current.showModal();
+    if (!open && dialog.current.open) dialog.current.close();
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const data = await request('/api/threads?q=' + encodeURIComponent(query), { signal: controller.signal });
+        setItems(data);
+        setNotice('');
+      } catch (error) {
+        if (error.name !== 'AbortError') setNotice('Could not load history.');
+      }
+    }, 140);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [open, query, revision]);
+  async function mutate(item, body, method = 'PATCH') {
+    try {
+      await request('/api/threads/' + item.id, { method, body });
+      if (method === 'DELETE') {
+        setItems(rows => rows.filter(row => row.id !== item.id));
+        onDelete(item.id);
+      }
+      setEditing(null);
+      setRevision(value => value + 1);
+    } catch {
+      setNotice('Could not update the conversation.');
+    }
+  }
+  const rows = items.filter(row => filter === 'All' || (filter === 'Pinned' ? row.pinned : row.last_mode === 'summary'));
+  const groups = [['Pinned', rows.filter(row => row.pinned)], ['Recent', rows.filter(row => !row.pinned)]];
+  return <dialog ref={dialog} id="thread-vault" aria-labelledby="history-title" onClose={close}
+    onClick={event => { if (event.target === dialog.current) close(); }}>
+    <div className="modal-body">
+      <div className="modal-heading"><h2 id="history-title">History</h2><button className="quiet" onClick={close}>Close</button></div>
+      <input id="vault-search" autoFocus type="search" aria-label="Search conversations" placeholder="Find a conversation"
+        maxLength={1000} value={query} onChange={event => setQuery(event.target.value)} />
+      <div className="vault-filters" aria-label="Filter history">{['All', 'Pinned', 'AI Summary'].map(value =>
+        <button className="quiet" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}</div>
+      <div className="vault-list">{groups.filter(([, list]) => list.length).map(([name, list]) => <section key={name}>
+        <h3>{name}</h3>
+        {list.map(row => <div className="vault-row" data-active={active === row.id} key={row.id}>
+          {editing === row.id ? <form onSubmit={event => { event.preventDefault(); if (title.trim()) mutate(row, { title: title.trim() }); }}>
+            <input autoFocus aria-label="Conversation title" maxLength={160} value={title} onChange={event => setTitle(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setEditing(null); } }} />
+            <button className="quiet">Save</button>
+          </form> : <button className="vault-open" onClick={() => onSelect(row.id)}>
+            <strong>{row.title}</strong><small>{row.last_mode === 'summary' ? 'AI Summary' : 'Instant Brief'} · {relativeTime(row.updated_at)}</small>
+          </button>}
+          <div className="vault-actions">
+            <button className="quiet" onClick={() => mutate(row, { pinned: !row.pinned })}>{row.pinned ? 'Unpin' : 'Pin'}</button>
+            <button className="quiet" onClick={() => { setTitle(row.title); setEditing(row.id); }}>Rename</button>
+            <button className="quiet" onClick={() => { if (window.confirm('Delete this conversation?')) mutate(row, undefined, 'DELETE'); }}>Delete</button>
+          </div>
+        </div>)}
+      </section>)}</div>
+      <p role="status">{notice || (!rows.length && 'No conversations found.')}</p>
+    </div>
+  </dialog>;
+}

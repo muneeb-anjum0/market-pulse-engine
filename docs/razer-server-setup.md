@@ -1,6 +1,6 @@
 # A spare Razer, with a second job
 
-[Back to the project](../README.md) · [Run the stack](operations-and-api.md#first-start) · [AI budget](ai-and-rag.md#1-neural-networks-five-models-one-older-gpu)
+[Back to the project](../README.md) · [Run the stack](operations-and-api.md#run-and-upgrade) · [AI budget](architecture-and-rag.md#models-and-trade-offs)
 
 This started with a laptop that still worked perfectly well, but no longer needed
 to be the everyday machine. The Core i7-8750H, 16 GB DDR4 and GTX 1060 6 GB made it
@@ -148,7 +148,7 @@ The RAM budget leaves space for the rest of the laptop:
 
 Compose also sets swap limits equal to those caps. Persistent volumes keep the
 database and model downloads across restarts. Start the stack with the
-[operations guide](operations-and-api.md#first-start), then inspect actual memory
+[operations guide](operations-and-api.md#run-and-upgrade), then inspect actual memory
 and temperatures instead of assuming the caps make every workload comfortable.
 
 ## The Fedora `pulse` workflow

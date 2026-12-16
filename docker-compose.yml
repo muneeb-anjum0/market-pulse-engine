@@ -143,6 +143,7 @@ services:
       start_period: 60s
       retries: 5
 
+# These external names are the original data volumes, shared with existing installs.
 volumes:
   pgdata:
     name: market-pulse-engine_pgdata

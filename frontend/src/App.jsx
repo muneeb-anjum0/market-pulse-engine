@@ -1,0 +1,286 @@
+import { useEffect, useRef, useState } from 'react';
+import Header from './components/Header.jsx';
+import HeroEmptyState, { FeedMarquee } from './components/HeroEmptyState.jsx';
+import ChatDock from './components/ChatDock.jsx';
+import ResponseCard from './components/ResponseCard.jsx';
+import ThreadVaultModal from './components/ThreadVaultModal.jsx';
+import TrendsModal from './components/TrendsModal.jsx';
+import { preference, remember, request, summary, turnId } from './api.js';
+
+const researchPrompts = [
+  'How does overhead elbow extension affect triceps hypertrophy?',
+  'What do studies say about creatine and resistance training?',
+  'How does sleep affect athletic recovery?',
+  'How are small language models evaluated for retrieval?',
+  'What does research say about protein timing?',
+  'What changes running economy in trained runners?',
+];
+
+function briefSections(briefing) {
+  return [{ title: 'Overview', paragraphs: briefing.overview || [] },
+    { title: 'In-Depth', paragraphs: (briefing.in_depth || []).flatMap(point =>
+      point.paragraphs.map((paragraph, index) => ({ ...paragraph, lead: index === 0 ? point.title : undefined }))) }];
+}
+
+export default function App() {
+  const [domain, setDomain] = useState(() => preference('vantage_domain') === 'research' ? 'research' : 'news');
+  const [mode, setMode] = useState(() => preference('vantage_query_mode') === 'summary' ? 'summary' : 'instant');
+  const [sentiment, setSentiment] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [thread, setThread] = useState(null);
+  const [history, setHistory] = useState(false);
+  const [trends, setTrends] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [feeds, setFeeds] = useState([]);
+  const [newsPrompts, setNewsPrompts] = useState([]);
+  const [promptOffset, setPromptOffset] = useState(0);
+  const [sync, setSync] = useState({ running: false });
+  const active = useRef(null);
+  const refreshJob = useRef(null);
+  const refreshPending = useRef(false);
+  const latestDomain = useRef(domain);
+  const end = useRef(null);
+  const landing = messages.length === 0;
+
+  useEffect(() => {
+    latestDomain.current = domain;
+    document.documentElement.dataset.domain = domain;
+    remember('vantage_domain', domain);
+    setPromptOffset(0);
+  }, [domain]);
+  useEffect(() => remember('vantage_query_mode', mode), [mode]);
+
+  function reloadFeeds(target, signal) {
+    return request('/sources?domain=' + target, { signal }).then(data => {
+      if (latestDomain.current === target) setFeeds(data.sources);
+    });
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function update() {
+      try {
+        const data = await request('/api/status', { signal: controller.signal });
+        setStatus(data);
+        await reloadFeeds(domain, controller.signal);
+      } catch { /* Keep the last successful reading. */ }
+    }
+    update();
+    const timer = setInterval(update, 30000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [domain]);
+
+  function suggestions(signal) {
+    return request('/suggestions', { signal }).then(data => setNewsPrompts(data.suggestions.map(row => row.text))).catch(() => {});
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    suggestions(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    function shortcuts(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setHistory(value => !value);
+        setTrends(false);
+      }
+      if (event.shiftKey && event.key.toLowerCase() === 't' && !event.target.closest('input, textarea, [contenteditable]')) {
+        event.preventDefault();
+        setTrends(value => !value);
+        setHistory(false);
+      }
+    }
+    document.addEventListener('keydown', shortcuts);
+    return () => document.removeEventListener('keydown', shortcuts);
+  }, []);
+
+  useEffect(() => {
+    if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: 'instant' });
+  }, [messages]);
+
+  function useThread(value) {
+    setThread(value);
+    remember('vantage_active_thread_id', value);
+  }
+
+  function newChat() {
+    active.current?.abort();
+    active.current = null;
+    setBusy(false);
+    setMessages([]);
+    useThread(null);
+  }
+
+  async function loadThread(id) {
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    try {
+      const data = await request('/api/threads/' + id, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setMessages(data.messages);
+      const savedDomain = data.messages.findLast(row => row.payload?.domain)?.payload.domain;
+      setDomain(savedDomain === 'research' ? 'research' : 'news');
+      useThread(id);
+      setHistory(false);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        useThread(null);
+        setMessages([{ id: 'restore-error', role: 'assistant', content: error.message }]);
+      }
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  useEffect(() => {
+    const id = preference('vantage_active_thread_id');
+    if (id) loadThread(id);
+    return () => { active.current?.abort(); refreshJob.current?.abort(); };
+  }, []);
+
+  async function refresh() {
+    if (refreshPending.current) return;
+    refreshPending.current = true;
+    const target = domain;
+    const controller = new AbortController();
+    refreshJob.current = controller;
+    const { signal } = controller;
+    setSync(current => ({ ...current, running: true, message: '' }));
+    try {
+      const job = await request('/api/refresh?domain=' + target, { method: 'POST', signal });
+      const deadline = Date.now() + 300000;
+      while (!signal.aborted && Date.now() < deadline) {
+        const data = await request('/api/status?job_id=' + job.job_id, { signal });
+        setStatus(data);
+        const details = data.refresh;
+        if (details?.last_refreshed_at) {
+          setSync(current => ({ ...current, stamp: details.last_refreshed_at }));
+          await reloadFeeds(latestDomain.current, signal).catch(() => {});
+        }
+        if (details?.state === 'completed') {
+          setSync(current => ({ ...current, message: details.failed_sources > 0 ? 'Synced with some unavailable sources.' : 'Sync complete.' }));
+          return;
+        }
+        if (details?.state === 'failed') throw new Error('The refresh job failed.');
+        await new Promise(resolve => setTimeout(resolve, 2500));
+      }
+      if (!signal.aborted) setSync(current => ({ ...current, message: 'Sync continues in the background.' }));
+    } catch (error) {
+      if (!signal.aborted) setSync(current => ({ ...current, message: error.message }));
+    } finally {
+      refreshPending.current = false;
+      if (!signal.aborted) setSync(current => ({ ...current, running: false }));
+    }
+  }
+
+  async function send(prompt) {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    const id = turnId();
+    const answerId = id + '-answer';
+    const start = performance.now();
+    setBusy(true);
+    setMessages(previous => [...previous, { id, role: 'user', content: prompt },
+      { id: answerId, role: 'assistant', pending: true }]);
+    function show(payload, content) {
+      if (!signal.aborted) setMessages(previous => previous.map(message => message.id === answerId
+        ? { ...message, pending: false, payload, content } : message));
+    }
+    try {
+      const params = new URLSearchParams({ q: prompt, domain, mode });
+      if (domain === 'news' && sentiment) params.set('sentiment', sentiment);
+      const data = await request('/api/search?' + params, { signal });
+      const fallback = {
+        domain, mode: 'instant', articles: data.articles, briefing: data.briefing, consensus: data.evidence?.consensus,
+        message: data.message, note: data.status_note, visuals: data.briefing.visuals,
+        sections: briefSections(data.briefing), seconds: (performance.now() - start) / 1000,
+      };
+      let result = fallback;
+      if (data.stream_url) {
+        const sections = [];
+        let completed = false;
+        let streamNote = '';
+        try {
+          await summary(data.stream_url, signal, event => {
+            if (event.event === 'fallback') streamNote = event.note;
+            if (event.event === 'section') sections.push({ title: event.title, paragraphs: [] });
+            if (event.event === 'sentence' && sections.length) sections.at(-1).paragraphs.push(event);
+            if (event.event === 'status' || event.event === 'sentence') {
+              show({ ...fallback, mode: 'summary', sections: sections.map(section => ({
+                ...section, paragraphs: [...section.paragraphs],
+              })), note: event.event === 'status' ? event.note : null });
+            }
+            if (event.event === 'done') {
+              completed = true;
+              result = { ...fallback, mode: 'summary', sections, note: null, sources: event.sources,
+                visuals: event.visuals, consensus: event.consensus || fallback.consensus, seconds: (performance.now() - start) / 1000 };
+            }
+          });
+        } catch (error) {
+          if (signal.aborted) return;
+          streamNote = error.message;
+        }
+        if (!completed) result = { ...fallback, note: streamNote || 'Summary ended early. Showing Instant Brief.' };
+      }
+      if (signal.aborted) return;
+      show(result);
+      const content = result.message || result.sections.flatMap(section => section.paragraphs)
+        .map(paragraph => paragraph.prose || paragraph.claim || '').join('\n');
+      try {
+        const record = await request('/api/threads', { method: 'POST', signal,
+          body: { thread_id: thread, turn_id: id, prompt, content, payload: result } });
+        if (!signal.aborted) useThread(record.id);
+      } catch {
+        if (!signal.aborted) show({ ...result, note: [result.note, 'Could not save this turn to History.'].filter(Boolean).join(' ') });
+      }
+    } catch (error) {
+      show(undefined, error.message);
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  const prompts = domain === 'research' ? researchPrompts : newsPrompts;
+  const visible = prompts.slice(promptOffset, promptOffset + 3);
+  const visibleFeeds = feeds.filter(feed => (feed.domain || 'news') === domain);
+  return <>
+    <Header {...{ domain, setDomain, status, sync, refresh, newChat }} openHistory={() => setHistory(true)} openTrends={() => setTrends(true)} />
+    <main className={landing ? 'landing' : 'chat'}>
+      {landing ? <HeroEmptyState domain={domain} /> : <div id="thread" aria-label="Conversation">
+        {messages.map(item => item.role === 'user'
+          ? <div className="user" key={item.id}>{item.content}</div>
+          : <ResponseCard key={item.id} item={item} feeds={feeds} />)}
+        <div ref={end} />
+      </div>}
+      <div className="dock">
+        <ChatDock onSend={send} {...{ busy, mode, setMode, sentiment, setSentiment, domain }} />
+      </div>
+      {landing && <>
+        {visible.length > 0 && <div className="suggestions">
+          {visible.map(prompt => <button className="quiet" key={prompt} onClick={() => send(prompt)} disabled={busy}>{prompt}</button>)}
+          <button className="quiet reshuffle" onClick={() => {
+            if (promptOffset + 3 >= prompts.length) { setPromptOffset(0); if (domain === 'news') suggestions(); }
+            else setPromptOffset(promptOffset + 3);
+          }}>↻ Reshuffle</button>
+        </div>}
+        <FeedMarquee feeds={visibleFeeds} />
+      </>}
+    </main>
+    <ThreadVaultModal open={history} close={() => setHistory(false)} active={thread} onSelect={loadThread}
+      onDelete={id => { if (id === thread) newChat(); }} />
+    <TrendsModal open={trends} close={() => setTrends(false)} feeds={visibleFeeds} domain={domain} />
+  </>;
+}

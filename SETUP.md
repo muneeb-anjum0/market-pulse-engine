@@ -56,8 +56,9 @@ keeps the same quickstart reliable on machines without NVIDIA Container Toolkit.
     curl -fsS http://localhost:8000/health
     curl -fsS 'http://localhost:8000/search?q=GPU+inference&mode=instant'
 
-Open http://localhost:8000. The interface shows live worker and scraper
-telemetry. To see the GPU directly, run nvidia-smi on the host. To follow logs,
+Open http://localhost:8000. Compose builds the React SPA inside the API image.
+Switch between News and Research in the header. The first run collects and
+embeds new documents in the background. To see the GPU directly, run nvidia-smi on the host. To follow logs,
 use docker compose logs -f --tail=100.
 
 The browser listens on port 8000 on all host interfaces. Restrict access with
@@ -90,12 +91,19 @@ The Compose file pins the original named volume IDs from the Razer installation.
 If you move the stack to a different host, restore a database backup into the
 new pgdata volume before directing the API and worker to it.
 
-## Run tests
+## Build and test locally
 
-    docker run --rm --user 0 -v "$PWD:/app" -w /app vantage-api \
-      sh -c 'pip install -q -r tests/requirements.txt && python -m pytest -q'
+For development, install Node 22 and run the frontend build before the API
+tests. Production builds run inside Docker.
 
-Tests use in-memory fixtures. They do not add, update or remove live article rows.
+    cd frontend
+    npm ci
+    npm run build
+    cd ..
+    make test
+
+See [Operations and API](docs/operations-and-api.md) for Vite development mode
+and the API contracts.
 
 ## Running more than one worker
 

@@ -9,12 +9,10 @@ headless Ubuntu Server. I reach it from my Fedora laptop over the home network
 or Tailscale. Stories, models and the database stay on hardware I already own,
 so there is no cloud bill to keep an eye on.
 
-Open the page, ask what is happening, and follow the reporting back to its
-source. Vantage gathers new stories every five minutes from technology,
-markets, Pakistan, world news, the Middle East and sports. Local models help
-organize the reading, and a clean Daylight Emerald chat makes it easy to explore.
-
-![Vantage Daylight Emerald interface](docs/interface.png)
+Open Vantage to switch between News in Daylight Emerald and Research in Cobalt
+Blue. News covers regional reporting, technology, markets, world events, and
+sports across 45+ configured channels. Research searches published studies and
+preprints. Both modes offer an Instant Brief or an optional cited AI Summary.
 
 ## The shape of it
 
@@ -24,12 +22,13 @@ flowchart LR
     Bridge["LAN and Tailscale"]
     Fedora <--> Bridge
 
-    subgraph Sources["25 feed groups, 27 RSS endpoints"]
+    subgraph Sources["News feeds and research providers"]
         Tech["Tech and AI"]
         Markets["Markets"]
         Pakistan["Pakistan"]
         World["World and Middle East"]
         Sports["Sports"]
+        Research["Europe PMC, PubMed, OpenAlex, arXiv"]
     end
 
     subgraph Vantage["Vantage on the Razer laptop<br/>Ubuntu Server, i7-8750H, GTX 1060 6 GB"]
@@ -38,7 +37,7 @@ flowchart LR
             PostgreSQL[("postgres<br/>PostgreSQL 17 and pgvector")]
             Redis[("redis<br/>Deduplication and coordination")]
             Worker["gpu-worker<br/>Enrichment and local inference"]
-            API["api<br/>FastAPI, chat and DuckDB"]
+            API["api<br/>FastAPI, React SPA and DuckDB"]
         end
         subgraph Models["Five local Transformer models"]
             BGE["BGE base<br/>query and article embeddings"]
@@ -74,34 +73,15 @@ flowchart LR
     Pakistan --> Scraper
     World --> Scraper
     Sports --> Scraper
+    Research --> Scraper
 ~~~
 
-The worker can use up to 10 GiB of host memory for offloading. GPU inference has a 5.2 GiB
-VRAM ceiling and a 95 C thermal guard. Search embedding and reranking happen in
-the worker, alongside article enrichment, so the API does not keep extra copies
-of those models in RAM. On a machine without CUDA, the same pipeline runs on CPU.
+## Explore the project
 
-The code is grouped by job: `services/` holds the API, scraper, worker and their
-shared helpers; `infra/` holds SQL, feed settings and host service units; `docs/`
-holds the longer guides; and `tests/` holds the checks.
+- [Setup](SETUP.md) walks through CPU and GPU deployment.
+- [Architecture and retrieval](docs/architecture-and-rag.md) covers the local models, hybrid search, and engineering trade-offs.
+- [Feeds and interface](docs/feeds-and-ui.md) covers both corpora and the React experience.
+- [Operations and API](docs/operations-and-api.md) documents the JSON contracts, refresh jobs, and tests.
+- [The Razer server](docs/razer-server-setup.md) covers the headless host and Tailscale setup.
 
-## Find your way around
-
-| Guide | What it covers |
-|---|---|
-| [Quick setup](SETUP.md) | Start the stack on a GPU host or an ordinary CPU laptop |
-| [AI and RAG](docs/ai-and-rag.md) | Models, hybrid retrieval, reranking and cited synthesis |
-| [Data and architecture](docs/data-and-architecture.md) | Feed ingestion, Redis, Postgres queues and DuckDB |
-| [The Razer server](docs/razer-server-setup.md) | Headless Ubuntu, cooling, GPU setup and Tailscale |
-| [Feeds and interface](docs/feeds-and-ui.md) | The live source directory and Daylight Emerald interface |
-| [Operations and API](docs/operations-and-api.md) | Environment settings, commands, endpoints and tests |
-
-Vantage is a personal reading tool, not an oracle. Article links point to the
-original publisher. Model sentiment and generated summaries can be wrong, so
-follow the source when a detail matters.
-
-The response offers Instant Brief and AI Summary, verified article links and a
-compact Coverage Tone capsule. Qwen stays warm with automatic GPU and RAM
-placement, a 95 C thermal ceiling and a 5.2 GiB VRAM guard. The measured
-uncached GPU reranker median is about 81 ms. Original external volumes preserve
-the live database. Fresh installations create them once using SETUP.md.
+The source code lives in `frontend/`, `services/`, `infra/`, and `tests/`.
