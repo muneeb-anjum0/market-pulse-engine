@@ -10,6 +10,9 @@ from services.worker.pipeline.prompting import messages
 
 @pytest.mark.parametrize('question', ['what is 2 + 2?', 'calculate 15% of 400', 'write python code', 'hello', 'recipe for soup'])
 def test_intent_gate_skips_retrieval(monkeypatch, question):
+    from services.shared.planning import Plan
+    monkeypatch.setattr(search, 'plan', lambda q: (Plan(intent='out_of_scope', preferred_domain='news',
+                         entities=[], semantic_query='out_of_scope'), 'qwen', 1))
     monkeypatch.setattr(search, 'retrieve', lambda *args: pytest.fail('Unexpected retrieval'))
     response = TestClient(app).get('/api/search', params={'q': question}).json()
     assert response['out_of_scope'] and response['articles'] == []
@@ -117,11 +120,10 @@ def test_casual_research_queries_link_the_relevant_study(monkeypatch, question):
 
     def candidates(query, topic, embedding, **kwargs):
         assert kwargs['domain'] == 'research'
-        assert 'triceps' in kwargs['lexical'] and 'hypertrophy' in kwargs['lexical']
         return [article.copy(), distractor.copy()]
 
     monkeypatch.setattr(retrieval, 'candidates', candidates)
-    monkeypatch.setattr(retrieval, 'scores', lambda query, pairs: ([-1.5, -1.5], False))
+    monkeypatch.setattr(retrieval, 'scores', lambda query, pairs: ([4, -9], False))
     monkeypatch.setattr(search, 'encode_query', lambda query: [0] * 768)
     monkeypatch.setattr(search, 'augment', lambda query: {'added': 0, 'providers_available': 2})
     monkeypatch.setattr(search_cache, 'get', lambda *args: None)
@@ -133,26 +135,6 @@ def test_casual_research_queries_link_the_relevant_study(monkeypatch, question):
     assert response['briefing']['overview'][0]['citations'][0]['url'] == article['url']
 
 
-def test_expansion_is_shared_with_external_providers():
-    from services.shared.query_terms import provider_queries
-    europe, alex = provider_queries('how do triceps grow')
-    assert '"triceps brachii"' in europe and '"hypertrophy" OR "muscle growth"' in europe
-    assert alex == 'triceps brachii hypertrophy'
-
-
-def test_creatine_question_reduces_to_core_research_terms():
-    from services.shared.query_terms import terms, research_groups, provider_queries
-    question = 'How much daily creatine supports strength and muscle growth?'
-    assert terms(question) == ['creatine', 'strength', 'muscle', 'growth']
-    groups = research_groups(question)
-    assert ('muscle',) in groups
-    europe, alex = provider_queries(question)
-    assert '"creatine"' in europe and '"strength"' in europe and '"muscle"' in europe
-    assert '"hypertrophy" OR "muscle growth"' in europe
-    assert 'much' not in europe and 'daily' not in europe and 'supports' not in europe
-    assert alex == 'creatine strength muscle hypertrophy'
-
-
 def test_creatine_question_returns_grounded_studies_and_summary(monkeypatch):
     article = {'id': 22, 'domain': 'research', 'source': 'pubmed', 'publication_year': 2024,
                'journal': 'Sports Nutrition Review', 'title': 'Creatine supplementation and strength gains',
@@ -161,10 +143,9 @@ def test_creatine_question_returns_grounded_studies_and_summary(monkeypatch):
                'summary': 'Creatine improved strength and muscle growth during resistance training.'}
     def candidates(query, topic, embedding, **kwargs):
         assert kwargs['domain'] == 'research'
-        assert all(word in kwargs['lexical'] for word in ('creatine', 'strength', 'muscle', 'hypertrophy'))
         return [article.copy()]
     monkeypatch.setattr(retrieval, 'candidates', candidates)
-    monkeypatch.setattr(retrieval, 'scores', lambda query, pairs: ([-1.2], False))
+    monkeypatch.setattr(retrieval, 'scores', lambda query, pairs: ([4], False))
     monkeypatch.setattr(search, 'encode_query', lambda query: [0] * 768)
     monkeypatch.setattr(search, 'augment', lambda query: {'added': 0, 'providers_available': 2})
     monkeypatch.setattr(search_cache, 'get', lambda *args: None)
@@ -220,5 +201,25 @@ def test_research_summary_context_caps_studies_and_abstract_size(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def offline_planner(monkeypatch):
-    from services.api.services.planner import timeout_plan
-    monkeypatch.setattr(search, 'plan', lambda question: (timeout_plan(question), 'timeout', 4000))
+    from services.shared.planning import Plan
+    monkeypatch.setattr(retrieval, 'review', lambda text, rows: rows)
+    def stub(q):
+        return Plan(intent='search', preferred_domain=q.active_domain, entities=[],
+                    semantic_query=q.query), 'test', 0
+    monkeypatch.setattr(search, 'plan', stub)
+
+
+def test_live_providers_use_identical_semantic_query(monkeypatch):
+    import threading
+    barrier = threading.Barrier(2)
+    seen = []
+
+    def harvest(jobs, timeout):
+        seen.append((*jobs[0], timeout))
+        barrier.wait(timeout=2)
+        return [[]]
+
+    monkeypatch.setattr(research, 'harvest', harvest)
+    topic = 'triceps brachii resistance training'
+    research.augment(topic)
+    assert set(seen) == {(provider, topic, 4) for provider in (europe_pmc, openalex)}

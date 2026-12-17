@@ -5,15 +5,13 @@ import CoverageTonePill from './CoverageTonePill.jsx';
 
 function Links({ rows, publisher = row => row.source, sentiment = false }) {
   const seen = new Set();
-  const outlets = new Set();
   return rows.flatMap(row => {
     const url = safeUrl(row.url);
     if (!url || seen.has(url)) return [];
     const separator = seen.size ? ', ' : '';
     seen.add(url);
-    const name = row.source_name || publisher(row) || row.title;
-    const title = outlets.has(name) ? row.title : name;
-    outlets.add(name);
+    const name = row.source_name || publisher(row);
+    const title = name && name !== row.title ? name : new URL(url).hostname;
     const tone = ['negative', 'positive'].includes(row.sentiment_label) ? row.sentiment_label : 'neutral';
     return <Fragment key={url}>{separator}<a className={sentiment ? 'source-tone-' + tone : 'inline-citation'}
       href={url} target="_blank" rel="noopener noreferrer" title={row.title}>{title}</a></Fragment>;

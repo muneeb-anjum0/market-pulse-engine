@@ -45,7 +45,12 @@ def normalize_output(text):
             data = json.loads(re.sub(r',\s*([}\]])', r'\1', text))
         except json.JSONDecodeError:
             if text.startswith(('{', '[')):
-                raise ValueError('Incomplete or malformed briefing JSON')
+                # Keep a complete cited overview if generation stopped inside a later field.
+                from pydantic_core import from_json
+                partial = from_json(text, allow_partial=True)
+                if not isinstance(partial, dict) or not isinstance(partial.get('overview'), str) or '[S' not in partial['overview']:
+                    raise ValueError('Incomplete or malformed briefing JSON')
+                return {'overview': partial['overview'], 'in_depth': []}
             return markdown_sections(text)
     for _ in range(4):
         if isinstance(data, dict) and len(data) == 1 and next(iter(data)) in {'response', 'result', 'output', 'report'}:

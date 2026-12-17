@@ -216,7 +216,10 @@ def run():
                         cleaned = clean_entities(extracted, text[:2000])
                         conn.execute(
                             'INSERT INTO enriched_insights(article_id,sentiment_label,sentiment_score,sentiment_probs,entities,keywords,embedding,inference_ms) '
-                            'VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(article_id) DO NOTHING',
+                            'VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(article_id) DO UPDATE SET '
+                            'embedding=excluded.embedding,entities=excluded.entities,keywords=excluded.keywords,'
+                            'sentiment_score=excluded.sentiment_score,sentiment_label=excluded.sentiment_label,'
+                            'sentiment_probs=excluded.sentiment_probs,inference_ms=excluded.inference_ms,processed_at=now()',
                             (row['id'], max(scores, key=scores.get), scores['positive'] - scores['negative'],
                              Jsonb(scores), Jsonb(cleaned), list({entity['text'] for entity in cleaned}),
                              np.asarray(vector, dtype=np.float32), elapsed_ms / len(rows)),

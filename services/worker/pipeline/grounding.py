@@ -13,7 +13,10 @@ def plain(value):
 
 
 def source_name(article):
-    return plain(article.get('source_name') or article.get('source') or article['title'])
+    label = article.get('source_name') or article.get('source')
+    if not label or label == article.get('title'):
+        label = urlsplit(article.get('url', '')).hostname or 'Unknown publisher'
+    return plain(label).rstrip('.')
 
 
 def aliases(article):

@@ -44,7 +44,7 @@ flowchart LR
             FinBERT["FinBERT<br/>sentiment"]
             NER["BERT NER<br/>entities"]
             Reranker["BGE reranker<br/>relevance"]
-            Qwen["Qwen 2.5 3B<br/>optional synthesis"]
+            Qwen["Qwen 2.5 3B<br/>planning, relevance and synthesis"]
         end
         subgraph Infra["infra/"]
             FeedFile["feeds.yaml<br/>hot reload"]
@@ -79,7 +79,7 @@ flowchart LR
 ## Explore the project
 
 - [Setup](SETUP.md) walks through CPU and GPU deployment.
-- [Architecture and retrieval](docs/architecture-and-rag.md) covers the local models, hybrid search, and engineering trade-offs.
+- [Architecture and retrieval](docs/architecture-and-rag.md) covers the local models, semantic search, and engineering trade-offs.
 - [Feeds and interface](docs/feeds-and-ui.md) covers both corpora and the React experience.
 - [Operations and API](docs/operations-and-api.md) documents the JSON contracts, refresh jobs, and tests.
 - [The Razer server](docs/razer-server-setup.md) covers the headless host and Tailscale setup.

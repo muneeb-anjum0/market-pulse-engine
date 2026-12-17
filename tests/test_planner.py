@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from services.api.main import app
 from services.api.routes import search
 from services.api.services import planner, retrieval
-from services.shared.planning import Plan, Question, normalize
+from services.shared.planning import Plan, Question, decode_plan
 from services.worker.pipeline.grounding import match_reference
 
 
@@ -11,8 +11,8 @@ from services.worker.pipeline.grounding import match_reference
                                         ('triceps grow when?', 'triceps brachii'), ('creatine','creatine')])
 def test_planner_contract(query, name, monkeypatch):
     question = Question(query=query, active_domain='research')
-    result = normalize(question, Plan(intent='search', preferred_domain='research', entities=[],
-                       keywords=[query], search_queries=[query], standalone_query=query))
+    import json
+    result = decode_plan(json.dumps(['research',[name],name]), question)
     assert name in result.entities
     cache = {}
     monkeypatch.setattr(planner.search_cache, 'read', cache.get)
@@ -30,7 +30,7 @@ def test_planner_contract(query, name, monkeypatch):
 
 
 def test_bridge(monkeypatch):
-    monkeypatch.setattr(search, 'plan', lambda q: (planner.timeout_plan(q), 'timeout', 4000))
+    monkeypatch.setattr(search, 'plan', lambda q: (Plan(intent='search', preferred_domain='news', entities=['OpenAI'], semantic_query='OpenAI'), 'qwen', 50))
     monkeypatch.setattr(search.search_cache, 'get', lambda *a: None)
     monkeypatch.setattr(search.search_cache, 'put', lambda *a: None)
     monkeypatch.setattr(search, 'augment', lambda *a: {'added':0, 'providers_available':0})
@@ -40,10 +40,9 @@ def test_bridge(monkeypatch):
 
 
 def test_acronym(monkeypatch):
-    plan = planner.timeout_plan(Question(query='triceps',active_domain='research'))
-    monkeypatch.setattr(retrieval,'candidates',lambda *a,**kw:[dict(title='TRICEPS traffic control',id=1,direct_rank=1,rrf_score=1)])
-    monkeypatch.setattr(retrieval,'scores',lambda *a: ([8],False))
-    assert not retrieval.retrieve(None,lambda _:[],plan,domain='research')[0]
+    monkeypatch.setattr(retrieval,'candidates',lambda *a,**kw:[dict(title='TRICEPS traffic control',id=1,similarity=.55)])
+    monkeypatch.setattr(retrieval,'scores',lambda *a: ([-10],False))
+    assert not retrieval.retrieve(None,lambda _:[],'triceps brachii',domain='research')[0]
     for label,source in [('CNBC','CNBC Tech & Markets'),('Dawn News','Dawn')]:
         assert match_reference(label,[dict(source_name=source,title='Report')]) == [0]
 
@@ -52,10 +51,10 @@ def test_decode_followup_and_abstain():
     from services.shared.planning import decode_plan
     question = Question(query='what happened next?', active_domain='news',
                         history=[dict(prompt='Open AI', answer='A hearing was scheduled.')])
-    result = decode_plan('["news","Open AI","OpenAI hearing","decision"]', question)
+    result = decode_plan('["news",["OpenAI"],"OpenAI hearing decision"]', question)
     assert result.entities == ['OpenAI']
-    assert 'hearing' in result.standalone_query
-    assert decode_plan('["out_of_scope"]', Question(query='2 + 2', active_domain='news')).intent == 'out_of_scope'
+    assert 'hearing' in result.semantic_query
+    assert decode_plan('["out_of_scope",[],""]', Question(query='2 + 2', active_domain='news')).intent == 'out_of_scope'
 
 
 def test_counts_and_glow():
@@ -68,13 +67,21 @@ def test_counts_and_glow():
     assert 'overflow: visible' in (src / 'theme.css').read_text()
 
 
-def test_explicit_acronym_survives_planner_drift():
-    from services.shared.planning import decode_plan
-    question = Question(query='What happened with BISP payments?', active_domain='research')
-    plan = decode_plan('["reporting","BISPS payments","payment delays"]', question)
-    assert plan.preferred_domain == 'news'
-    assert plan.entities == ['BISP']
-    assert plan.search_queries == ['bisp payments']
+def test_rsa_query_uses_the_plan_for_both_models(monkeypatch):
+    question = Question(query='There was an issue on RSA encrpytion.', active_domain='news')
+    plan = decode_plan('["news",["RSA"],"RSA encryption"]', question)
+    seen = []
+    def rank(topic, pairs):
+        seen.append(topic)
+        return ([4, -10], False)
+    rows = [dict(id=i, title=t, similarity=.67, entities=[]) for i,t in enumerate(
+            ['RSA encryption security', 'Introducing Issues'])]
+    monkeypatch.setattr(retrieval, 'scores', rank)
+    monkeypatch.setattr(retrieval, 'review', lambda topic, rows: rows)
+    monkeypatch.setattr(retrieval, 'candidates', lambda *a, **kw: rows)
+    result,_ = retrieval.retrieve(None, seen.append, plan.semantic_query)
+    assert seen == ['RSA encryption'] * 2
+    assert [row['id'] for row in result] == [0]
 
 
 def test_publisher_footnotes_cannot_bind_other_articles():
@@ -83,3 +90,16 @@ def test_publisher_footnotes_cannot_bind_other_articles():
                  url=f'https://example.org/{i}') for i in (1, 2)]
     result = editorial_sections(rows)
     assert [c['article_id'] for c in result['overview'][0]['citations']] == [1, 2]
+
+
+def test_summary_failure_records_reason(caplog):
+    from services.worker.pipeline.synthesis import event
+    import json
+    event('fallback', {'reason': 'citation_mismatch', 'note': 'Unknown citation'})
+    assert json.loads(caplog.records[-1].message)['reason'] == 'citation_mismatch'
+
+
+def test_truncated_depth_keeps_only_complete_overview():
+    from services.worker.pipeline.schema import normalize_output
+    result = normalize_output('{"overview":"The trial ended [S1].","in_depth":[{"heading":"Trial')
+    assert result == {'overview': 'The trial ended [S1].', 'in_depth': []}

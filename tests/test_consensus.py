@@ -200,12 +200,15 @@ def test_visuals_require_comparable_evidence_and_honor_model_selection():
     assert answer['visuals'] == []
 
 
-def test_event_relevance_requires_the_named_location():
-    from services.api.services.retrieval import event_matches
-
-    query = 'What happened at the Khairpur police station?'
-    assert event_matches(query, {'title': 'Police station attacked in Khairpur', 'body': ''})
-    assert not event_matches(query, {'title': 'Police station attacked in Karachi', 'body': ''})
+def test_event_relevance_uses_neural_review(monkeypatch):
+    from services.api.services import retrieval
+    rows = [dict(title='Police station attacked in '+city, id=i, similarity=.75, entities=[])
+            for i, city in enumerate(['Karachi', 'Khairpur'])]
+    monkeypatch.setattr(retrieval, 'candidates', lambda *a, **kw: rows)
+    monkeypatch.setattr(retrieval, 'scores', lambda *a: ([2, 1], False))
+    monkeypatch.setattr(retrieval, 'review', lambda query, pool: pool[1:])
+    result, _ = retrieval.retrieve(None, lambda text: [], 'Khairpur police station')
+    assert [row['id'] for row in result] == [1]
 
 
 def test_qwen_idle_expiry_is_disabled_at_zero():
@@ -327,3 +330,13 @@ def test_repeated_details_do_not_discard_cited_overview():
     }), rows)
     assert answer['overview'][0]['citations'][0]['article_id'] == 1
     assert not answer['in_depth']
+
+
+def test_plain_summary_keeps_sentence_attribution_without_json():
+    from services.worker.pipeline.answer import format_summary
+    rows = [article(1, 'dawn', 'Flooding closed schools in the capital.'),
+            article(2, 'geo_news', 'Rescue teams evacuated residents overnight.')]
+    result = format_summary('Overview\nFlooding closed schools in the capital. [S1]\n'
+                            'In-Depth\n### Emergency response\nRescue teams evacuated residents overnight. [S2]', rows)
+    assert result['overview'][0]['citations'][0]['article_id'] == 1
+    assert result['in_depth'][0]['citations'][0]['article_id'] == 2

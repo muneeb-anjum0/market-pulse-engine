@@ -284,3 +284,13 @@ def format_generated_json(text, rows):
             markers = [marker for marker in dict.fromkeys(markers) if marker not in existing]
             lines.extend(['### ' + heading, body + (' ' + ''.join(markers) if markers else '')])
     return format_answer('\n'.join(lines), rows, require_generated=True)
+
+
+def format_summary(text, rows):
+    if text.lstrip().startswith(('{', '```json')):
+        return format_generated_json(text, rows)
+    # Keep a citation with its sentence when splitting prose for evidence checks.
+    text = re.sub(r'([.!?])[ \t]+((?:\[S\d+\][ \t]*)+)',
+                  lambda m: ' ' + m[2].rstrip() + m[1] + ' ', text)
+    lines = [clean_model_prose(line) for line in text.splitlines()]
+    return format_answer('\n'.join(lines), rows, require_generated=True)

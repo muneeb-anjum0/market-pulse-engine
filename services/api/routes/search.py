@@ -13,7 +13,7 @@ from services.api import db
 from services.api.services.research import augment
 from services.api.services.briefing import instant_brief
 from services.api.services.inference import embed_query
-from services.api.services.retrieval import retrieve, suggested_headline
+from services.api.services.retrieval import retrieve
 from services.api.services import search_cache
 from services.api.services.synthesis import admission, consume, proxy
 from services.shared.evidence import consensus_evidence, unique_articles
@@ -55,10 +55,6 @@ def search(
         history = [dict(prompt=user['content'], answer=answer['content'])
                    for answer,user in reversed(list(zip(rows[::2],rows[1::2])))]
     planned, backend, elapsed = plan(Question(query=q, active_domain=domain, history=history))
-    headline = suggested_headline(q) if domain == 'news' else None
-    if headline:
-        planned = planned.model_copy(update={'standalone_query': headline,
-                                             'entities': [headline, *planned.entities]})
     rejected = planned.intent == 'out_of_scope'
     limit = min(limit, 5)
     canonical_mode = 'instant' if mode == 'instant' else 'summary'
@@ -77,15 +73,16 @@ def search(
             'rerank_cached': True,
             'search_cache_hit': True,
         }
-    elif rejected:
+    elif rejected or domain != planned.preferred_domain:
+        # An explicit request for reporting cannot be fulfilled by a study, or vice versa.
         articles, timings = [], {}
     else:
         try:
-            articles, timings = retrieve(db.query, encode_query, planned, sentiment, 10, domain)
+            articles, timings = retrieve(db.query, encode_query, planned.semantic_query, sentiment, 10, domain)
             if domain == 'research' and timings.get('eligible_count', len(articles)) < 3:
-                augmentation = augment(planned.search_queries)
+                augmentation = augment(planned.semantic_query)
                 if augmentation['added']:
-                    articles, timings = retrieve(db.query, encode_query, planned, sentiment, 10, domain)
+                    articles, timings = retrieve(db.query, encode_query, planned.semantic_query, sentiment, 10, domain)
         except (OSError, ValueError, httpx.HTTPError) as exc:
             log.warning('Search inference failed: %s', exc)
             raise HTTPException(503, 'The local inference worker is not ready') from exc
@@ -107,7 +104,7 @@ def search(
     elif not articles:
         message = 'No matching reporting found yet.' if domain == 'news' else 'No matching studies found yet.'
     response = {
-        'domain': domain, 'out_of_scope': rejected, 'message': message,
+        'semantic_query': planned.semantic_query, 'domain': domain, 'out_of_scope': rejected, 'message': message,
         'research_augmentation': augmentation,
         'evidence': {'consensus': consensus_evidence(articles)},
         'articles': articles,
@@ -119,12 +116,12 @@ def search(
         'stream_url': None,
     }
     if mode in ('summary', 'synthesis', 'ai_brief') and articles:
-        prompt = (q + " Topic: " + planned.standalone_query)[:1000]
+        prompt = planned.semantic_query
         stream, note = admission(prompt, articles)
         response.update(stream_url=stream, status_note=note, mode_used=('ai_brief' if mode == 'ai_brief' else 'summary') if stream else 'instant')
     timings.update(planner=backend, planning_ms=elapsed)
     if not rejected and not articles and domain != planned.preferred_domain:
-        alternate, stats = retrieve(db.query, encode_query, planned, None, 10, planned.preferred_domain)
+        alternate, stats = retrieve(db.query, encode_query, planned.semantic_query, None, 10, planned.preferred_domain)
         if alternate:
             response.update(suggested_domain=planned.preferred_domain, suggested_count=stats.get('eligible_count', len(alternate)))
     return response

@@ -1,19 +1,12 @@
 import pytest
-from services.api.services.retrieval import fuse, retrieve
+from services.api.services.retrieval import retrieve
 from services.api.services import retrieval
 from services.api.services.briefing import frame_contrast
 from services.api.services.storylines import cluster
 from services.worker.pipeline.grounding import validate_line
 
 
-def test_rrf_rewards_overlap_and_preserves_rank():
-    result=fuse([{'id':1},{'id':2}],[{'id':2,'lexical_score':3},{'id':3}])
-    assert result[0]['id']==2
-    assert result[0]['rrf_score']==1/62+1/61
-    assert result[0]['vector_rank']==2 and result[0]['lexical_rank']==1
-
-
-def test_reranker_reorders_fused_candidates(monkeypatch):
+def test_reranker_reorders_dense_candidates(monkeypatch):
     rows=[{'id':i,'title':str(i),'body':'Source report','entities':[],'similarity':.8,'rrf_score':1/(61+i)} for i in range(3)]
     monkeypatch.setattr(retrieval,'candidates',lambda *args, **kwargs:rows)
     class Scores:
@@ -64,7 +57,7 @@ def test_prompt_includes_top_five_passages_for_a_unified_overview():
     from services.worker.pipeline.prompting import messages
     rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(10)]
     prompt=messages('Compare reporting',rows)
-    assert 'Return a single JSON object' in prompt[0]['content']
+    assert 'Write a concise executive briefing' in prompt[0]['content']
     assert 'OPTIONAL AGREEMENT HINTS' in prompt[1]['content']
     assert '[S5] Source: Outlet 4' in prompt[1]['content']
     assert all(row['url'] in prompt[1]['content'] for row in rows[:5])
@@ -116,10 +109,11 @@ def test_gpu_scores_are_used_and_pair_cache_avoids_duplicate_requests(monkeypatc
 
 
 def test_retrieval_reports_uncached_scoring_time(monkeypatch):
+    monkeypatch.setattr(retrieval, "review", lambda text, rows: rows)
     rows=[{'id':1,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01,'similarity':.8}]
     monkeypatch.setattr(retrieval,'candidates',lambda *args, **kwargs:rows)
     monkeypatch.setattr(retrieval,'scores',lambda *args:((1.0,),False))
-    ticks=iter([10.0,10.025,10.145])
+    ticks=iter([10.0,10.025,10.145,10.145])
     monkeypatch.setattr(retrieval.time,'perf_counter',lambda:next(ticks))
     result,timing=retrieve(None,lambda _:[], 'query')
     assert timing['rerank_ms']==120.0
@@ -153,6 +147,7 @@ def test_relevance_is_shared_before_perspective_and_limit(monkeypatch):
 
 
 def test_low_similarity_rows_are_removed_before_limit(monkeypatch):
+    monkeypatch.setattr(retrieval, "review", lambda text, rows: rows)
     rows=[{'id':i,'title':'Report','body':'Evidence','entities':[],'rrf_score':.01,
            'similarity':.1 if i<11 else .8,'sentiment_label':'negative'} for i in range(1,13)]
     monkeypatch.setattr(retrieval,'candidates',lambda *args, **kwargs:rows)
@@ -166,41 +161,10 @@ def test_candidate_sql_never_restricts_sentiment():
     def query(sql,params):
         calls.append((sql,params));return []
     assert retrieval.candidates(query,'topic',[0.0]*768)==[]
-    assert len(calls)==2
-    assert all('e.sentiment_label=%s' not in sql for sql,_ in calls)
-    assert [len(params) for _,params in calls]==[3,4]
-
-
-def test_headline_suggestion_matches_currency_and_entity_across_phrasing():
-    from services.api.services.retrieval import headline_anchors, matches_headline, suggested_headline
-
-    headline = suggested_headline('How are outlets covering “BISP payments to increase to Rs18,000 from Jan 2027”?')
-    assert headline == 'BISP payments to increase to Rs18,000 from Jan 2027'
-    anchors = headline_anchors(headline)
-    assert matches_headline({'title': 'Govt to raise BISP assistance to Rs 18000 from next month'}, anchors)
-    assert not matches_headline({'title': 'BISP expands school enrollment program'}, anchors)
-    assert not matches_headline({'title': 'Pension payments to increase to Rs18,000'}, anchors)
-
-
-@pytest.mark.parametrize('headline', [
-    "How are outlets covering 'BISP payments rise'?",
-    'How are outlets covering “BISP payments rise”?',
-    'What happened with "BISP payments rise"?',
-    'What are the key details behind "BISP payments rise"?',
-    'What led to this development: "BISP payments rise"?',
-])
-def test_wrapped_headline_quote_variants(headline):
-    from services.api.services.retrieval import suggested_headline
-    assert suggested_headline(headline) == 'BISP payments rise'
-
-
-def test_bisp_update_uses_payment_context_without_losing_acronym(monkeypatch):
-    def candidates(query, topic, vector, **kwargs):
-        assert kwargs['lexical'] == 'bisp'
-        assert vector == 'BISP payments'
-        return []
-    monkeypatch.setattr(retrieval, 'candidates', candidates)
-    assert retrieve(None, lambda text: text, 'BISP update')[0] == []
+    assert len(calls)==1
+    sql,params=calls[0]
+    assert 'ORDER BY e.embedding <=>' in sql and 'WHERE a.domain=%s' in sql
+    assert all(token not in sql.lower() for token in ('ilike','tsquery','search_tsv','sentiment_label=%s'))
 
 
 @pytest.mark.parametrize('headline', [
@@ -209,8 +173,6 @@ def test_bisp_update_uses_payment_context_without_losing_acronym(monkeypatch):
 ])
 def test_suggested_questions_preserve_the_indexed_headline(headline):
     from services.api.services.storylines import story_question
-    from services.api.services.retrieval import suggested_headline
     for anchor in range(3):
         question = story_question(headline, anchor)
         assert headline in question
-        assert suggested_headline(question) == headline

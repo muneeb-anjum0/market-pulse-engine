@@ -24,9 +24,9 @@ before exposing the dashboard. Keep the token the same for the API and worker.
 
 ## CPU mode
 
-The default stack detects that CUDA is unavailable and runs the full ingestion,
-search, sentiment and entity pipeline on CPU. Qwen synthesis reports itself as
-unavailable, and Instant Brief remains available.
+The base stack can ingest feeds and run embedding, sentiment and entity
+models on CPU. Both chat modes require Qwen planning on the GPU worker.
+With no planner, an uncached question returns HTTP 503.
 
     docker compose up -d --build
 

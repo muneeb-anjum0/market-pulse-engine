@@ -30,18 +30,18 @@ warehouse.
 
 The worker runs Qwen at `/plan` with the question and up to two recent turns
 from the same workspace. Redis reuses plans for an hour when the domain,
-question and context match. A four second timeout switches to local keyword
-planning. Out of scope requests stop here. A suggested domain switch needs
-a click before the other workspace opens.
+question and context match. If the planner is unavailable the API returns a retryable
+error. Out of scope requests stop before retrieval.
 
-PostgreSQL combines direct entity matches, English `tsvector` lexical matching and `ts_rank_cd` ranking
-with HNSW cosine search over normalized `BAAI/bge-base-en-v1.5` embeddings.
-Reciprocal Rank Fusion combines the candidate lists at `k=60`.
-`BAAI/bge-reranker-base` reranks candidates on the worker using raw logits.
-Direct matches can bypass the score floors. Other cutoffs run before perspective filtering. The intent
-gate handles common requests outside the corpus, and no qualifying results
-produce an explicit empty response. Sparse Research queries can source,
-embed, and rank additional abstracts in the same request.
+The API embeds the planned phrase with `BAAI/bge-base-en-v1.5` and searches
+only the selected corpus using HNSW cosine distance. The worker scores all
+12 candidates with `BAAI/bge-reranker-base`. For sparse results and scientific
+studies, Qwen reviews the shortlist for topical relevance before perspective
+filtering. No entity or literal word match can bypass scoring.
+
+With fewer than three qualifying studies, Vantage sends the planned phrase
+to Europe PMC and OpenAlex concurrently. New abstracts are indexed before
+another semantic search. Only a manual switch opens another workspace.
 
 Query embeddings and reranking share the worker's private `/embed` and
 `/rerank` endpoints. Warm models avoid per-request loading. Redis stores
@@ -53,8 +53,8 @@ reranker computations in process.
 
 Instant Brief organizes retrieved passages deterministically. AI Summary adds
 local Qwen generation and streams structured sections with source attributions.
-The worker normalizes variant output schemas and binds citations to retrieved
-URLs. An abstract often omits study design details or participant demographics.
+The worker converts cited prose into structured sections and binds source
+IDs to retrieved URLs. It also accepts older JSON responses. An abstract often omits study design details or participant demographics.
 Generated claims still need checking against the papers or reporting.
 
 BGE, FinBERT, BERT NER, and BGE reranking use FP16 on CUDA. The worker loads
@@ -63,8 +63,8 @@ budget for offloading. GPU memory has a 5.2 GiB guard and the worker pauses hot
 batches at the 95 C ceiling. Inference shares one older GPU, so a long summary
 raises latency for interactive search and batch processing. The worker pauses
 batches briefly for interactive requests and can fall back to Instant Brief
-when synthesis is unavailable. On CPU, ingestion and Instant Brief remain
-available.
+when synthesis is unavailable. On CPU, ingestion remains available. New chat queries
+require a GPU worker with Qwen loaded.
 
 One Compose project, one PostgreSQL database, and a private Redis instance fit
 the hardware and make backups straightforward. The React application ships

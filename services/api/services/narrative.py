@@ -1,4 +1,6 @@
 """Source-grounded narrative fields for the conversational interface."""
+from services.shared.article_text import clean_body, publisher
+from services.shared.feeds import get_feeds
 import re
 from html import unescape
 from html.parser import HTMLParser
@@ -30,7 +32,7 @@ class FeedText(HTMLParser):
 def summary_snippet(body, title, maximum=240):
     parser = FeedText()
     parser.feed(str(body or ''))
-    text = plain_text(' '.join(parser.parts))
+    text = clean_body(plain_text(' '.join(parser.parts)))
     if not text:
         text = plain_text(title)
     if len(text) <= maximum:
@@ -45,6 +47,8 @@ def format_article(article):
     article['title'] = plain_text(article.get('title'))
     if isinstance(article.get('url'), str):
         article['url'] = article['url'].replace(chr(0x2014), '%E2%80%94').replace(chr(0x2013), '%E2%80%93')
+    if article.get('domain') == 'news':
+        article['source_name'] = publisher(article, {f['id']: f['name'] for f in get_feeds(False)})
     body = article.pop('body', None)
     article['excerpt'] = summary_snippet(body, article['title'], maximum=3000)
     article['summary'] = summary_snippet(body, article['title'], maximum=550)

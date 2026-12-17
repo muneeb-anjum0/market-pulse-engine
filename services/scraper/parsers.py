@@ -1,3 +1,4 @@
+from services.shared.article_text import clean_body
 import hashlib
 import calendar
 from datetime import datetime, timezone
@@ -23,6 +24,6 @@ def parse(source, content):
             url=normalize_url(e.get('link',''))
             stamp=e.get('published_parsed') or e.get('updated_parsed')
             date=datetime.fromtimestamp(calendar.timegm(stamp),timezone.utc) if stamp else None
-            result.append(dict(source=source,external_id=hashlib.sha256(url.encode()).hexdigest(),url=url,title=clean_html(e.get('title','')),body=clean_html(e.get('summary') or next((item.get('value','') for item in e.get('content',[])), ''))[:30000],author=(e.get('author') or '')[:128],published_at=date))
+            result.append(dict(source=source,external_id=hashlib.sha256(url.encode()).hexdigest(),url=url,title=clean_html(e.get('title','')),body=(clean_body(clean_html(e.get('summary'))) or clean_body(clean_html(next((item.get('value','') for item in e.get('content',[])), ''))))[:30000],author=(e.get('author') or '')[:128],published_at=date))
         except (ValueError,KeyError,TypeError,OverflowError): continue
     return result

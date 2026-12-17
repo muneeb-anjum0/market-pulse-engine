@@ -205,5 +205,8 @@ def test_synthesis_ticket_retains_the_top_five_article_context(monkeypatch, warm
 
 @pytest.fixture(autouse=True)
 def offline_planner(monkeypatch):
-    from services.api.services.planner import timeout_plan
-    monkeypatch.setattr(search, 'plan', lambda question: (timeout_plan(question), 'timeout', 4000))
+    from services.shared.planning import Plan
+    def stub(q):
+        return Plan(intent='search', preferred_domain=q.active_domain, entities=[],
+                    semantic_query=q.query), 'test', 0
+    monkeypatch.setattr(search, 'plan', stub)

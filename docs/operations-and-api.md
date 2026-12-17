@@ -88,3 +88,16 @@ npm install --prefix /tmp/vantage-browser playwright
 NODE_PATH=/tmp/vantage-browser/node_modules /tmp/vantage-browser/node_modules/.bin/playwright install chromium
 NODE_PATH=/tmp/vantage-browser/node_modules node tests/browser_spa.cjs
 ```
+
+## Feed cleanup and live verification
+
+Run `docker compose exec -T api python -m services.api.cleanup` once after
+upgrading. It updates changed News rows in place, queues them for fresh
+embeddings and advances the News cache version. It skips processing rows.
+Run it again after the queue drains to verify that no work remains.
+
+For a deployment with the corresponding articles and studies indexed, set
+`LIVE_API_URL` and run `pytest -s tests/live_semantic.py`. These checks use
+real model calls, including the summary stream. Research queries can index
+new studies. Search the API and worker logs for `summary_fallback` to find
+the failure category and details.

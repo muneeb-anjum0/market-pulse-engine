@@ -41,11 +41,9 @@ The Razer GTX 1060 menu shows hardware telemetry and opens the live trends panel
 The landing page, composer, response typography, and controls use the same
 theme tokens. Semantic sentiment colors remain stable across both domains.
 
-Casual questions such as `triceps grow when?` use the same hybrid ranking as
-longer prompts. Research query expansion adds terms such as triceps brachii and
-hypertrophy for lexical retrieval and external searches. Short queries with
-matching evidence can clear a lower reranker cutoff. The original question
-stays in the conversation.
+Qwen rewrites casual questions into a search phrase while the original
+question stays visible. Source links show publisher names, even when
+several articles come from one outlet.
 
 The composer uses the upstream [React Bits Electric Border](https://www.reactbits.dev/animations/electric-border)
 with a persistent WebGL2 canvas. The [upstream license](../frontend/src/components/ReactBits-LICENSE.txt)

@@ -1,5 +1,6 @@
 """Short-lived single-use synthesis tickets and a private-worker SSE proxy."""
 import json
+import logging
 import os
 import secrets
 import threading
@@ -25,7 +26,15 @@ def prioritize():
         pass
 
 
-def admission(text,articles):
+def report(reason, detail):
+    logging.getLogger(__name__).warning(json.dumps(dict(event='summary_fallback', reason=reason, detail=detail)))
+
+
+def admission(text, articles):
+    def unavailable(reason, detail):
+        report(reason, detail)
+        return None, 'Showing the retrieved evidence.'
+
     prioritize()
     base=os.getenv('WORKER_URL','http://gpu-worker:8001')
     deadline = time.monotonic() + 45
@@ -36,31 +45,31 @@ def admission(text,articles):
                 client.post(base + '/prepare', headers={'x-worker-token': os.environ['SYNTHESIS_TOKEN']}).raise_for_status()
             while not state.get('loaded'):
                 if state.get('state') in {'unavailable', 'error'}:
-                    return None, 'Local synthesis is unavailable. Showing Instant Brief.'
+                    return unavailable('worker_error', state.get('error') or state['state'])
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return None, 'Local synthesis did not become ready within 45 seconds. Showing Instant Brief.'
+                    return unavailable('timeout', 'Model readiness deadline expired')
                 time.sleep(min(0.25, remaining))
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return None, 'Local synthesis did not become ready within 45 seconds. Showing Instant Brief.'
+                    return unavailable('timeout', 'Model readiness deadline expired')
                 state = client.get(base + '/status', timeout=min(3, remaining)).raise_for_status().json()
             while state.get('busy') or not state.get('batch_ready'):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return None, 'The GPU is busy with an enrichment or synthesis job. Showing Instant Brief.'
+                    return unavailable('timeout', 'GPU admission deadline expired')
                 prioritize()
                 time.sleep(min(0.5, remaining))
                 state = client.get(base + '/status', timeout=min(3, remaining)).raise_for_status().json()
             prioritize()
-    except Exception:
-        return None, 'Local synthesis is unavailable. Showing Instant Brief.'
+    except httpx.HTTPError as exc:
+        return unavailable('timeout' if isinstance(exc, httpx.TimeoutException) else 'worker_error', repr(exc))
     with LOCK:
         now=time.time()
         for key in list(TICKETS):
             if TICKETS[key]['expires']<now:del TICKETS[key]
         if len(TICKETS)>=16:
-            return None,'The synthesis queue is full. Showing Instant Brief.'
+            return unavailable('worker_error', 'Ticket queue full')
         token=secrets.token_urlsafe(32)
         catalog={feed['id']:feed for feed in get_feeds()}
         regions={'dawn':'Pakistan','dawn_sport':'Pakistan','geo_news':'Pakistan','express_tribune':'Pakistan','the_news':'Pakistan','business_recorder':'Pakistan','bbc_world':'United Kingdom','bbc_sport':'United Kingdom','npr_world':'United States','nyt_world':'United States','jerusalem_post':'Israel','al_jazeera':'Qatar / international','middle_east_eye':'United Kingdom / Middle East','middle_east_monitor':'United Kingdom / Middle East'}
@@ -80,7 +89,7 @@ def admission(text,articles):
                              'entities':row.get('entities', [])[:4],
                              'excerpt':excerpt,
                              'published_at':row.get('published_at'), 'sentiment_score':row.get('sentiment_score'),
-                             'source_name':citation or feed.get('name',row['source']),
+                             'source_name':citation or row.get('source_name') or feed.get('name',row['source']),
                              **{key:row.get(key) for key in ('domain','publication_year','study_type','journal','doi')},
                              'authors':(row.get('authors') or '')[:160], 'aliases':sorted(aliases),
                              'region':regions.get(row['source'],'International / industry')})
@@ -95,16 +104,19 @@ def consume(token):
 
 
 async def proxy(item):
-    def fallback(note):
-        return 'data: '+json.dumps({'event':'fallback','note':note})+'\n\n'
+    def fallback(note, reason='worker_error'):
+        report(reason, note)
+        return 'data: '+json.dumps(dict(event='fallback',reason=reason,note='Showing the retrieved evidence.'))+'\n\n'
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(45, connect=5, write=45)) as client:
             async with client.stream('POST',os.getenv('WORKER_URL','http://gpu-worker:8001')+'/synthesize',
                 headers={'x-worker-token':os.environ['SYNTHESIS_TOKEN']},
                 json={key:item[key] for key in ('query','articles')}) as response:
                 if response.status_code!=200:
-                    yield fallback('GPU admission changed or VRAM is tight. Showing Instant Brief.');return
+                    yield fallback(f'Worker returned HTTP {response.status_code}');return
                 async for line in response.aiter_lines():
                     yield line+'\n'
-    except Exception:
-        yield fallback('Local synthesis was interrupted. Showing Instant Brief.')
+    except httpx.TimeoutException as exc:
+        yield fallback(repr(exc), 'timeout')
+    except Exception as exc:
+        yield fallback(repr(exc))

@@ -54,3 +54,12 @@ def test_regional_feed_registry_and_rss(source):
     assert feed['category'] in {'Pakistan', 'World/Middle East', 'Sports'}
     row=parse(source,'<rss version="2.0"><channel><item><title>Current news</title><link>https://example.com/news</link><description>Latest reporting</description></item></channel></rss>')[0]
     assert row['source']==source
+
+
+def test_feed_metadata_and_publisher():
+    from services.shared.article_text import clean_body, publisher
+    body = 'Story.. Article URL: https://a.com Comments URL: https://b.org Points: 52 # Comments: 9'
+    assert clean_body(body) == 'Story.'
+    assert clean_body('Story. https://example.com') == 'Story.'
+    row = dict(source='Headline', title='Headline', url='https://northmeadow.ai/story')
+    assert publisher(row, {}) == 'northmeadow.ai'
