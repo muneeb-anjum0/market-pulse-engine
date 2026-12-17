@@ -92,11 +92,11 @@ def pubmed(client, topic):
     return rows
 
 
-def harvest(jobs):
+def harvest(jobs, timeout=8):
     def fetch(job):
         provider, topic = job
         try:
-            with httpx.Client(timeout=httpx.Timeout(8, connect=3), follow_redirects=True) as client:
+            with httpx.Client(timeout=httpx.Timeout(timeout, connect=3), follow_redirects=True) as client:
                 return [row for row in provider(client, topic) if row]
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ElementTree.ParseError):
             log.warning('Research provider failed: %s', provider.__name__, exc_info=True)

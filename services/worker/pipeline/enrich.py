@@ -195,16 +195,20 @@ def run():
                     STOP.wait(0.2)
                 if STOP.is_set():
                     break
-                with GPU_LOCK, torch.inference_mode():
+                # Yield between microbatches so a planner can take the GPU during a large claim.
+                vectors, probabilities, entities = [], [], []
+                step = 4 if cuda_active else batch_size
+                for offset in range(0, len(texts), step):
+                    while not STOP.is_set() and redis.exists('gpu:interactive_priority'):
+                        STOP.wait(0.1)
+                    chunk = texts[offset:offset + step]
                     precision = torch.autocast('cuda', dtype=torch.float16) if cuda_active else nullcontext()
-                    with precision:
-                        vectors = embedder.encode(
-                            texts, batch_size=batch_size, normalize_embeddings=True, convert_to_numpy=True,
-                            show_progress_bar=False,
-                        )
-                        logits = sentiment(**{key: value.to(device) for key, value in inputs.items()}).logits
-                        probabilities = logits.softmax(-1).float().cpu().numpy()
-                        entities = ner([text[:2000] for text in texts], batch_size=min(batch_size, 16), num_workers=0)
+                    with GPU_LOCK, torch.inference_mode(), precision:
+                        vectors.extend(embedder.encode(chunk, normalize_embeddings=True,
+                                                       convert_to_numpy=True, show_progress_bar=False))
+                        batch = {k: v[offset:offset + step].to(device) for k, v in inputs.items()}
+                        probabilities.extend(sentiment(**batch).logits.softmax(-1).float().cpu().numpy())
+                        entities.extend(ner([text[:2000] for text in chunk], batch_size=min(step, 16), num_workers=0))
                 elapsed_ms = (time.perf_counter() - start) * 1000
                 with pool.connection() as conn:
                     for row, vector, probs, extracted, text in zip(rows, vectors, probabilities, entities, texts):

@@ -147,20 +147,7 @@ def format_answer(text, rows, *, require_generated=False):
             line+=' '+''.join('[S'+str(index+1)+']' for index in indices)
         overview.append(line)
     if not overview and require_generated:
-        for index, row in enumerate(rows):
-            excerpt = plain(row.get('excerpt') or row.get('summary') or row['title'])
-            for sentence in re.split(r'(?<=[.!?])\s+', excerpt):
-                sentence = sentence.strip()
-                if len(tokens(sentence)) < 6:
-                    continue
-                line = grounded_prose(sentence, rows)
-                if line:
-                    overview.append(line + f' [S{index + 1}]')
-                    break
-            if overview:
-                break
-        if not overview:
-            raise ValueError("Summary omitted the Overview")
+        raise ValueError("Missing grounded overview")
     if not overview:
         # Preserve actual source facts if the model omits a usable Overview.
         pieces=[]
@@ -241,26 +228,10 @@ def format_answer(text, rows, *, require_generated=False):
             unique_depth.append(paragraph)
             used_leads.add(paragraph['lead'])
     depth = unique_depth[:4]
-    if require_generated and not depth:
-        for index, row in enumerate(rows):
-            excerpt = plain(row.get('excerpt') or row.get('summary') or '')
-            for sentence in re.split(r'(?<=[.!?])\s+', excerpt):
-                sentence = sentence.strip()
-                if len(tokens(sentence)) < 6:
-                    continue
-                grounded = grounded_prose(sentence, rows)
-                if not grounded:
-                    continue
-                paragraph = resolve_passage(grounded + f' [S{index + 1}]', rows, link_names=False)
-                if paragraph and paragraph['citations'] and distinct_prose(paragraph, seen):
-                    paragraph['lead'] = 'Key Findings'
-                    depth.append(paragraph)
-                    break
-            if depth:
-                break
-    if require_generated and (not depth or not any(p['prose'] for p in result[0]['paragraphs'])):
-        raise ValueError(f"Summary omitted distinct analysis ({len(sections['depth'])} lines, {len(blocks)} topic blocks)")
-    result.insert(1, {'title': 'In-Depth', 'paragraphs': depth})
+    if require_generated and not any(p['prose'] and p['citations'] for p in result[0]['paragraphs']):
+        raise ValueError('Missing cited overview')
+    if depth:
+        result.insert(1, {'title': 'In-Depth', 'paragraphs': depth})
     if require_generated:
         paragraphs = result[0]['paragraphs']
         result[0]['paragraphs'] = [{

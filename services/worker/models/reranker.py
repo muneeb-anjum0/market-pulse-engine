@@ -56,7 +56,7 @@ def prepare():
 def score(query, passages):
     if MODEL is None:
         return None
-    if not GPU_LOCK.acquire(timeout=8):
+    if not GPU_LOCK.acquire(timeout=40):
         return None
     try:
         import torch

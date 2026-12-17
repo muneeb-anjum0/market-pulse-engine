@@ -22,9 +22,9 @@ def test_overview_precedes_attributed_details_and_sources_are_unique():
     rows=[article(1,'dawn',title),article(2,'bbc_world',title),
           article(3,'geo_news','Pakistan coal mine rescue continues overnight')]
     result=format_answer('Overview\n'+title+' [S1][S2]\nAdditional reported details\nAccording to [S3], rescue continues overnight.',rows)
-    assert [s['title'] for s in result['sections']]==['Overview','In-Depth','Additional reported details']
+    assert [s['title'] for s in result['sections']]==['Overview','Additional reported details']
     assert '12 miners' in result['sections'][0]['paragraphs'][0]['claim']
-    assert result['sections'][2]['paragraphs'][0]['claim'].startswith('According to')
+    assert result['sections'][1]['paragraphs'][0]['claim'].startswith('According to')
     assert len(result['sources'])==3
     assert len({s['url'] for s in result['sources']})==3
 
@@ -79,17 +79,14 @@ def test_generated_summary_accepts_long_repository_citations():
     assert result['in_depth'][0]['citations'][0]['source'] == row['source_name']
 
 
-def test_vague_model_overview_uses_grounded_abstract_instead_of_falling_back():
+def test_empty_analysis_cannot_pass_as_generated():
     row = article(1, 'pubmed', 'Creatine supplementation and muscle strength')
     row.update(domain='research', source_name='Sports Nutrition Journal (2024)',
                journal='Sports Nutrition Journal', publication_year=2024,
                excerpt='Creatine supplementation improved strength in resistance-trained adults. The review also examined changes in lean muscle mass across the training period.',
                summary='Creatine supplementation improved strength in resistance-trained adults.')
-    result = format_generated_json(
-        '{"overview":"The evidence has several important implications for readers.","in_depth":[]}', [row]
-    )
-    assert result['overview'][0]['prose'].startswith('Creatine supplementation improved strength')
-    assert result['in_depth'][0]['lead'] == 'Key Findings'
+    with pytest.raises(ValueError):
+        format_generated_json('{"overview":"The evidence has several important implications for readers.","in_depth":[]}', [row])
 
 
 def test_disputed_counts_are_excluded_even_when_each_has_multiple_sources():
@@ -303,3 +300,30 @@ def test_unsafe_json_cannot_reach_narrative(payload):
     from services.worker.pipeline.answer import format_generated_json
     with pytest.raises(ValueError):
         format_generated_json(payload, [])
+
+
+def test_research_summary_binds_both_studies():
+    rows = [
+        article(1, 'Training Journal', 'Elbow extension training increased triceps muscle thickness.'),
+        article(2, 'Sports Medicine', 'Resistance training increased triceps muscle strength.'),
+    ]
+    for row in rows:
+        row['domain'] = 'research'
+    answer = format_generated_json(
+        '{"overview":"Training increased triceps muscle thickness and strength. [S1][S2]",'
+        '"in_depth":[{"heading":"Training methods","body":"The first study used elbow extension training.",'
+        '"sources":["S1"]}]}', rows)
+    overview = answer['sections'][0]['paragraphs'][0]
+    assert {link['url'] for link in overview['citations']} == {row['url'] for row in rows}
+
+
+def test_repeated_details_do_not_discard_cited_overview():
+    import json
+    fact = 'Resistance training increased triceps muscle strength.'
+    rows = [article(1, 'Sports Medicine', fact)]
+    answer = format_generated_json(json.dumps({
+        'overview': fact + ' [S1]',
+        'in_depth': [{'heading': 'Study results', 'body': fact, 'sources': ['S1']}],
+    }), rows)
+    assert answer['overview'][0]['citations'][0]['article_id'] == 1
+    assert not answer['in_depth']

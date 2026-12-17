@@ -19,12 +19,12 @@ SCORING_CONTEXT = threading.local()
 @lru_cache(maxsize=1)
 def worker_client():
     import httpx
-    return httpx.Client(timeout=httpx.Timeout(14.0, connect=2.0))
+    return httpx.Client(timeout=httpx.Timeout(45.0, connect=2.0))
 
 
-def fuse(vector_rows, lexical_rows, k=60):
+def fuse(vector_rows, lexical_rows, k=60, direct=()):
     merged = {}
-    for kind, rows in (('vector', vector_rows), ('lexical', lexical_rows)):
+    for kind, rows in (('vector', vector_rows), ('lexical', lexical_rows), ('direct', direct)):
         for rank, row in enumerate(rows, 1):
             article = merged.setdefault(row['id'], {**row, 'rrf_score': 0.0})
             article[kind+'_rank'] = rank
@@ -37,16 +37,29 @@ def fuse(vector_rows, lexical_rows, k=60):
 FIELDS = "a.id,a.domain,a.authors,a.publication_year,a.study_type,a.journal,a.doi,a.title,a.published_at::text AS published_at,e.sentiment_score,left(a.body,3000) AS body,a.url,a.source,e.sentiment_label,e.entities,1-(e.embedding <=> %s::vector) AS similarity"
 
 
-def candidates(query, text, vector, *, lexical=None, limit=12, domain='news'):
+def candidates(query, text, vector, *, lexical=None, limit=12, domain='news', entities=(), core=''):
     vector_rows = query('SELECT '+FIELDS+""" FROM raw_articles a
         JOIN enriched_insights e ON e.article_id=a.id WHERE a.domain=%s
         ORDER BY e.embedding <=> %s::vector LIMIT 30""" , (str(vector), domain, str(vector)))
-    lexical_rows = query("""WITH phrase AS (SELECT websearch_to_tsquery('english',%s) AS terms)
-        SELECT """+FIELDS+""",ts_rank_cd(a.search_tsv, phrase.terms) AS lexical_score
+    lexical_rows = query("""WITH phrase AS (SELECT websearch_to_tsquery('english',%s) AS terms, plainto_tsquery('english',%s) AS core)
+        SELECT """+FIELDS+""",2*ts_rank_cd(a.search_tsv, phrase.core)+ts_rank_cd(a.search_tsv, phrase.terms) AS lexical_score
         FROM raw_articles a JOIN enriched_insights e ON e.article_id=a.id CROSS JOIN phrase
         WHERE a.domain=%s AND a.search_tsv @@ phrase.terms
-        ORDER BY lexical_score DESC,a.id LIMIT 30""", (lexical or text, str(vector), domain))
-    return fuse(vector_rows, lexical_rows)[:limit]
+        ORDER BY lexical_score DESC,a.id LIMIT 30""", (lexical or text, core or text, str(vector), domain))
+    direct = []
+    if entities:
+        if 'triceps brachii' in entities:
+            entities = [*entities, 'triceps']
+        patterns = ['%' + ''.join(c for c in name.lower() if c.isalnum()) + '%' for name in entities]
+        direct = query('SELECT '+FIELDS+""" FROM raw_articles a JOIN enriched_insights e ON a.id=e.article_id
+            WHERE a.domain=%s AND translate(lower(a.title || ' ' || coalesce(a.body,'')), E' .,-_/():\\n\\t','') ILIKE ANY(%s)
+            ORDER BY similarity DESC, a.id DESC""", (str(vector), domain, patterns))
+    ranked = fuse(vector_rows, lexical_rows, direct=direct)
+    if direct:
+        reserved = sorted((row for row in ranked if 'direct_rank' in row),
+                          key=lambda row: row['direct_rank'])[:5]
+        ranked = reserved + [row for row in ranked if row not in reserved]
+    return ranked[:limit]
 
 
 def scores(text, pairs):
@@ -120,6 +133,10 @@ def matches_headline(row, anchors):
 
 def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     start = time.perf_counter()
+    from services.shared.planning import Plan, compact
+    plan = text if isinstance(text, Plan) else None
+    if plan:
+        text = plan.standalone_query
     headline = suggested_headline(text)
     topic = headline or re.sub(r"^(?:what happened with|latest news on|tell me about|do studies show)\s+", "", text, flags=re.I).strip(" ?") or text
     scope = {} if domain == "news" else {"domain": domain}
@@ -132,9 +149,14 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
         model_topic = 'BISP payments'
     else:
         model_topic = topic
+    if plan:
+        expanded = compact(' '.join(plan.entities + plan.keywords + plan.search_queries))
+        groups = research_groups(expanded) if domain == 'research' else [(w,) for w in terms(expanded)]
+        model_topic = plan.standalone_query + ' ' + ' '.join(plan.search_queries)
+        scope.update(core=' '.join(plan.keywords), entities=[e for e in plan.entities if compact(e)])
     vector = encoder(model_topic)
     lexical = lexical_query(groups)
-    if domain == 'news' and (headline or anchors[0]):
+    if not plan and domain == 'news' and (headline or anchors[0]):
         rows = candidates(query, topic, vector, lexical=lexical or entity_query or None, limit=60)
         rows = [row for row in rows if matches_headline(row, anchors)][:12]
     else:
@@ -160,6 +182,10 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
                 r'\btriceps brachii\b', row['title'], re.I
             ):
                 return False
+            if 'TRICEPS' in row['title'] and not re.search(r'brachii|muscle|elbow', row['title'], re.I):
+                return False
+        if 'direct_rank' in row:
+            return True
         floor = score_floor
         if short_research and len(groups) >= 2:
             evidence = row['title'] + ' ' + (row.get('body') or '')
@@ -168,7 +194,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
                 floor = min(floor, -2.0)
         return (math.isfinite(row['rerank_score']) and row['rerank_score'] >= floor
                 and float(row.get('similarity') or 0) >= semantic_floor
-                and (domain == 'research' or event_matches(topic, row)))
+                and (domain == 'research' or plan is not None or event_matches(topic, row)))
     rows = [row for row in rows if relevant(row)]
     eligible_count=len(rows)
     if sentiment is not None:

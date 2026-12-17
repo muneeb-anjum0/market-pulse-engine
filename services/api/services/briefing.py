@@ -3,7 +3,7 @@ import re
 from services.shared.visuals import plan_visuals
 from collections import Counter, defaultdict
 from services.shared.feeds import get_feeds
-from services.worker.pipeline.grounding import resolve_passage
+from services.worker.pipeline.grounding import plain, resolve_passage
 
 
 def frame_contrast(articles):
@@ -71,17 +71,22 @@ def editorial_sections(articles):
             continue
         seen.add(detail.casefold())
         reported.append((index, detail))
-    def cite_reports(reports):
-        if research:
-            prose = ' '.join(f'{detail}. [S{index + 1}]' for index, detail in reports)
-        else:
-            prose = ' '.join(
-                f'{articles[index]["source_name"]} reported: {detail}. [S{index + 1}]'
-                for index, detail in reports
-            )
-        return resolve_passage(prose, articles, link_names=False)
 
-    overview = [resolve_passage(' '.join(f'{articles[index]["title"].rstrip(".!?")} [S{index + 1}].' for index, _ in reported[:4]), articles, link_names=False)]
+    def cite_reports(reports):
+        # Only our generated IDs are citation syntax. Feed text can contain footnotes.
+        markers = ', '.join(f'[S{index + 1}]' for index, _ in reports)
+        links = resolve_passage(markers, articles, link_names=False)
+        prose = plain(' '.join(detail + '.' for _, detail in reports))
+        prose = re.sub(r'\s*\[S?\d+\]', '', prose, flags=re.I)
+        if not links:
+            return dict(prose=prose, claim=prose, citations=[], markdown=prose,
+                        segments=[{'type': 'text', 'text': prose}])
+        return dict(prose=prose, citations=links['citations'],
+                    claim=prose + ' ' + links['claim'], markdown=prose + ' ' + links['markdown'],
+                    segments=[{'type': 'text', 'text': prose + ' '}, *links['segments']])
+
+    overview = [cite_reports([(i, without_embedded_source(articles[i]['title'], articles[i]) or detail)
+                              for i, detail in reported[:4]])]
     chronological = sorted(reported, key=lambda item: articles[item[0]].get('published_at') or '9999')
     points = []
     title_only = {articles[index]['title'].strip().rstrip('.!?').casefold() for index, _ in reported[:4]}

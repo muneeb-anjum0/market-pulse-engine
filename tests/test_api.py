@@ -116,7 +116,7 @@ def test_expired_synthesis_ticket():
     assert client.get('/synthesize?ticket='+'x'*32).status_code==410
 
 
-def test_both_modes_use_the_same_ten_passage_bound(monkeypatch):
+def test_both_modes_use_the_same_five_passage_bound(monkeypatch):
     limits=[]
     def retrieve(*args):
         limits.append(args[-2]);return [],{}
@@ -138,9 +138,9 @@ def test_identical_queries_preserve_the_exact_ranked_article_set_in_both_modes(m
     params={'q':"How are outlets covering 'Israel's new cabinet approves inquiry into 7 October 2023 attack'?"}
     instant=client.get('/search',params={**params,'mode':'instant'}).json()
     ai=client.get('/search',params={**params,'mode':'ai_brief'}).json()
-    assert instant['articles']==ai['articles']==rows
-    assert contexts==[rows]
-    assert len(ai['articles'])==10
+    assert instant['articles']==ai['articles']==rows[:5]
+    assert contexts==[rows[:5]]
+    assert len(ai['articles'])==5
     assert calls[0]==calls[1]
 
 
@@ -164,7 +164,7 @@ def test_redis_result_cache_shares_retrieval_across_response_modes(monkeypatch):
 
 
 @pytest.mark.parametrize("warming,busy", [(False, False), (True, False), (False, True)])
-def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch, warming, busy):
+def test_synthesis_ticket_retains_the_top_five_article_context(monkeypatch, warming, busy):
     from services.api.services import synthesis
     states = iter(([{'state': 'loading', 'loaded': False}] if warming else []) +
                   ([{'loaded': True, 'busy': True, 'batch_ready': True}] if busy else []) +
@@ -199,5 +199,11 @@ def test_synthesis_ticket_retains_the_entire_ten_article_context(monkeypatch, wa
     stream,note=synthesis.admission('Cabinet inquiry',rows)
     assert note is None
     context=synthesis.consume(stream.split('ticket=')[1])
-    assert [r['id'] for r in context['articles']]==[r['id'] for r in rows]
-    assert [r['url'] for r in context['articles']]==[r['url'] for r in rows]
+    assert [r['id'] for r in context['articles']]==[r['id'] for r in rows[:5]]
+    assert [r['url'] for r in context['articles']]==[r['url'] for r in rows[:5]]
+
+
+@pytest.fixture(autouse=True)
+def offline_planner(monkeypatch):
+    from services.api.services.planner import timeout_plan
+    monkeypatch.setattr(search, 'plan', lambda question: (timeout_plan(question), 'timeout', 4000))

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 import httpx
@@ -14,8 +15,16 @@ log = logging.getLogger(__name__)
 
 
 def augment(question):
-    europe_topic, alex_topic = provider_queries(question)
-    batches = harvest([(europe_pmc, europe_topic), (openalex, alex_topic)])
+    queries = question if isinstance(question, list) else [question]
+    europe_topic = provider_queries(queries[0])[0]
+    alex_topic = provider_queries(queries[-1])[1]
+    if not europe_topic or not alex_topic:
+        return {'added': 0, 'providers_available': 0}
+    async def fetch():
+        async def run(provider, topic):
+            return (await asyncio.to_thread(harvest, [(provider, topic)], timeout=4))[0]
+        return await asyncio.gather(run(europe_pmc, europe_topic), run(openalex, alex_topic))
+    batches = asyncio.run(fetch())
     rows = {row['external_id']: row for batch in reversed(batches) if batch for row in batch}
     inserted = 0
     for row in rows.values():

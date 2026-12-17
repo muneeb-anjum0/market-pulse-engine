@@ -70,3 +70,8 @@ export function relativeTime(stamp) {
   const [unit, size] = seconds < 3600 ? ['minute', 60] : seconds < 86400 ? ['hour', 3600] : ['day', 86400];
   return formatter.format(-Math.floor(seconds / size), unit);
 }
+
+export function documentLabel(domain, count) {
+  if (domain === 'research') return count === 1 ? 'study' : 'studies';
+  return count === 1 ? 'article' : 'articles';
+}

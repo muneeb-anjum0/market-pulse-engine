@@ -60,14 +60,15 @@ def test_framing_ring_exact_proportions_and_outlet_counts():
     assert next(o for o in result['outlets'] if o['source']=='dawn')['counts']['negative']==2
 
 
-def test_prompt_includes_all_ten_passages_for_a_unified_overview():
+def test_prompt_includes_top_five_passages_for_a_unified_overview():
     from services.worker.pipeline.prompting import messages
     rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(10)]
     prompt=messages('Compare reporting',rows)
     assert 'Return a single JSON object' in prompt[0]['content']
     assert 'OPTIONAL AGREEMENT HINTS' in prompt[1]['content']
-    assert '[S10] Source: Outlet 9' in prompt[1]['content']
-    assert all(row['url'] in prompt[1]['content'] for row in rows)
+    assert '[S5] Source: Outlet 4' in prompt[1]['content']
+    assert all(row['url'] in prompt[1]['content'] for row in rows[:5])
+    assert '[S6]' not in prompt[1]['content']
 
 
 def test_neural_pair_cache_reports_real_hits(monkeypatch):
@@ -167,7 +168,7 @@ def test_candidate_sql_never_restricts_sentiment():
     assert retrieval.candidates(query,'topic',[0.0]*768)==[]
     assert len(calls)==2
     assert all('e.sentiment_label=%s' not in sql for sql,_ in calls)
-    assert [len(params) for _,params in calls]==[3,3]
+    assert [len(params) for _,params in calls]==[3,4]
 
 
 def test_headline_suggestion_matches_currency_and_entity_across_phrasing():

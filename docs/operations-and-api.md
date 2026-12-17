@@ -38,7 +38,7 @@ make test
 
 | Endpoint | Use |
 | --- | --- |
-| `GET /api/search` or `GET /search` | Ask with `q`, `domain=news\|research`, and `mode=instant\|summary`. Optional `sentiment` and `limit` refine results. |
+| `GET /api/search` or `GET /search` | Ask with `q`, `domain=news\|research`, and `mode=instant\|summary`. Use `thread_id` for follow-ups. Optional `sentiment` and `limit` refine up to five results. Empty results can include `suggested_domain` and `suggested_count`. |
 | `GET /summary?ticket=...` | Follow the single use `stream_url` from search for structured server-sent events. |
 | `POST /api/refresh?domain=news\|research\|all` | Queue an immediate ingestion cycle. HTTP 202 includes `job_id`. |
 | `GET /api/status` or `GET /api/telemetry` | Stored counts, searchable counts, worker metrics, and the last completed scrape. Add `job_id` for refresh progress. |

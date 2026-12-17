@@ -77,8 +77,8 @@ def test_cache_namespaces_and_versions(monkeypatch):
 
 
 def test_research_provider_dispatch_and_prompt(monkeypatch):
-    monkeypatch.setattr(research, 'harvest', lambda jobs: [None, []]
-                        if [provider for provider, _ in jobs] == [europe_pmc, openalex] else pytest.fail('Wrong providers'))
+    monkeypatch.setattr(research, 'harvest', lambda jobs, timeout: [None] if jobs[0][0] == europe_pmc else [[]]
+                        if [provider for provider, _ in jobs] == [openalex] else pytest.fail('Wrong providers'))
     assert research.augment('tricep pushdowns vs overhead extension hypertrophy')['providers_available'] == 1
     assert abstract_text({'world': [1], 'hello': [0, 2]}) == 'hello world hello'
     passage = {'domain': 'research', 'source': 'arxiv', 'title': 'Abstract', 'url': 'https://arxiv.org'}
@@ -213,6 +213,12 @@ def test_research_summary_context_caps_studies_and_abstract_size(monkeypatch):
     assert note is None
     ticket = stream.split('ticket=')[1]
     context = synthesis.consume(ticket)
-    assert len(context['articles']) == 4
+    assert len(context['articles']) == 5
     assert all(len(row['excerpt']) <= 1200 for row in context['articles'])
     assert context['articles'][0]['source_name'] == 'Stirling Online Research Repository (2020)'
+
+
+@pytest.fixture(autouse=True)
+def offline_planner(monkeypatch):
+    from services.api.services.planner import timeout_plan
+    monkeypatch.setattr(search, 'plan', lambda question: (timeout_plan(question), 'timeout', 4000))

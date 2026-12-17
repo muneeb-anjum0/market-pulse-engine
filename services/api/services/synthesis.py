@@ -65,22 +65,24 @@ def admission(text,articles):
         catalog={feed['id']:feed for feed in get_feeds()}
         regions={'dawn':'Pakistan','dawn_sport':'Pakistan','geo_news':'Pakistan','express_tribune':'Pakistan','the_news':'Pakistan','business_recorder':'Pakistan','bbc_world':'United Kingdom','bbc_sport':'United Kingdom','npr_world':'United States','nyt_world':'United States','jerusalem_post':'Israel','al_jazeera':'Qatar / international','middle_east_eye':'United Kingdom / Middle East','middle_east_monitor':'United Kingdom / Middle East'}
         contexts=[]
-        source_articles = articles[:4] if articles and articles[0].get('domain') == 'research' else articles
+        source_articles = articles[:5]
         for row in source_articles:
             feed=catalog.get(row['source'],{})
             journal = row.get('journal')
             citation = f"{journal} ({row['publication_year']})" if journal and row.get('publication_year') else journal
-            excerpt = ' '.join(str(row.get('excerpt') or row['summary']).split())[:1200]
+            excerpt = ' '.join(str(row.get('excerpt') or row['summary']).split())[:1000]
             aliases = {feed.get('name', row['source']), feed.get('short_name', row['source'])}
             if journal:
                 aliases.add(journal)
                 aliases.add(citation)
-            contexts.append({**{key:row[key] for key in ('id','title','summary','url','sentiment_label','source','entities')},
+            contexts.append({**{key:row[key] for key in ('id','url','sentiment_label','source')},
+                             'title':row['title'][:1000], 'summary':row['summary'][:550],
+                             'entities':row.get('entities', [])[:4],
                              'excerpt':excerpt,
                              'published_at':row.get('published_at'), 'sentiment_score':row.get('sentiment_score'),
                              'source_name':citation or feed.get('name',row['source']),
-                             **{key:row.get(key) for key in ('domain','authors','publication_year','study_type','journal','doi')},
-                             'aliases':sorted(aliases),
+                             **{key:row.get(key) for key in ('domain','publication_year','study_type','journal','doi')},
+                             'authors':(row.get('authors') or '')[:160], 'aliases':sorted(aliases),
                              'region':regions.get(row['source'],'International / industry')})
         TICKETS[token]={'query':text,'articles':contexts,'expires':now+90}
     return '/summary?ticket='+token,None
@@ -96,7 +98,7 @@ async def proxy(item):
     def fallback(note):
         return 'data: '+json.dumps({'event':'fallback','note':note})+'\n\n'
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(240, connect=5, write=45)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(45, connect=5, write=45)) as client:
             async with client.stream('POST',os.getenv('WORKER_URL','http://gpu-worker:8001')+'/synthesize',
                 headers={'x-worker-token':os.environ['SYNTHESIS_TOKEN']},
                 json={key:item[key] for key in ('query','articles')}) as response:

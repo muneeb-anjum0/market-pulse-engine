@@ -1,3 +1,4 @@
+import { documentLabel } from '../api.js';
 import TelemetryPopover from './TelemetryPopover.jsx';
 import { relativeTime } from '../api.js';
 
@@ -12,7 +13,7 @@ export default function Header({ domain, setDomain, status, sync, refresh, openH
       </div>
       <div className="sync-pill" title="Live status checks every 30 seconds">
         <span className="live-dot" aria-hidden="true" />
-        <span className="sync-count">{count?.toLocaleString() ?? '…'} {domain === 'news' ? 'articles' : 'studies'} · {relativeTime(sync.stamp || status?.last_refreshed_at)}</span>
+        <span className="sync-count">{count?.toLocaleString() ?? '…'} {documentLabel(domain, count)} · {relativeTime(sync.stamp || status?.last_refreshed_at)}</span>
         <button className="quiet refresh" onClick={refresh} disabled={sync.running}>
           <span className={sync.running ? 'spin' : ''} aria-hidden="true">↻</span> {sync.running ? 'Syncing...' : 'Refresh'}
         </button>

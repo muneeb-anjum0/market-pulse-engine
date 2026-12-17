@@ -5,7 +5,7 @@ import ChatDock from './components/ChatDock.jsx';
 import ResponseCard from './components/ResponseCard.jsx';
 import ThreadVaultModal from './components/ThreadVaultModal.jsx';
 import TrendsModal from './components/TrendsModal.jsx';
-import { preference, remember, request, summary, turnId } from './api.js';
+import { documentLabel, preference, remember, request, summary, turnId } from './api.js';
 
 const threadKey = domain => 'vantage_active_thread_' + domain;
 
@@ -159,7 +159,7 @@ export default function App() {
     return () => { active.current?.abort(); refreshJob.current?.abort(); };
   }, []);
 
-  function switchDomain(target) {
+  function switchDomain(target, fresh = false) {
     if (target === domain) return;
     active.current?.abort();
     active.current = null;
@@ -167,6 +167,7 @@ export default function App() {
     setDomain(target);
     setMessages([]);
     setThread(null);
+    if (fresh) { remember(threadKey(target), null); return; }
     const id = preference(threadKey(target));
     if (id) loadThread(id, target);
   }
@@ -198,7 +199,7 @@ export default function App() {
           await reloadFeeds(latestDomain.current, signal).catch(() => {});
         }
         if (details?.state === 'completed') {
-          setSync(current => ({ ...current, message: 'Synced ' + Number(details.inserted || 0).toLocaleString() + ' new ' + (target === 'news' ? 'articles' : 'studies') }));
+          setSync(current => ({ ...current, message: 'Synced ' + Number(details.inserted || 0).toLocaleString() + ' new ' + documentLabel(target, Number(details.inserted)) }));
           return;
         }
         if (details?.state === 'failed') throw new Error('The refresh job failed.');
@@ -212,6 +213,19 @@ export default function App() {
       if (!signal.aborted) setSync(current => ({ ...current, running: false }));
     }
   }
+
+  const pendingBridge = useRef(null);
+  function bridge(target, prompt) {
+    pendingBridge.current = prompt;
+    switchDomain(target, true);
+  }
+  useEffect(() => {
+    if (pendingBridge.current) {
+      const prompt = pendingBridge.current;
+      pendingBridge.current = null;
+      send(prompt);
+    }
+  }, [domain]);
 
   async function send(prompt) {
     if (active.current) return;
@@ -231,21 +245,20 @@ export default function App() {
     }
     try {
       const params = new URLSearchParams({ q: prompt, domain, mode });
+      if (thread) params.set('thread_id', thread);
       if (domain === 'news' && sentiment) params.set('sentiment', sentiment);
       const data = await request('/api/search?' + params, { signal });
       const fallback = {
         domain, mode: 'instant', articles: data.articles, briefing: data.briefing, consensus: data.evidence?.consensus,
-        message: data.message, note: data.status_note, visuals: data.briefing.visuals,
+        message: data.message, bridge: data.suggested_domain, count: data.suggested_count, prompt, visuals: data.briefing.visuals,
         sections: briefSections(data.briefing), seconds: (performance.now() - start) / 1000,
       };
       let result = fallback;
       if (data.stream_url) {
         const sections = [];
         let completed = false;
-        let streamNote = '';
         try {
           await summary(data.stream_url, signal, event => {
-            if (event.event === 'fallback') streamNote = event.note;
             if (event.event === 'section') sections.push({ title: event.title, paragraphs: [] });
             if (event.event === 'sentence' && sections.length) sections.at(-1).paragraphs.push(event);
             if (event.event === 'status' || event.event === 'sentence') {
@@ -261,9 +274,8 @@ export default function App() {
           });
         } catch (error) {
           if (signal.aborted) return;
-          streamNote = error.message;
         }
-        if (!completed) result = { ...fallback, note: streamNote || 'Summary ended early. Showing Instant Brief.' };
+        if (!completed) result = { ...fallback, note: 'Showing the retrieved evidence.' };
       }
       if (signal.aborted) return;
       show(result);
@@ -293,7 +305,7 @@ export default function App() {
       {landing ? <HeroEmptyState domain={domain} /> : <div id="thread" aria-label="Conversation">
         {messages.map(item => item.role === 'user'
           ? <div className="user" key={item.id}>{item.content}</div>
-          : <ResponseCard key={item.id} item={item} feeds={feeds} />)}
+          : <ResponseCard onSwitch={bridge} key={item.id} item={item} feeds={feeds} />)}
         <div ref={end} />
       </div>}
       <div className="dock" ref={dock}>

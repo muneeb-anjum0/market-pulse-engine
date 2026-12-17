@@ -6,7 +6,7 @@ import httpx
 
 @lru_cache(maxsize=1)
 def client():
-    return httpx.Client(timeout=httpx.Timeout(14.0, connect=2.0))
+    return httpx.Client(timeout=httpx.Timeout(45.0, connect=2.0))
 
 
 def headers():

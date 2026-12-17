@@ -1,3 +1,4 @@
+import { documentLabel } from '../api.js';
 import { Fragment, useMemo } from 'react';
 import { safeUrl } from '../api.js';
 import CoverageTonePill from './CoverageTonePill.jsx';
@@ -48,7 +49,7 @@ function LegacyResponse({ html }) {
   return content;
 }
 
-export default function ResponseCard({ item, feeds }) {
+export default function ResponseCard({ item, feeds, onSwitch }) {
   if (item.pending) return <article className="answer thinking" role="status"><span className="spinner" /> Searching the corpus...</article>;
   if (item.payload?.html && !item.payload.sections) return <article className="answer">
     <LegacyResponse html={item.payload.html} />
@@ -61,9 +62,12 @@ export default function ResponseCard({ item, feeds }) {
   return <article className="answer" data-synthesized={data.mode === 'summary' ? 'true' : undefined}>
     {data.articles?.length > 0 && <div className="response-meta">
       <span className="mode-pill">{data.mode === 'summary' ? 'AI Summary' : 'Instant Brief'}</span>
-      <span>{data.seconds?.toFixed(1)} s · {data.articles.length} {data.domain === 'research' ? 'studies' : 'articles'}</span>
+      <span>{data.seconds?.toFixed(1)} s · {data.articles.length} {documentLabel(data.domain, data.articles.length)}</span>
       <CoverageTonePill counts={data.briefing?.sentiments} domain={data.domain} claims={data.consensus} />
     </div>}
+    {data.bridge && <button className="quiet" onClick={() => onSwitch(data.bridge, data.prompt)}>
+      Switch to {data.bridge === 'news' ? 'News' : 'Research'} ({data.count} {documentLabel(data.bridge, data.count)} found)
+    </button>}
     {data.note && <p className="mode-note" role="status">{data.note}</p>}
     {data.message ? <p role="status">{data.message}</p> : (data.sections || []).filter(section => section.paragraphs.length)
       .map((section, index) => <section key={index} className={index === 0 ? 'overview-callout' : 'in-depth'}>

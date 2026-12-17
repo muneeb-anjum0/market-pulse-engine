@@ -37,6 +37,11 @@ def match_reference(label, articles):
     if exact:return exact[:1]
     key = reference_key(label)
     if key:
+        partial = {i for i, row in enumerate(articles) for alias in aliases(row)
+                   if len(key) >= 4 and (reference_key(alias).startswith(key + ' ')
+                   or key.removesuffix(' news') == reference_key(alias))}
+        if len(partial) == 1:
+            return list(partial)
         normalized_aliases = [
             (index, reference_key(alias))
             for index, article in enumerate(articles) for alias in aliases(article)

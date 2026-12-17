@@ -28,11 +28,17 @@ warehouse.
 
 ## Retrieval and latency
 
-PostgreSQL combines English `tsvector` lexical matching and `ts_rank_cd` ranking
+The worker runs Qwen at `/plan` with the question and up to two recent turns
+from the same workspace. Redis reuses plans for an hour when the domain,
+question and context match. A four second timeout switches to local keyword
+planning. Out of scope requests stop here. A suggested domain switch needs
+a click before the other workspace opens.
+
+PostgreSQL combines direct entity matches, English `tsvector` lexical matching and `ts_rank_cd` ranking
 with HNSW cosine search over normalized `BAAI/bge-base-en-v1.5` embeddings.
 Reciprocal Rank Fusion combines the candidate lists at `k=60`.
 `BAAI/bge-reranker-base` reranks candidates on the worker using raw logits.
-The semantic and rerank cutoffs run before perspective filtering. The intent
+Direct matches can bypass the score floors. Other cutoffs run before perspective filtering. The intent
 gate handles common requests outside the corpus, and no qualifying results
 produce an explicit empty response. Sparse Research queries can source,
 embed, and rank additional abstracts in the same request.
